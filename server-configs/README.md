@@ -183,6 +183,18 @@ sudo -E ./scripts/install-arc.sh
 
 You can install multiple scale sets on the same cluster (one per entity).
 
+## Repairing
+
+If the ARC listener shows a `409 Conflict` / stale-session error (for example
+after a partially failed install), run:
+
+```bash
+sudo ./scripts/fix-arc.sh
+```
+
+It uninstalls/reinstalls the scale set, waits for the old GitHub session to
+expire, and verifies the listener is online.
+
 ## Updating
 
 k3s does not auto-update when installed with this method. To update it in

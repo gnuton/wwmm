@@ -37,6 +37,10 @@ ARC_MIN_RUNNERS="${ARC_MIN_RUNNERS:-0}"
 ARC_GITHUB_SECRET="${ARC_GITHUB_SECRET:-${ARC_RUNNER_RELEASE}-github-config-secret}"
 ARC_CHART_VERSION="${ARC_CHART_VERSION:-}"
 
+# Convenience aliases used internally.
+RUNNER_NAMESPACE="$ARC_RUNNER_NAMESPACE"
+SYSTEM_NAMESPACE="$ARC_SYSTEM_NAMESPACE"
+
 # Validate untrusted-ish configuration inputs before using them in YAML/args.
 for var in ARC_CONTROLLER_RELEASE ARC_RUNNER_RELEASE ARC_RUNNER_NAME ARC_GITHUB_SECRET; do
   value="${!var}"
