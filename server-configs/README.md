@@ -29,7 +29,7 @@ Default target: `https://github.com/Booild-com` (override with
 The easiest path is to run the interactive bootstrap as your normal user:
 
 ```bash
-cd /home/gnuton/GITonio
+cd /home/gnuton/GITonio/server-configs
 ./scripts/bootstrap.sh
 ```
 
