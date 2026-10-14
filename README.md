@@ -26,6 +26,18 @@ Default target: `https://github.com/Booild-com` (override with
 
 ## Quick start
 
+The easiest path is to run the interactive bootstrap as your normal user:
+
+```bash
+cd /home/gnuton/GITonio
+./scripts/bootstrap.sh
+```
+
+It requests the required `admin:org` scope (browser/device step), then
+installs everything with `sudo`.
+
+Manual equivalent:
+
 ```bash
 # 1. Install k3s + Helm
 sudo ./scripts/install-k3s.sh
