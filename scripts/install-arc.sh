@@ -34,6 +34,25 @@ ARC_RUNNER_NAMESPACE="${ARC_RUNNER_NAMESPACE:-arc-runners}"
 ARC_RUNNER_NAME="${ARC_RUNNER_NAME:-arc-runner-set}"
 ARC_MAX_RUNNERS="${ARC_MAX_RUNNERS:-4}"
 ARC_MIN_RUNNERS="${ARC_MIN_RUNNERS:-0}"
+ARC_GITHUB_SECRET="${ARC_GITHUB_SECRET:-${ARC_RUNNER_RELEASE}-github-config-secret}"
+ARC_CHART_VERSION="${ARC_CHART_VERSION:-}"
+
+# Validate untrusted-ish configuration inputs before using them in YAML/args.
+for var in ARC_CONTROLLER_RELEASE ARC_RUNNER_RELEASE ARC_RUNNER_NAME ARC_GITHUB_SECRET; do
+  value="${!var}"
+  if [[ ! "$value" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    error "invalid value for $var: $value"
+    exit 1
+  fi
+done
+if [[ ! "$GITHUB_CONFIG_URL" =~ ^https://github\.com/ ]]; then
+  error "GITHUB_CONFIG_URL must point to https://github.com/..."
+  exit 1
+fi
+if [[ ! "$ARC_MAX_RUNNERS" =~ ^[0-9]+$ || ! "$ARC_MIN_RUNNERS" =~ ^[0-9]+$ ]]; then
+  error "ARC_MAX_RUNNERS and ARC_MIN_RUNNERS must be non-negative integers"
+  exit 1
+fi
 
 # Resolve a GitHub token: explicit env first, then the invoking user's gh CLI.
 if [[ -z "${GITHUB_TOKEN:-}" ]]; then
@@ -52,11 +71,18 @@ log "GitHub config URL : $GITHUB_CONFIG_URL"
 log "Controller release: $ARC_CONTROLLER_RELEASE ($ARC_SYSTEM_NAMESPACE)"
 log "Runner set release: $ARC_RUNNER_RELEASE ($ARC_RUNNER_NAMESPACE)"
 log "Runner set name   : $ARC_RUNNER_NAME (min=$ARC_MIN_RUNNERS max=$ARC_MAX_RUNNERS, dind)"
+log "GitHub secret     : $ARC_GITHUB_SECRET"
+
+HELM_VERSION_ARGS=()
+if [[ -n "$ARC_CHART_VERSION" ]]; then
+  HELM_VERSION_ARGS=(--version "$ARC_CHART_VERSION")
+fi
 
 # 1. Controller (cluster-scoped operator).
 log "Installing/upgrading ARC controller..."
 helm upgrade --install "$ARC_CONTROLLER_RELEASE" \
   --namespace "$ARC_SYSTEM_NAMESPACE" --create-namespace \
+  "${HELM_VERSION_ARGS[@]}" \
   oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
 
 log "Waiting for controller deployments to become ready..."
@@ -64,12 +90,32 @@ for dep in $(kubectl get deploy -n "$ARC_SYSTEM_NAMESPACE" -o name 2>/dev/null);
   kubectl rollout status "$dep" -n "$ARC_SYSTEM_NAMESPACE" --timeout=300s
 done
 
+# Create the GitHub credentials as a Kubernetes Secret before installing the
+# scale set, so the token never appears in Helm's argv/release values.
+log "Ensuring namespace and GitHub secret..."
+kubectl create namespace "$RUNNER_NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+# Store the token base64-encoded so it is not passed on argv or as raw YAML.
+token_b64="$(printf '%s' "$GITHUB_TOKEN" | base64 -w0)"
+kubectl apply -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: $ARC_GITHUB_SECRET
+  namespace: $RUNNER_NAMESPACE
+type: Opaque
+data:
+  github_token: $token_b64
+EOF
+# Do not keep the token in this process any longer than necessary.
+unset GITHUB_TOKEN token_b64
+
 # 2. Runner scale set.
 log "Installing/upgrading runner scale set..."
 helm upgrade --install "$ARC_RUNNER_RELEASE" \
-  --namespace "$ARC_RUNNER_NAMESPACE" --create-namespace \
+  --namespace "$RUNNER_NAMESPACE" --create-namespace \
+  "${HELM_VERSION_ARGS[@]}" \
   --set "githubConfigUrl=$GITHUB_CONFIG_URL" \
-  --set "githubConfigSecret.github_token=$GITHUB_TOKEN" \
+  --set "githubConfigSecret=$ARC_GITHUB_SECRET" \
   --set "maxRunners=$ARC_MAX_RUNNERS" \
   --set "minRunners=$ARC_MIN_RUNNERS" \
   --set "runnerScaleSetName=$ARC_RUNNER_NAME" \

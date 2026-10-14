@@ -28,6 +28,13 @@ else
 fi
 
 export KUBECONFIG
+
+# Lock down the cluster-admin kubeconfig on disk.
+if [[ -f /etc/rancher/k3s/k3s.yaml ]]; then
+  chown root:root /etc/rancher/k3s/k3s.yaml
+  chmod 600 /etc/rancher/k3s/k3s.yaml
+fi
+
 # Wait for the API / node to become ready.
 log "Waiting for k3s node to become Ready..."
 for _ in $(seq 1 60); do

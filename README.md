@@ -110,6 +110,8 @@ Environment variables (all optional unless noted):
 | `ARC_RUNNER_RELEASE` | `arc-runner-set` | Helm release name for the runner set |
 | `ARC_RUNNER_NAMESPACE` | `arc-runners` | Namespace for runner pods |
 | `ARC_RUNNER_NAME` | `arc-runner-set` | Scale set name; this is the `runs-on` value in workflows |
+| `ARC_GITHUB_SECRET` | `<release>-github-config-secret` | Name of the Kubernetes Secret holding the GitHub token |
+| `ARC_CHART_VERSION` | _empty_ (latest) | Pin ARC Helm chart version for reproducible installs |
 | `ARC_MAX_RUNNERS` | `4` | Maximum concurrent runners |
 | `ARC_MIN_RUNNERS` | `0` | Always-on idle runners |
 | `REMOVE_K3S` | `false` | Also remove k3s during uninstall |
