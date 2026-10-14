@@ -183,6 +183,26 @@ sudo -E ./scripts/install-arc.sh
 
 You can install multiple scale sets on the same cluster (one per entity).
 
+## Updating
+
+k3s does not auto-update when installed with this method. To update it in
+place:
+
+```bash
+sudo ./scripts/update-k3s.sh
+```
+
+This reruns the official installer on the configured channel (`K3S_CHANNEL`),
+backs up the kubeconfig, and restores file permissions.
+
+ARC/Helm charts are upgraded by rerunning:
+
+```bash
+GITHUB_TOKEN=ghp_xxx sudo -E ./scripts/install-arc.sh
+```
+
+Pin `ARC_CHART_VERSION` to keep chart versions fixed.
+
 ## Teardown
 
 ```bash
