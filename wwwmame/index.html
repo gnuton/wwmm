@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070707">
+  <title>Street Fighter II' — Champion Edition</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b0b'/%3E%3Ctext x='32' y='43' font-family='Arial,sans-serif' font-size='30' font-weight='700' text-anchor='middle' fill='%23f6c445'%3ESF%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #070707;
+      --panel: rgba(12, 12, 12, 0.94);
+      --text: #f5f1e8;
+      --muted: #a7a097;
+      --red: #e23b2e;
+      --gold: #f6c445;
+      --line: rgba(255, 255, 255, 0.12);
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    body {
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    a {
+      color: #d8d2c7;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--gold);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Game layer                                                          */
+    /* ------------------------------------------------------------------ */
+
+    #game {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      background: #000;
+    }
+
+    #game .ejs_parent {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Start screen                                                        */
+    /* ------------------------------------------------------------------ */
+
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding:
+        max(20px, env(safe-area-inset-top))
+        max(20px, env(safe-area-inset-right))
+        max(20px, env(safe-area-inset-bottom))
+        max(20px, env(safe-area-inset-left));
+      background:
+        radial-gradient(circle at 50% 16%, rgba(226, 59, 46, 0.24), transparent 38%),
+        radial-gradient(circle at 50% 120%, rgba(246, 196, 69, 0.1), transparent 45%),
+        linear-gradient(180deg, #0b0b0b 0%, #050505 100%);
+      transition: opacity 280ms ease, visibility 280ms ease;
+    }
+
+    #start-screen::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.13;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 48px 48px;
+      -webkit-mask-image: radial-gradient(circle at center, black, transparent 75%);
+      mask-image: radial-gradient(circle at center, black, transparent 75%);
+    }
+
+    #start-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-card {
+      position: relative;
+      width: min(920px, 100%);
+      margin: 24px 0;
+      padding: clamp(24px, 4vw, 52px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(20, 20, 20, 0.93), rgba(8, 8, 8, 0.97));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .kicker {
+      color: var(--gold);
+      font: 700 11px/1 var(--mono);
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 18px 0 0;
+      font-size: clamp(38px, 7vw, 76px);
+      line-height: 0.92;
+      letter-spacing: -0.045em;
+      text-transform: uppercase;
+    }
+
+    h1 .ii {
+      color: var(--red);
+    }
+
+    .subtitle {
+      margin-top: 12px;
+      color: #d8d2c7;
+      font: 700 clamp(15px, 2.2vw, 24px)/1 var(--mono);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+    }
+
+    .platform-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 22px;
+      padding: 8px 12px;
+      border: 1px solid rgba(246, 196, 69, 0.35);
+      border-radius: 999px;
+      background: rgba(246, 196, 69, 0.08);
+      color: var(--gold);
+      font: 700 11px/1 var(--mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .platform-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #6ee7a8;
+      box-shadow: 0 0 12px rgba(110, 231, 168, 0.8);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 26px;
+      margin-top: 28px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .control-row .label {
+      color: var(--muted);
+      font: 700 10px/1 var(--mono);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .control-row .keys {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      color: #e8e2d8;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-bottom-color: rgba(255, 255, 255, 0.28);
+      border-radius: 6px;
+      background: linear-gradient(180deg, #2a2a2a, #171717);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.06) inset,
+        0 2px 0 rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font: 700 11px/1 var(--mono);
+      white-space: nowrap;
+    }
+
+    kbd.gold {
+      border-color: rgba(246, 196, 69, 0.42);
+      color: var(--gold);
+    }
+
+    kbd.red {
+      border-color: rgba(226, 59, 46, 0.46);
+      color: #ff8a80;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-top: 26px;
+    }
+
+    #start-btn {
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      padding: 16px 30px;
+      background: linear-gradient(180deg, #f6c445, #e0a51e);
+      box-shadow:
+        0 10px 30px rgba(246, 196, 69, 0.22),
+        0 2px 0 #8a5f00;
+      color: #1a1200;
+      cursor: pointer;
+      font: 800 15px/1 var(--mono);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      transition: transform 120ms ease, box-shadow 120ms ease, filter 120ms ease;
+    }
+
+    #start-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+      box-shadow:
+        0 14px 34px rgba(246, 196, 69, 0.3),
+        0 2px 0 #8a5f00;
+    }
+
+    #start-btn:active {
+      transform: translateY(1px);
+    }
+
+    #start-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .fullscreen-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .fullscreen-toggle input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--gold);
+    }
+
+    .note {
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* In-game HUD                                                         */
+    /* ------------------------------------------------------------------ */
+
+    #hud {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 9px 12px;
+      background: rgba(10, 10, 10, 0.68);
+      color: var(--text);
+      cursor: pointer;
+      font: 700 11px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .hud-btn:hover {
+      border-color: rgba(246, 196, 69, 0.45);
+      background: rgba(30, 30, 30, 0.86);
+    }
+
+    #coin-hint {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      background: rgba(10, 10, 10, 0.68);
+      color: #d8d2c7;
+      font: 700 11px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 300ms ease, transform 300ms ease;
+    }
+
+    #coin-hint kbd {
+      height: 22px;
+      min-width: 22px;
+    }
+
+    #coin-hint.is-hidden {
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Loading / help / error                                              */
+    /* ------------------------------------------------------------------ */
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(20, 20, 20, 0.96), #000 70%);
+      text-align: center;
+    }
+
+    .spinner {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto 18px;
+      border: 3px solid rgba(255, 255, 255, 0.12);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 900ms linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    #loading-title {
+      color: var(--gold);
+      font: 800 14px/1 var(--mono);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    #loading-detail {
+      max-width: 460px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    #help-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .help-card {
+      width: min(680px, 100%);
+      max-height: 90vh;
+      margin: 24px 0;
+      overflow: auto;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #151515, #0b0b0b);
+      box-shadow: var(--shadow);
+    }
+
+    .help-card h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+
+    .help-card > p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .help-card .controls {
+      margin-top: 0;
+    }
+
+    .help-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 18px;
+    }
+
+    #error {
+      position: fixed;
+      inset: 0;
+      z-index: 26;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.88);
+    }
+
+    .error-card {
+      width: min(560px, 100%);
+      margin: 24px 0;
+      padding: 24px;
+      border: 1px solid rgba(226, 59, 46, 0.35);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #1a1010, #0b0808);
+      box-shadow: var(--shadow);
+    }
+
+    .error-card h2 {
+      margin: 0 0 10px;
+      color: #ff8a80;
+      font-size: 20px;
+    }
+
+    .error-card p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .error-card .hud-btn {
+      margin-top: 4px;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Responsive                                                          */
+    /* ------------------------------------------------------------------ */
+
+    @media (max-width: 680px) {
+      #start-screen {
+        place-items: start center;
+        padding: 12px;
+      }
+
+      .start-card {
+        margin: 12px 0;
+        padding: 24px 18px;
+        border-radius: 18px;
+      }
+
+      h1 {
+        font-size: clamp(34px, 12vw, 54px);
+      }
+
+      .subtitle {
+        letter-spacing: 0.2em;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 16px;
+      }
+
+      .actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      #start-btn {
+        width: 100%;
+      }
+
+      .fullscreen-toggle {
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 420px) {
+      #hud {
+        gap: 6px;
+      }
+
+      .hud-btn,
+      #coin-hint {
+        padding: 7px 8px;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+      }
+
+      #coin-hint {
+        gap: 5px;
+      }
+    }
+
+    /* Keep the game canvas aspect-ratio safe; avoid stretching. */
+    #game .ejs_canvas {
+      object-fit: contain !important;
+      object-position: center center !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- The EmulatorJS canvas is injected here. -->
+  <div id="game" aria-label="Street Fighter II Champion Edition game"></div>
+
+  <!-- Shown once the emulator is running. -->
+  <div id="hud" hidden>
+    <button class="hud-btn" id="controls-btn" type="button">Controls</button>
+    <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
+  </div>
+
+  <div id="coin-hint" hidden>
+    <kbd>5</kbd> Coin <span class="hint">·</span> <kbd>1</kbd> Start
+  </div>
+
+  <!-- Full-page start screen. -->
+  <div id="start-screen">
+    <main class="start-card">
+      <div class="kicker">Capcom · 1992 · Arcade</div>
+      <h1>Street Fighter <span class="ii">II</span></h1>
+      <div class="subtitle">Champion Edition</div>
+      <div class="platform-pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="platform-label">Steam Deck controls</span>
+      </div>
+
+      <section class="controls" id="start-controls" aria-label="Preconfigured controls">
+        <div class="control-row">
+          <span class="label">Move</span>
+          <span class="keys">
+            <kbd>D-pad</kbd><span class="hint">or</span><kbd>Left stick</kbd>
+            <span class="hint">·</span><kbd>Arrows</kbd>
+          </span>
+        </div>
+        <div class="control-row">
+          <span class="label">Punches</span>
+          <span class="keys">
+            <kbd class="gold">X</kbd> LP
+            <kbd class="gold">Y</kbd> MP
+            <kbd class="gold">RB</kbd> HP
+          </span>
+        </div>
+        <div class="control-row">
+          <span class="label">Kicks</span>
+          <span class="keys">
+            <kbd class="red">A</kbd> LK
+            <kbd class="red">B</kbd> MK
+            <kbd class="red">LB</kbd> HK
+          </span>
+        </div>
+        <div class="control-row">
+          <span class="label">Coin / Start</span>
+          <span class="keys">
+            <kbd>View</kbd> coin
+            <kbd>Menu</kbd> start
+          </span>
+        </div>
+        <div class="control-row">
+          <span class="label">Keyboard</span>
+          <span class="keys">
+            <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> punches
+            <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd> kicks
+            <kbd>5</kbd> coin <kbd>1</kbd> start
+          </span>
+        </div>
+        <div class="control-row">
+          <span class="label">Emulator menu</span>
+          <span class="keys">
+            <span class="hint">Use the EmulatorJS bar at the bottom for save states, settings, and remapping.</span>
+          </span>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button id="start-btn" type="button">Start Game</button>
+        <label class="fullscreen-toggle">
+          <input id="fs-toggle" type="checkbox" checked>
+          Start in fullscreen
+        </label>
+      </div>
+
+      <p class="note">
+        Full-page proof of concept. The game runs locally in your browser through EmulatorJS;
+        the ROM is loaded from a public CORS-enabled mirror, so an internet connection is required.
+        <a href="https://www.retrogames.cc/arcade-games/street-fighter-ii-champion-edition-yyc-bootleg-set-2-920313-etc-bootleg.html" target="_blank" rel="noopener noreferrer">Original retrogames.cc page ↗</a>
+      </p>
+    </main>
+  </div>
+
+  <!-- Loading state while the emulator and ROM are fetched. -->
+  <div id="loading" role="status" aria-live="polite" hidden>
+    <div>
+      <div class="spinner" aria-hidden="true"></div>
+      <div id="loading-title">Loading Street Fighter II</div>
+      <div id="loading-detail">
+        Fetching emulator and ROM…
+        <a href="https://www.retrogames.cc/arcade-games/street-fighter-ii-champion-edition-yyc-bootleg-set-2-920313-etc-bootleg.html" target="_blank" rel="noopener noreferrer">Trouble? Open the original page ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls panel available during play. -->
+  <div id="help-panel" hidden>
+    <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <h2 id="help-title">Controls</h2>
+      <p>Steam Deck preset. You can remap every button in the EmulatorJS menu (Control Settings).</p>
+      <div id="help-controls"></div>
+      <div class="help-actions">
+        <button class="hud-btn" id="close-help" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error state. -->
+  <div id="error" hidden>
+    <div class="error-card" role="alert">
+      <h2>Could not start the game</h2>
+      <p id="error-message">The emulator or ROM could not be loaded.</p>
+      <p>
+        Check your internet connection, then reload the page. You can also open the
+        <a href="https://www.retrogames.cc/arcade-games/street-fighter-ii-champion-edition-yyc-bootleg-set-2-920313-etc-bootleg.html" target="_blank" rel="noopener noreferrer">original retrogames.cc page ↗</a>.
+      </p>
+      <button class="hud-btn" id="reload-btn" type="button">Reload</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const EJS_CDN = "https://cdn.emulatorjs.org/stable/data/";
+      const DEFAULT_ROM = "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/capcom/sf2ce.zip";
+      const ORIGINAL_URL = "https://www.retrogames.cc/arcade-games/street-fighter-ii-champion-edition-yyc-bootleg-set-2-920313-etc-bootleg.html";
+
+      const params = new URLSearchParams(window.location.search);
+      const $ = (selector) => document.querySelector(selector);
+
+      const startScreen = $("#start-screen");
+      const startBtn = $("#start-btn");
+      const fsToggle = $("#fs-toggle");
+      const platformLabel = $("#platform-label");
+      const loadingEl = $("#loading");
+      const loadingDetail = $("#loading-detail");
+      const hud = $("#hud");
+      const coinHint = $("#coin-hint");
+      const helpPanel = $("#help-panel");
+      const helpControls = $("#help-controls");
+      const errorEl = $("#error");
+      const errorMessage = $("#error-message");
+      const fullscreenBtn = $("#fullscreen-btn");
+
+      let started = false;
+      let gameReady = false;
+      let loadHintTimer = null;
+      let pausedByHelp = false;
+
+      // ------------------------------------------------------------------
+      // Platform detection
+      // ------------------------------------------------------------------
+      // The brief says to treat everything as a Steam Deck for now. The
+      // detection is here so a real per-platform preset can be added later.
+      function detectPlatform() {
+        const override = (params.get("platform") || "").toLowerCase();
+        if (["steamdeck", "desktop", "mobile"].includes(override)) {
+          return override;
+        }
+
+        const ua = navigator.userAgent.toLowerCase();
+        if (ua.includes("steam deck") || ua.includes("steamdeck") || ua.includes("valve")) {
+          return "steamdeck";
+        }
+
+        // TODO: add real desktop/mobile detection. For this proof of concept
+        // everything gets the Steam Deck preset.
+        return "steamdeck";
+      }
+
+      const PLATFORM = detectPlatform();
+      platformLabel.textContent =
+        PLATFORM === "desktop" ? "Desktop controls" :
+        PLATFORM === "mobile" ? "Mobile / touch controls" :
+        "Steam Deck controls";
+
+      // ------------------------------------------------------------------
+      // URL options
+      // ------------------------------------------------------------------
+      function safeUrl(value) {
+        if (!value) return "";
+        try {
+          const url = new URL(value, window.location.href);
+          const allowed = ["http:", "https:"];
+          if (window.location.protocol === "file:") allowed.push("file:");
+          return allowed.includes(url.protocol) ? url.href : "";
+        } catch {
+          return "";
+        }
+      }
+
+      const ROM_URL = safeUrl(params.get("rom")) || DEFAULT_ROM;
+      const PARENT_URL = safeUrl(params.get("parent"));
+      const GAME_NAME = (() => {
+        try {
+          const file = decodeURIComponent(new URL(ROM_URL, window.location.href).pathname.split("/").pop() || "sf2ce.zip");
+          return file.replace(/\.(zip|7z|rar)$/i, "") || "sf2ce";
+        } catch {
+          return "sf2ce";
+        }
+      })();
+
+      if (params.get("fullscreen") === "0") {
+        fsToggle.checked = false;
+      }
+
+      // ------------------------------------------------------------------
+      // Controls
+      // ------------------------------------------------------------------
+      // EmulatorJS arcade logical buttons:
+      //   0 = B (LP), 1 = Y (MP), 8 = A (HP),
+      //   9 = X (LK), 10 = L (MK), 11 = R (HK)
+      //
+      // On a Steam Deck / Xbox-style pad this becomes:
+      //   X = LP, Y = MP, RB = HP
+      //   A = LK, B = MK, LB = HK
+      //
+      // Keyboard: arrows to move, J/K/L for punches, U/I/O for kicks,
+      // 5 to insert a coin, 1 to start.
+      function buildControls() {
+        return {
+          0: {
+            0:  { value: "j", value2: "BUTTON_3" },              // LP -> X
+            1:  { value: "k", value2: "BUTTON_4" },              // MP -> Y
+            2:  { value: "5", value2: "SELECT" },                // Coin -> View
+            3:  { value: "1", value2: "START" },                 // Start -> Menu
+            4:  { value: "up arrow", value2: "DPAD_UP" },
+            5:  { value: "down arrow", value2: "DPAD_DOWN" },
+            6:  { value: "left arrow", value2: "DPAD_LEFT" },
+            7:  { value: "right arrow", value2: "DPAD_RIGHT" },
+            8:  { value: "l", value2: "RIGHT_TOP_SHOULDER" },    // HP -> RB
+            9:  { value: "u", value2: "BUTTON_1" },              // LK -> A
+            10: { value: "i", value2: "BUTTON_2" },              // MK -> B
+            11: { value: "o", value2: "LEFT_TOP_SHOULDER" },     // HK -> LB
+            // Clear unused defaults so they do not steal our keyboard keys.
+            12: { value: "", value2: "LEFT_BOTTOM_SHOULDER" },
+            13: { value: "", value2: "RIGHT_BOTTOM_SHOULDER" },
+            14: { value: "", value2: "LEFT_STICK" },
+            15: { value: "", value2: "RIGHT_STICK" },
+            16: { value: "", value2: "LEFT_STICK_X:+1" },
+            17: { value: "", value2: "LEFT_STICK_X:-1" },
+            18: { value: "", value2: "LEFT_STICK_Y:+1" },
+            19: { value: "", value2: "LEFT_STICK_Y:-1" },
+            20: { value: "", value2: "RIGHT_STICK_X:+1" },
+            21: { value: "", value2: "RIGHT_STICK_X:-1" },
+            22: { value: "", value2: "RIGHT_STICK_Y:+1" },
+            23: { value: "", value2: "RIGHT_STICK_Y:-1" },
+            24: { value: "" },
+            25: { value: "" },
+            26: { value: "" },
+            27: {},
+            28: {},
+            29: {}
+          },
+          1: {},
+          2: {},
+          3: {}
+        };
+      }
+
+      // Clone the start-screen legend into the in-game help panel.
+      const startControls = $("#start-controls");
+      if (startControls && helpControls) {
+        helpControls.appendChild(startControls.cloneNode(true));
+        helpControls.querySelector(".controls").removeAttribute("id");
+      }
+
+      // ------------------------------------------------------------------
+      // Fullscreen
+      // ------------------------------------------------------------------
+      function inIframe() {
+        try {
+          return window.self !== window.top;
+        } catch {
+          return true;
+        }
+      }
+
+      function requestFullscreen() {
+        const el = document.documentElement;
+        try {
+          if (el.requestFullscreen) {
+            const promise = el.requestFullscreen();
+            if (promise && promise.catch) promise.catch(() => {});
+          } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+          }
+        } catch {
+          // Fullscreen is optional; the page already fills the viewport.
+        }
+      }
+
+      function exitFullscreen() {
+        try {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) {
+            const promise = exit.call(document);
+            if (promise && promise.catch) promise.catch(() => {});
+          }
+        } catch {
+          // Ignore.
+        }
+      }
+
+      function updateFullscreenButton() {
+        const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        fullscreenBtn.textContent = active ? "Exit Fullscreen" : "Fullscreen";
+      }
+
+      document.addEventListener("fullscreenchange", updateFullscreenButton);
+      document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+
+      // ------------------------------------------------------------------
+      // Start the emulator
+      // ------------------------------------------------------------------
+      function showError(message) {
+        window.clearTimeout(loadHintTimer);
+        loadingEl.hidden = true;
+        errorMessage.textContent = message;
+        errorEl.hidden = false;
+      }
+
+      function startGame(options = {}) {
+        if (started) return;
+        started = true;
+
+        const auto = options.auto === true;
+        startBtn.disabled = true;
+        startBtn.textContent = "Loading…";
+
+        if (!auto && fsToggle.checked && !inIframe()) {
+          requestFullscreen();
+        }
+
+        startScreen.classList.add("is-hidden");
+        window.setTimeout(() => {
+          startScreen.hidden = true;
+        }, 320);
+
+        loadingEl.hidden = false;
+        loadingDetail.innerHTML =
+          'Fetching emulator and ROM… ' +
+          '<a href="' + ORIGINAL_URL + '" target="_blank" rel="noopener noreferrer">Trouble? Open the original page ↗</a>';
+
+        window.EJS_player = "#game";
+        window.EJS_core = "arcade";
+        window.EJS_gameUrl = ROM_URL;
+        window.EJS_gameName = GAME_NAME;
+        window.EJS_pathtodata = EJS_CDN;
+        window.EJS_startOnLoaded = true;
+        window.EJS_controlScheme = "arcade";
+        window.EJS_defaultControls = buildControls();
+        window.EJS_backgroundColor = "#000000";
+        window.EJS_volume = 0.6;
+        window.EJS_retroarch = "video_top_portrait_viewport = false\nvideo_smooth = false\n";
+
+        if (PARENT_URL) {
+          window.EJS_gameParentUrl = PARENT_URL;
+        }
+
+        window.EJS_ready = () => {
+          loadingDetail.textContent = "Starting emulator…";
+        };
+
+        window.EJS_onGameStart = () => {
+          gameReady = true;
+          window.__sf2Started = true; // Used by the smoke test.
+          window.clearTimeout(loadHintTimer);
+          loadingDetail.textContent = "Starting game… The arcade boot sequence takes a few seconds.";
+
+          // The CPS1 boot sequence can show a black screen for several
+          // seconds before the warning/title screen. Keep the loading
+          // overlay up briefly so the page does not look broken.
+          window.setTimeout(() => {
+            loadingEl.hidden = true;
+            hud.hidden = false;
+            coinHint.hidden = false;
+
+            window.setTimeout(() => {
+              coinHint.classList.add("is-hidden");
+            }, 30000);
+          }, 7000);
+        };
+
+        const script = document.createElement("script");
+        script.src = EJS_CDN + "loader.js";
+        script.onerror = () => {
+          showError("The EmulatorJS loader could not be downloaded. Check your internet connection and try again.");
+        };
+        document.body.appendChild(script);
+
+        loadHintTimer = window.setTimeout(() => {
+          if (!gameReady) {
+            loadingDetail.innerHTML =
+              'Still loading… ' +
+              '<a href="' + ORIGINAL_URL + '" target="_blank" rel="noopener noreferrer">Try the original page ↗</a>';
+          }
+        }, 45000);
+      }
+
+      startBtn.addEventListener("click", () => startGame());
+
+      if (params.get("autostart") === "1") {
+        window.setTimeout(() => startGame({ auto: true }), 100);
+      }
+
+      // ------------------------------------------------------------------
+      // Help panel
+      // ------------------------------------------------------------------
+      function openHelp() {
+        pausedByHelp = false;
+        if (window.EJS_emulator && window.EJS_emulator.started && !window.EJS_emulator.paused) {
+          try {
+            window.EJS_emulator.pause();
+            pausedByHelp = true;
+          } catch {}
+        }
+        helpPanel.hidden = false;
+        $("#close-help").focus();
+      }
+
+      function closeHelp() {
+        helpPanel.hidden = true;
+        if (pausedByHelp && window.EJS_emulator && window.EJS_emulator.started) {
+          try { window.EJS_emulator.play(); } catch {}
+        }
+        pausedByHelp = false;
+      }
+
+      $("#controls-btn").addEventListener("click", openHelp);
+      $("#close-help").addEventListener("click", closeHelp);
+      helpPanel.addEventListener("click", (event) => {
+        if (event.target === helpPanel) closeHelp();
+      });
+
+      // ------------------------------------------------------------------
+      // In-game HUD
+      // ------------------------------------------------------------------
+      fullscreenBtn.addEventListener("click", () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          exitFullscreen();
+        } else {
+          requestFullscreen();
+        }
+      });
+
+      $("#reload-btn").addEventListener("click", () => window.location.reload());
+
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !helpPanel.hidden) {
+          closeHelp();
+        }
+      });
+
+      // Focus the primary action so Enter starts the game.
+      startBtn.focus({ preventScroll: true });
+    })();
+  </script>
+</body>
+</html>
