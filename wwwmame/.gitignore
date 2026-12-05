@@ -1,0 +1,3 @@
+# Build output (catalog.json/catalog.trace.json are published by CI when updated)
+/dist/
+/node_modules/

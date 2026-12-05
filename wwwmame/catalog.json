@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-04T22:21:06.085Z",
+  "legalNotice": "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
+  "entries": [
+    {
+      "id": "aerofgt",
+      "title": "Aero Fighters",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Video System",
+      "description": "Vertical scrolling shoot-em-up. Select and load your own legally obtained ROM file to play.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled or linked.",
+      "sourceUrl": null,
+      "romUrl": null,
+      "romFileName": "aerofgt.zip",
+      "playable": "local",
+      "status": "verified",
+      "tags": [
+        "shooter",
+        "shmup"
+      ]
+    },
+    {
+      "id": "klax",
+      "title": "Klax",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Atari Games",
+      "description": "Tile-stacking puzzle arcade game. Select and load your own legally obtained ROM file to play.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled or linked.",
+      "sourceUrl": null,
+      "romUrl": null,
+      "romFileName": "klax.zip",
+      "playable": "local",
+      "status": "verified",
+      "tags": [
+        "puzzle",
+        "atari"
+      ]
+    },
+    {
+      "id": "mvsc2",
+      "title": "Marvel vs. Capcom 2: New Age of Heroes",
+      "system": "mame",
+      "core": "arcade",
+      "year": 2000,
+      "manufacturer": "Capcom",
+      "description": "Tag-team crossover fighting game. Select and load your own legally obtained ROM file to play.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled or linked.",
+      "sourceUrl": null,
+      "romUrl": null,
+      "romFileName": "mvsc2.zip",
+      "playable": "local",
+      "status": "verified",
+      "tags": [
+        "fighting",
+        "capcom",
+        "marvel"
+      ]
+    },
+    {
+      "id": "moonwalk",
+      "title": "Michael Jackson's Moonwalker",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Sega",
+      "description": "Beat-em-up arcade action. Select and load your own legally obtained ROM file to play.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled or linked.",
+      "sourceUrl": null,
+      "romUrl": null,
+      "romFileName": "moonwalk.zip",
+      "playable": "local",
+      "status": "verified",
+      "tags": [
+        "action",
+        "sega"
+      ]
+    },
+    {
+      "id": "mk2",
+      "title": "Mortal Kombat II",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1993,
+      "manufacturer": "Midway",
+      "description": "Iconic fighting game sequel. Select and load your own legally obtained ROM file to play.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled or linked.",
+      "sourceUrl": null,
+      "romUrl": null,
+      "romFileName": "mk2.zip",
+      "playable": "local",
+      "status": "verified",
+      "tags": [
+        "fighting",
+        "midway"
+      ]
+    },
+    {
+      "id": "sf2ce",
+      "title": "Street Fighter II': Champion Edition",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Capcom",
+      "description": "Classic one-on-one fighting game. Select and load your own legally obtained ROM file to play.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled or linked.",
+      "sourceUrl": null,
+      "romUrl": null,
+      "romFileName": "sf2ce.zip",
+      "playable": "local",
+      "status": "verified",
+      "tags": [
+        "fighting",
+        "capcom",
+        "cps1"
+      ]
+    }
+  ]
+}

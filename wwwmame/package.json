@@ -1,0 +1,10 @@
+{
+  "name": "wwwmame-arcade-launcher",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:catalog": "node scripts/build-catalog.mjs --out catalog.json --trace catalog.trace.json",
+    "build:catalog:check": "node scripts/build-catalog.mjs --out catalog.json --trace catalog.trace.json --check-remote",
+    "serve": "python3 -m http.server 8000"
+  }
+}
