@@ -70,8 +70,11 @@
           </div>
         </div>
         <div class="preview-actions">
-          <label class="play-btn" for="play-rom-input" id="play-label">
-            <span>Load ROM &amp; Play</span>
+          <button class="play-btn" id="play-btn" type="button">
+            <span>Play</span>
+          </button>
+          <label class="hud-btn file-btn" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually">
+            <span>Pick ROM file…</span>
             <input id="play-rom-input" type="file" accept=".zip,.7z" hidden>
           </label>
           <div class="preview-note" id="preview-note">No ROM is bundled or downloaded. Use your own legally obtained ROM file.</div>
