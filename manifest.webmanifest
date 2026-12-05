@@ -1,0 +1,18 @@
+{
+  "name": "Arcade Launcher",
+  "short_name": "Arcade",
+  "description": "Legal MAME/arcade web launcher. No ROMs bundled; build/trace catalog and load legal ROMs on demand.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070707",
+  "theme_color": "#070707",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+name: Scan & update catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_remote:
+        description: "Verify source URLs are reachable (HEAD)"
+        type: boolean
+        default: true
+      scan_hf:
+        description: "Trace Hugging Face arcade dataset listing (metadata only, does not auto-publish)"
+        type: boolean
+        default: false
+  push:
+    paths:
+      - "sources.allowlist.json"
+      - "scripts/build-catalog.mjs"
+      - ".github/workflows/catalog.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build catalog
+        run: |
+          ARGS="--out catalog.json --trace catalog.trace.json"
+          CHECK_REMOTE="${{ github.event_name != 'workflow_dispatch' || inputs.check_remote }}"
+          SCAN_HF="${{ github.event_name == 'workflow_dispatch' && inputs.scan_hf }}"
+          if [ "$CHECK_REMOTE" = "true" ]; then ARGS="$ARGS --check-remote"; fi
+          if [ "$SCAN_HF" = "true" ]; then ARGS="$ARGS --scan-hf"; fi
+          node scripts/build-catalog.mjs $ARGS
+      - name: Commit updated catalog
+        run: |
+          if git diff --quiet -- catalog.json catalog.trace.json; then
+            echo "No catalog changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add catalog.json catalog.trace.json
+          git commit -m "chore(catalog): update scanned catalog [skip ci]"
+          git push
+      - name: Upload catalog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcade-catalog
+          path: |
+            catalog.json
+            catalog.trace.json
