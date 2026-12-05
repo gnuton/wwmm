@@ -77,10 +77,27 @@ For dev convenience, if `catalog.json` is missing, the app falls back to `source
 ## Using the app
 
 1. Browse/search the grid.
-2. Click a game card to open details (license/source).
-3. Download the ROM from the official source if needed, following its terms.
-4. Click **Load local ROM & Play** and select the legally obtained `.zip`.
-5. Use **Test Pad** and **Controls** for input mapping/help. In-game, EmulatorJS menu is available for remapping.
+2. Select a game from the wheel.
+3. Click **Play**.
+   - If you have placed your own legally obtained ROM at `./roms/<romFileName>` (for example `./roms/sf2ce.zip`), it will be loaded automatically.
+   - Otherwise the app will prompt you to pick the ROM file manually.
+4. Use **Test Pad** and **Controls** for input mapping/help. In-game, EmulatorJS menu is available for remapping.
+
+### Local ROM folder (personal use)
+
+For a personal/local setup, put your legally obtained ROM zip files in a `roms/` folder next to `index.html`:
+
+```text
+roms/
+  aerofgt.zip
+  klax.zip
+  mk2.zip
+  moonwalk.zip
+  mvsc2.zip
+  sf2ce.zip
+```
+
+The `roms/` directory is gitignored so ROM binaries are not committed.
 
 ## Catalog format
 

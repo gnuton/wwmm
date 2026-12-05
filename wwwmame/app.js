@@ -59,8 +59,8 @@
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.index);
         if (idx === selectedIndex) {
-          // second click on selected item focuses play action
-          $("#play-rom-input").click();
+          // second click on selected item starts play
+          tryAutoPlay();
           return;
         }
         selectedIndex = idx;
@@ -90,6 +90,7 @@
       preview.logo.textContent = "ARC";
       preview.sub.textContent = "Arcade";
       preview.bg.style.background = "";
+      preview.note.textContent = "No ROM is bundled or downloaded. Use your own legally obtained ROM file.";
       return;
     }
     preview.title.textContent = g.title;
@@ -99,11 +100,11 @@
     preview.maker.textContent = g.manufacturer || "—";
     preview.year.textContent = g.year ? String(g.year) : "—";
     preview.rom.textContent = g.romFileName || "—";
-    preview.status.textContent = g.status === "verified" ? "Metadata ready (local ROM)" : g.status;
+    preview.status.textContent = g.status === "verified" ? "Metadata ready" : g.status;
     preview.logo.textContent = initials(g.title);
     preview.sub.textContent = g.manufacturer || "Arcade";
     preview.bg.style.background = colorFor(g.id || g.title);
-    preview.note.textContent = `Selected: ${g.title}. No ROM is bundled or linked. Load your own legally obtained ${g.romFileName || "ROM"} file.`;
+    preview.note.textContent = `Selected: ${g.title}. Will try ./roms/${g.romFileName || "<rom>.zip"} automatically, or use “Pick ROM file…”. No ROM is bundled.`;
   }
 
   function applyFilter() {
@@ -132,8 +133,46 @@
     Player.launch(g, file);
   }
 
+  async function tryAutoPlay() {
+    const g = getSelected();
+    if (!g) return;
+    const name = (g.romFileName || `${g.id}.zip`).trim();
+    const localUrl = `./roms/${encodeURIComponent(name)}`;
+    const candidates = [localUrl];
+    // Back-compat: honor explicit romUrl if a catalog entry provides one.
+    if (g.romUrl) candidates.unshift(g.romUrl);
+
+    statusEl.textContent = `Looking for local ROM (${name})…`;
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+        if (res.ok) {
+          statusEl.textContent = `Loading ROM: ${url}`;
+          Player.launch(g, url);
+          return;
+        }
+        // Some servers don't support HEAD; try a tiny ranged GET.
+        if (res.status === 405 || res.status === 501) {
+          const res2 = await fetch(url, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
+          if (res2.ok || res2.status === 206) {
+            statusEl.textContent = `Loading ROM: ${url}`;
+            Player.launch(g, url);
+            return;
+          }
+        }
+      } catch (_) {
+        // try next / fall back
+      }
+    }
+
+    statusEl.textContent = `No local ROM found at ${localUrl}. Choose your own ${name} file.`;
+    playInput.click();
+  }
+
   function bindInput() {
     searchInput.addEventListener("input", applyFilter);
+
+    $("#play-btn").addEventListener("click", tryAutoPlay);
 
     playInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
@@ -148,7 +187,7 @@
       else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
       else if (e.key === "Enter" && document.activeElement !== searchInput) {
         const g = getSelected();
-        if (g) { e.preventDefault(); playInput.click(); }
+        if (g) { e.preventDefault(); tryAutoPlay(); }
       }
     });
   }
@@ -212,7 +251,7 @@
     try {
       await Catalog.load();
       applyFilter();
-      statusEl.textContent = "Catalog loaded. Select a game and load your own ROM file to play.";
+      statusEl.textContent = "Catalog loaded. Select a game and press Play (auto-loads ./roms/<rom>.zip when present) or pick a ROM file.";
     } catch (e) {
       statusEl.textContent = `Catalog load failed: ${e.message || e}`;
       console.error(e);
