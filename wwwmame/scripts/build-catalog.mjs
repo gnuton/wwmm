@@ -69,6 +69,10 @@ function normalizeEntry(raw, idx) {
       playable, // "remote" | "local" | "manual"
       status,
       tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+      image: raw.image ? String(raw.image) : null,
+      imageTitle: raw.imageTitle ? String(raw.imageTitle) : null,
+      genre: raw.genre ? String(raw.genre) : null,
+      players: raw.players ? String(raw.players) : null,
     },
     errors,
     legal,

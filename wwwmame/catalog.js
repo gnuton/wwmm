@@ -24,6 +24,10 @@
       playable: String(raw.playable || (raw.romUrl ? "remote" : "local")).toLowerCase(),
       status: String(raw.status || "unverified").toLowerCase(),
       tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+      image: raw.image ? String(raw.image) : "",
+      imageTitle: raw.imageTitle ? String(raw.imageTitle) : "",
+      genre: raw.genre ? String(raw.genre) : "",
+      players: raw.players ? String(raw.players) : "",
     };
   }
 
