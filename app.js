@@ -21,6 +21,9 @@
     sub: $("#preview-sub"),
     bg: $("#preview-bg"),
     note: $("#preview-note"),
+    img: $("#preview-image"),
+    shot: $("#preview-shot"),
+    artFallback: $("#preview-art-fallback"),
   };
 
   let items = [];
@@ -77,6 +80,29 @@
     if (sel) sel.scrollIntoView({ block: "nearest" });
   }
 
+  function setPreviewImage(url, alt) {
+    const img = preview.img;
+    const shot = preview.shot;
+    const fallback = preview.artFallback;
+    if (!url) {
+      img.hidden = true;
+      img.removeAttribute("src");
+      shot.hidden = true;
+      shot.removeAttribute("src");
+      fallback.hidden = false;
+      return;
+    }
+    fallback.hidden = true;
+    img.hidden = false;
+    img.alt = alt || "";
+    img.src = url;
+    img.onerror = () => { img.hidden = true; img.removeAttribute("src"); fallback.hidden = false; };
+    shot.hidden = false;
+    shot.alt = alt || "";
+    shot.src = url;
+    shot.onerror = () => { shot.hidden = true; shot.removeAttribute("src"); };
+  }
+
   function renderPreview(g) {
     if (!g) {
       preview.title.textContent = "No game selected";
@@ -90,20 +116,24 @@
       preview.logo.textContent = "ARC";
       preview.sub.textContent = "Arcade";
       preview.bg.style.background = "";
+      setPreviewImage("", "");
       preview.note.textContent = "No ROM is bundled or downloaded. Use your own legally obtained ROM file.";
       return;
     }
     preview.title.textContent = g.title;
     preview.system.textContent = `${(g.system || "mame").toUpperCase()} / ${(g.core || "arcade").toUpperCase()}`;
-    preview.meta.textContent = [g.manufacturer, g.year, g.romFileName].filter(Boolean).join("  •  ");
+    const metaBits = [g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", g.romFileName].filter(Boolean);
+    preview.meta.textContent = metaBits.join("  •  ");
     preview.desc.textContent = g.description || "Load your own legally obtained ROM file to play.";
     preview.maker.textContent = g.manufacturer || "—";
     preview.year.textContent = g.year ? String(g.year) : "—";
-    preview.rom.textContent = g.romFileName || "—";
-    preview.status.textContent = g.status === "verified" ? "Metadata ready" : g.status;
+    preview.rom.textContent = [g.romFileName, g.core].filter(Boolean).join(" / ") || "—";
+    preview.status.textContent = [g.genre || null, g.players ? `${g.players} players` : null, (g.tags||[]).slice(0,2).join(", ") || null].filter(Boolean).join(" • ") || g.status || "—";
     preview.logo.textContent = initials(g.title);
     preview.sub.textContent = g.manufacturer || "Arcade";
     preview.bg.style.background = colorFor(g.id || g.title);
+    const img = g.image || (g.id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(g.id)}/ingame` : "");
+    setPreviewImage(img, g.title);
     const sourceHint = g.romUrl ? "configured web source" : `./roms/${g.romFileName || "<rom>.zip"}`;
     preview.note.textContent = `Selected: ${g.title}. Play will try the ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`;
   }

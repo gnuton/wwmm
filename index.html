@@ -47,6 +47,7 @@
       <div class="preview-pane">
         <div class="preview-media" id="preview-media">
           <div class="preview-bg" id="preview-bg"></div>
+          <img id="preview-shot" class="preview-shot" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
           <div class="preview-overlay"></div>
           <div class="preview-content">
             <div class="eyebrow" id="preview-system">MAME / ARCADE</div>
@@ -54,16 +55,19 @@
             <div id="preview-meta" class="preview-meta"></div>
             <div class="preview-art">
               <div class="art-frame">
-                <div class="art-logo" id="preview-logo">ARC</div>
-                <div class="art-sub" id="preview-sub">Arcade</div>
+                <img id="preview-image" class="art-image" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
+                <div class="art-fallback" id="preview-art-fallback">
+                  <div class="art-logo" id="preview-logo">ARC</div>
+                  <div class="art-sub" id="preview-sub">Arcade</div>
+                </div>
               </div>
               <div class="preview-info">
                 <p id="preview-desc" class="preview-desc">Choose a game from the wheel. Load your own legally obtained ROM file to play.</p>
                 <div class="meta-grid">
                   <div class="meta-box"><div class="label">Manufacturer</div><div id="preview-maker" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">Year</div><div id="preview-year" class="meta-value">—</div></div>
-                  <div class="meta-box"><div class="label">ROM file</div><div id="preview-rom" class="meta-value">—</div></div>
-                  <div class="meta-box"><div class="label">Status</div><div id="preview-status" class="meta-value">—</div></div>
+                  <div class="meta-box"><div class="label">ROM / Core</div><div id="preview-rom" class="meta-value">—</div></div>
+                  <div class="meta-box"><div class="label">Genre / Players</div><div id="preview-status" class="meta-value">—</div></div>
                 </div>
               </div>
             </div>
