@@ -104,7 +104,8 @@
     preview.logo.textContent = initials(g.title);
     preview.sub.textContent = g.manufacturer || "Arcade";
     preview.bg.style.background = colorFor(g.id || g.title);
-    preview.note.textContent = `Selected: ${g.title}. Will try ./roms/${g.romFileName || "<rom>.zip"} automatically, or use “Pick ROM file…”. No ROM is bundled.`;
+    const sourceHint = g.romUrl ? "configured web source" : `./roms/${g.romFileName || "<rom>.zip"}`;
+    preview.note.textContent = `Selected: ${g.title}. Play will try the ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`;
   }
 
   function applyFilter() {
@@ -142,7 +143,7 @@
     // Back-compat: honor explicit romUrl if a catalog entry provides one.
     if (g.romUrl) candidates.unshift(g.romUrl);
 
-    statusEl.textContent = `Looking for local ROM (${name})…`;
+    statusEl.textContent = g.romUrl ? `Loading ${g.title}…` : `Looking for local ROM (${name})…`;
     for (const url of candidates) {
       try {
         const res = await fetch(url, { method: "HEAD", cache: "no-store" });
