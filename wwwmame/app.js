@@ -139,31 +139,33 @@
     if (!g) return;
     const name = (g.romFileName || `${g.id}.zip`).trim();
     const localUrl = `./roms/${encodeURIComponent(name)}`;
-    const candidates = [localUrl];
-    // Back-compat: honor explicit romUrl if a catalog entry provides one.
-    if (g.romUrl) candidates.unshift(g.romUrl);
 
-    statusEl.textContent = g.romUrl ? `Loading ${g.title}…` : `Looking for local ROM (${name})…`;
-    for (const url of candidates) {
-      try {
-        const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-        if (res.ok) {
-          statusEl.textContent = `Loading ROM: ${url}`;
-          Player.launch(g, url);
+    // Web ROM source (same pattern as the original SF2 page): load directly.
+    if (g.romUrl) {
+      statusEl.textContent = `Loading ${g.title}…`;
+      Player.launch(g, g.romUrl);
+      return;
+    }
+
+    // Local ROM file (user-supplied, served from ./roms/): check then load.
+    statusEl.textContent = `Looking for local ROM (${name})…`;
+    try {
+      const res = await fetch(localUrl, { method: "HEAD", cache: "no-store" });
+      if (res.ok) {
+        statusEl.textContent = `Loading ROM: ${localUrl}`;
+        Player.launch(g, localUrl);
+        return;
+      }
+      if (res.status === 405 || res.status === 501) {
+        const res2 = await fetch(localUrl, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
+        if (res2.ok || res2.status === 206) {
+          statusEl.textContent = `Loading ROM: ${localUrl}`;
+          Player.launch(g, localUrl);
           return;
         }
-        // Some servers don't support HEAD; try a tiny ranged GET.
-        if (res.status === 405 || res.status === 501) {
-          const res2 = await fetch(url, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
-          if (res2.ok || res2.status === 206) {
-            statusEl.textContent = `Loading ROM: ${url}`;
-            Player.launch(g, url);
-            return;
-          }
-        }
-      } catch (_) {
-        // try next / fall back
       }
+    } catch (_) {
+      // ignore and fall back
     }
 
     statusEl.textContent = `No local ROM found at ${localUrl}. Choose your own ${name} file.`;
