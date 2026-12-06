@@ -134,17 +134,48 @@
     Player.launch(g, file);
   }
 
+  async function fetchRomBlob(url) {
+    // Try direct fetch first (works for same-origin/local or CORS-friendly URLs).
+    const attempts = [url];
+    // Hugging Face resolve URLs redirect with restrictive CORS; try common CORS proxies as fallback.
+    if (/^https?:\/\/huggingface\.co\//i.test(url)) {
+      attempts.push(`https://corsproxy.io/?url=${encodeURIComponent(url)}`);
+      attempts.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+    }
+    let lastErr = null;
+    for (const u of attempts) {
+      try {
+        const res = await fetch(u, { cache: "no-store" });
+        if (!res.ok) { lastErr = new Error(`HTTP ${res.status}`); continue; }
+        const blob = await res.blob();
+        if (blob && blob.size > 1024) return blob;
+        lastErr = new Error("Empty response");
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("Failed to fetch ROM");
+  }
+
   async function tryAutoPlay() {
     const g = getSelected();
     if (!g) return;
     const name = (g.romFileName || `${g.id}.zip`).trim();
     const localUrl = `./roms/${encodeURIComponent(name)}`;
 
-    // Web ROM source (same pattern as the original SF2 page): load directly.
+    // Web ROM source (same pattern as the original SF2 page): fetch as blob, then launch.
     if (g.romUrl) {
-      statusEl.textContent = `Loading ${g.title}…`;
-      Player.launch(g, g.romUrl);
-      return;
+      statusEl.textContent = `Downloading ${g.title} ROM…`;
+      try {
+        const blob = await fetchRomBlob(g.romUrl);
+        statusEl.textContent = `Loaded ${g.title} ROM (${(blob.size / 1024 / 1024).toFixed(1)} MB). Starting…`;
+        Player.launch(g, blob);
+        return;
+      } catch (e) {
+        console.warn("Remote ROM fetch failed, falling back to local/picker:", e);
+        statusEl.textContent = `Remote ROM load failed (${e.message || e}). Trying local ${name}…`;
+        // fall through to local/picker
+      }
     }
 
     // Local ROM file (user-supplied, served from ./roms/): check then load.
