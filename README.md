@@ -6,10 +6,10 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. It pr
 
 - **No ROMs are bundled in this repo.**
 - **`catalog.json` / `catalog.trace.json` are generated metadata** (no ROM binaries). They can be published in the repo by CI.
-- The app is designed to be **legal-by-default**: the catalog build script emits only entries marked as verified legal in `sources.allowlist.json`, with license/source metadata.
-- For MAMEdev free ROMs, MAMEdev states they are for **non-commercial use** and **distribution is approved from MAMEdev only**. This app therefore does **not** mirror/hotlink those ROMs; it shows source/license info and lets the user load a legally obtained local ROM file.
+- The allowlist/catalog can point to a remote ROM URL (e.g. the same web source used by the original SF2 page) for personal convenience, or you can load a local ROM file you own.
+- For MAMEdev free ROMs, MAMEdev states they are for **non-commercial use** and **distribution is approved from MAMEdev only**.
 
-> You are responsible for complying with ROM/license laws in your jurisdiction and with each source's terms.
+> You are responsible for complying with ROM/license laws in your jurisdiction and with each source's terms. Only use ROMs you are legally entitled to use.
 
 ## What’s in the repo
 
