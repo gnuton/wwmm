@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "startedAt": "2026-12-06T02:38:48.625Z",
-  "finishedAt": "2026-12-06T02:38:48.654Z",
+  "startedAt": "2026-12-06T11:32:43.056Z",
+  "finishedAt": "2026-12-06T11:32:43.107Z",
   "allowlistPath": "sources.allowlist.json",
   "outputPath": "catalog.json",
   "totals": {
-    "input": 6,
-    "emitted": 6,
+    "input": 1646,
+    "emitted": 1646,
     "skipped": 0,
     "errors": 0,
     "discovered": 0
