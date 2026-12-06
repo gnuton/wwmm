@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arcade-launcher-v4';
+const CACHE_NAME = 'arcade-launcher-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

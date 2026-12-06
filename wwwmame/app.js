@@ -111,14 +111,18 @@
   function applyFilter() {
     const q = searchInput.value.trim().toLowerCase();
     const all = Catalog.getAll();
-    items = all.filter((g) => {
+    const filtered = all.filter((g) => {
       if (!q) return true;
       const hay = [g.title, g.manufacturer, g.id, String(g.year || ""), ...(g.tags||[])].join(" ").toLowerCase();
       return hay.includes(q);
     });
+    const MAX = 250;
+    const capped = !q && filtered.length > MAX;
+    items = capped ? filtered.slice(0, MAX) : filtered;
     selectedIndex = 0;
     renderWheel();
     renderPreview(getSelected());
+    if (capped) countEl.textContent = `${items.length} shown (${filtered.length} total — type to search)`;
   }
 
   function moveSelection(delta) {
