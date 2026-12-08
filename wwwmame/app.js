@@ -162,6 +162,15 @@
     renderPreview(getSelected());
   }
 
+  function moveSelectionClamped(delta) {
+    if (!items.length) return;
+    const next = Math.max(0, Math.min(items.length - 1, selectedIndex + delta));
+    if (next === selectedIndex) return;
+    selectedIndex = next;
+    renderWheel();
+    renderPreview(getSelected());
+  }
+
   function launchSelected(file) {
     const g = getSelected();
     if (!g || !file) return;
@@ -230,15 +239,90 @@
   }
 
   function bindHelp() {
-    $("#close-help").addEventListener("click", () => $("#help-panel").hidden = true);
-    $("#help-panel").addEventListener("click", (e) => { if (e.target.id === "help-panel") $("#help-panel").hidden = true; });
-    $("#controls-btn").addEventListener("click", () => $("#help-panel").hidden = false);
-    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", () => $("#help-panel").hidden = false);
+    const panel = $("#help-panel");
+    const close = () => { panel.hidden = true; };
+    const open = () => { panel.hidden = false; syncControlConfig(activeControlConfig); };
+
+    const configs = {
+      "gamepad": {
+        img: "assets/controls-steamdeck.svg",
+        alt: "Steam Deck gamepad control mapping",
+        move: `<kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd>`,
+        buttons: `<kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd>`,
+        coin: `<kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd>`,
+        launcher: `<kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play`,
+        note: `Recommended on Steam Deck: use the D-Pad or left stick to browse the list, then press <kbd>A</kbd> (or Start) to launch the selected game. In-game, use the same pad; remap in the EmulatorJS menu if needed.`
+      },
+      "keyboard-arrows": {
+        img: "assets/controls-keyboard-arrows.svg",
+        alt: "Keyboard arrows arcade control mapping",
+        move: `<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>`,
+        buttons: `<kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> <span class="muted">/</span> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
+        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
+        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
+        note: `Common arcade-style keyboard layout. Arrow keys move; left-hand keys handle actions. Coin/Start use <kbd>5</kbd> and <kbd>1</kbd> (classic MAME).`
+      },
+      "keyboard-wasd": {
+        img: "assets/controls-keyboard-wasd.svg",
+        alt: "Keyboard WASD control mapping",
+        move: `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
+        buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
+        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
+        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
+        note: `Comfortable PC layout: WASD for movement and right-hand keys for actions. In the launcher, use <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> (or a gamepad).`
+      },
+      "keyboard-default": {
+        img: "assets/controls-keyboard-default.svg",
+        alt: "Default keyboard control mapping",
+        move: `<kbd>Arrows</kbd>`,
+        buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
+        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
+        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
+        note: `Default launcher reference mapping. Actual in-game bindings depend on the EmulatorJS core; use the in-game menu to remap if your controller differs.`
+      }
+    };
+    let activeControlConfig = "gamepad";
+
+    function syncControlConfig(name) {
+      const cfg = configs[name] || configs.gamepad;
+      activeControlConfig = name in configs ? name : "gamepad";
+      const img = $("#controls-visual-img");
+      if (img) { img.src = cfg.img; img.alt = cfg.alt; }
+      const move = $("#cfg-move"); if (move) move.innerHTML = cfg.move;
+      const buttons = $("#cfg-buttons"); if (buttons) buttons.innerHTML = cfg.buttons;
+      const coin = $("#cfg-coin"); if (coin) coin.innerHTML = cfg.coin;
+      const launcher = $("#cfg-launcher"); if (launcher) launcher.innerHTML = cfg.launcher;
+      const note = $("#controls-note"); if (note) note.innerHTML = cfg.note;
+      panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
+        const active = btn.dataset.config === activeControlConfig;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.tabIndex = active ? 0 : -1;
+      });
+    }
+
+    panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
+      btn.addEventListener("click", () => syncControlConfig(btn.dataset.config));
+    });
+
+    $("#close-help").addEventListener("click", close);
+    panel.addEventListener("click", (e) => { if (e.target.id === "help-panel") close(); });
+    $("#controls-btn").addEventListener("click", open);
+    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", open);
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (!$("#testpad-panel").hidden) { $("#testpad-panel").hidden = true; return; }
-      if (!$("#help-panel").hidden) { $("#help-panel").hidden = true; return; }
+      if (!panel.hidden) { close(); return; }
     });
+
+    // Expose for initial sync
+    syncControlConfig(activeControlConfig);
+  }
+
+  function getPad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) if (p && p.connected) return p;
+    return null;
   }
 
   function bindTestpad() {
@@ -247,7 +331,6 @@
     const dot = $("#testpad-stick-dot");
     const ax0 = $("#testpad-ax0"), ax1 = $("#testpad-ax1"), dpad = $("#testpad-dpad");
     let raf = null;
-    function getPad() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of pads) if (p && p.connected) return p; return null; }
     function renderPad() {
       if (panel.hidden) { raf = null; return; }
       const gp = getPad();
@@ -272,6 +355,62 @@
     panel.addEventListener("click", (e) => { if (e.target === panel) close(); });
   }
 
+  function bindLauncherGamepad() {
+    // Allow navigating the game wheel with a gamepad (Steam Deck / Xbox / etc).
+    // D-pad up/down or left stick up/down moves selection; A or Start launches.
+    let lastNav = 0;
+    let heldDir = 0;
+    let nextRepeat = 0;
+    let prevA = false;
+    let prevStart = false;
+    const REPEAT_DELAY = 320;
+    const REPEAT_RATE = 110;
+    const DEADZONE = 0.55;
+
+    function poll() {
+      requestAnimationFrame(poll);
+      const launcherHidden = $("#launcher").hidden;
+      const playerVisible = !$("#player-view").hidden;
+      const modalOpen = !$("#help-panel").hidden || !$("#testpad-panel").hidden;
+      if (launcherHidden || playerVisible || modalOpen) {
+        heldDir = 0; prevA = false; prevStart = false; return;
+      }
+      const gp = getPad();
+      if (!gp) { heldDir = 0; return; }
+
+      const up = !!(gp.buttons[12] && gp.buttons[12].pressed) || (gp.axes[1] || 0) < -DEADZONE;
+      const down = !!(gp.buttons[13] && gp.buttons[13].pressed) || (gp.axes[1] || 0) > DEADZONE;
+      const dir = up && !down ? -1 : down && !up ? 1 : 0;
+      const now = performance.now();
+
+      if (dir !== 0) {
+        if (dir !== heldDir) {
+          moveSelection(dir);
+          heldDir = dir;
+          nextRepeat = now + REPEAT_DELAY;
+        } else if (now >= nextRepeat) {
+          moveSelection(dir);
+          nextRepeat = now + REPEAT_RATE;
+        }
+      } else {
+        heldDir = 0;
+      }
+
+      // A (0) or Start (9) launches the selected game.
+      const a = !!(gp.buttons[0] && gp.buttons[0].pressed);
+      const start = !!(gp.buttons[9] && gp.buttons[9].pressed);
+      if ((a && !prevA) || (start && !prevStart)) {
+        // Only trigger when the action is a fresh press.
+        const active = document.activeElement;
+        const typing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable);
+        if (!typing) tryAutoPlay();
+      }
+      prevA = a;
+      prevStart = start;
+    }
+    requestAnimationFrame(poll);
+  }
+
   function bindPWA() {
     let deferred = null;
     const btn = $("#install-btn");
@@ -284,6 +423,7 @@
     bindInput();
     bindHelp();
     bindTestpad();
+    bindLauncherGamepad();
     bindPWA();
     try {
       await Catalog.load();

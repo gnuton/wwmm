@@ -41,7 +41,7 @@
           </div>
         </div>
         <div id="wheel" class="wheel" aria-label="Games" tabindex="0"></div>
-        <div class="wheel-hint"><kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play <span class="muted">·</span> <span id="result-count"></span></div>
+        <div class="wheel-hint"><kbd>↑</kbd><kbd>↓</kbd> / D-Pad select <span class="muted">·</span> <kbd>Enter</kbd> / <kbd>A</kbd> play <span class="muted">·</span> <span id="result-count"></span></div>
       </div>
 
       <div class="preview-pane">
@@ -125,16 +125,34 @@
 
   <!-- Controls/help -->
   <div id="help-panel" class="modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <h2 id="help-title">Controls</h2>
-      <p class="overlay-detail">Default mapping (gamepad + keyboard). You can remap in the EmulatorJS menu during play.</p>
-      <div class="controls-grid">
-        <div class="control-row"><span class="label">Move</span><span class="keys"><kbd>Arrows</kbd><span class="muted">/</span><kbd>Left stick</kbd></span></div>
-        <div class="control-row"><span class="label">Buttons</span><span class="keys"><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> / <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd></span></div>
-        <div class="control-row"><span class="label">Coin / Start</span><span class="keys"><kbd>5</kbd><span class="muted">/</span><kbd>1</kbd></span></div>
-        <div class="control-row"><span class="label">Wheel</span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd></span></div>
+    <div class="modal-card controls-modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="help-title">Controls</h2>
+          <p class="overlay-detail controls-sub">Choose a configuration. You can remap controls in the EmulatorJS menu during play.</p>
+        </div>
+        <button class="hud-btn" id="close-help" type="button">Close</button>
       </div>
-      <div class="overlay-actions"><button class="hud-btn" id="close-help" type="button">Close</button></div>
+
+      <div class="config-tabs" id="control-config-tabs" role="tablist" aria-label="Control configurations">
+        <button type="button" class="config-tab is-active" role="tab" aria-selected="true" data-config="gamepad">Steam Deck / Gamepad</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-arrows">Keyboard: Arrows</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-wasd">Keyboard: WASD</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-default">Keyboard: Default</button>
+      </div>
+
+      <div class="controls-visual">
+        <img id="controls-visual-img" class="controls-visual-img" src="assets/controls-steamdeck.svg" alt="Steam Deck gamepad control mapping" loading="lazy">
+      </div>
+
+      <div class="controls-grid" id="controls-grid">
+        <div class="control-row"><span class="label">Move</span><span class="keys" id="cfg-move"><kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd></span></div>
+        <div class="control-row"><span class="label">Action buttons</span><span class="keys" id="cfg-buttons"><kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd></span></div>
+        <div class="control-row"><span class="label">Coin / Start</span><span class="keys" id="cfg-coin"><kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd></span></div>
+        <div class="control-row"><span class="label">Launcher</span><span class="keys" id="cfg-launcher"><kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play</span></div>
+      </div>
+
+      <p class="controls-note" id="controls-note">Recommended on Steam Deck: use the D-Pad or left stick to browse the list, then press <kbd>A</kbd> (or Start) to launch the selected game.</p>
     </div>
   </div>
 
