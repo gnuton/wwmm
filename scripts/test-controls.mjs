@@ -15,34 +15,34 @@ function entriesByValue(map) {
   return out;
 }
 
-function assertNoDuplicateCriticalKeys(presetName) {
-  const c = controls.getControlsForPreset(presetName)[0];
+function assertNoDuplicateCriticalKeys(presetName, mappingClass) {
+  const c = controls.getControlsForPreset(presetName, mappingClass)[0];
   const byValue = entriesByValue(c);
   // These keys must not be double-mapped because they are core gameplay controls.
   const critical = ['1', '5', 'up arrow', 'down arrow', 'left arrow', 'right arrow', 'w', 'a', 's', 'd', 'enter'];
   for (const key of critical) {
     const idxs = byValue.get(key) || [];
     // It's ok if a key is not used in a preset; but if used, only once.
-    assert.ok(idxs.length <= 1, `${presetName}: key "${key}" mapped to multiple indices: ${idxs.join(',')}`);
+    assert.ok(idxs.length <= 1, `${presetName}/${mappingClass}: key "${key}" mapped to multiple indices: ${idxs.join(',')}`);
   }
 }
 
-function testPreset(name, expected) {
-  const c = controls.getControlsForPreset(name);
+function testPreset(name, expected, mappingClass = 'fbneo-generic') {
+  const c = controls.getControlsForPreset(name, mappingClass);
   assert.ok(c && c[0], `${name}: missing player 0 map`);
   const p = c[0];
   for (const [idx, value] of Object.entries(expected)) {
-    assert.equal(String(p[idx]?.value || '').toLowerCase(), String(value).toLowerCase(), `${name}: index ${idx} expected ${value}`);
+    assert.equal(String(p[idx]?.value || '').toLowerCase(), String(value).toLowerCase(), `${name}/${mappingClass}: index ${idx} expected ${value}`);
   }
   // must include value2 for standard gamepad buttons
   assert.equal(p[2].value2, 'SELECT', `${name}: select value2`);
   assert.equal(p[3].value2, 'START', `${name}: start value2`);
   assert.equal(p[4].value2, 'DPAD_UP', `${name}: up value2`);
-  assertNoDuplicateCriticalKeys(name);
+  assertNoDuplicateCriticalKeys(name, mappingClass);
 }
 
-// The reported bug: UI showed coin=5/start=1 but emulator used v/enter (EJS defaults).
-// Verify presets now actually set coin/start to 5/1.
+// Corrected mapping (logical button 1 = primary action = J/Pad A = EJS index 0 for FBNeo generic).
+// This is an intentional correction over the old swapped A/B, X/Y, L/R naming.
 testPreset('keyboard-default', {
   2: '5',  // SELECT/Coin
   3: '1',  // START
@@ -50,12 +50,12 @@ testPreset('keyboard-default', {
   5: 'down arrow',
   6: 'left arrow',
   7: 'right arrow',
-  8: 'j',
-  0: 'k',
-  9: 'l',
-  1: 'u',
-  10: 'i',
-  11: 'o',
+  0: 'j',  // logical 1 -> FBNeo Btn1 (index 0)
+  8: 'k',  // logical 2 -> FBNeo Btn2 (index 8)
+  1: 'l',  // logical 3 -> FBNeo Btn3 (index 1)
+  9: 'u',  // logical 4 -> FBNeo Btn4 (index 9)
+  11:'i',  // logical 5 -> FBNeo Btn5 (index 11)
+  10:'o',  // logical 6 -> FBNeo Btn6 (index 10)
 });
 
 testPreset('keyboard-arrows', {
@@ -65,12 +65,12 @@ testPreset('keyboard-arrows', {
   5: 'down arrow',
   6: 'left arrow',
   7: 'right arrow',
-  8: 'z',
-  0: 'x',
-  9: 'c',
-  1: 'a',
-  10: 's',
-  11: 'd',
+  0: 'z',
+  8: 'x',
+  1: 'c',
+  9: 'a',
+  11:'s',
+  10:'d',
 });
 
 testPreset('keyboard-wasd', {
@@ -80,33 +80,80 @@ testPreset('keyboard-wasd', {
   5: 's',
   6: 'a',
   7: 'd',
-  8: 'j',
-  0: 'k',
-  9: 'l',
-  1: 'u',
-  10: 'i',
-  11: 'o',
+  0: 'j',
+  8: 'k',
+  1: 'l',
+  9: 'u',
+  11:'i',
+  10:'o',
 });
 
 testPreset('gamepad', {
   2: '5', // keyboard fallback still matches
   3: '1',
   4: 'up arrow',
+  0: 'j',
+  8: 'k',
 });
+
+// Street Fighter mapping class (FBNeo 3xPunch/3xKick layout).
+testPreset('keyboard-default', {
+  1: 'j',  // logical 1 (LP) -> index 1 (Y)
+  9: 'k',  // logical 2 (MP) -> index 9 (X)
+  10:'l',  // logical 3 (HP) -> index 10 (L1)
+  0: 'u',  // logical 4 (LK) -> index 0 (B)
+  8: 'i',  // logical 5 (MK) -> index 8 (A)
+  11:'o',  // logical 6 (HK) -> index 11 (R1)
+  2: '5',
+  3: '1',
+}, 'fbneo-street-fighter');
+
+testPreset('keyboard-arrows', {
+  1: 'z',
+  9: 'x',
+  10:'c',
+  0: 'a',
+  8: 's',
+  11:'d',
+}, 'fbneo-street-fighter');
 
 // Ensure quick-state defaults were moved off 1/2/3 so they don't conflict with start/coin.
 for (const name of controls.PRESETS) {
-  const p = controls.getControlsForPreset(name)[0];
-  assert.notEqual(String(p[24].value).toLowerCase(), '1', `${name}: quick save must not be '1'`);
-  assert.notEqual(String(p[25].value).toLowerCase(), '2', `${name}: quick load must not be '2'`);
-  assert.notEqual(String(p[26].value).toLowerCase(), '3', `${name}: change state slot must not be '3'`);
+  for (const cls of ['fbneo-generic', 'fbneo-street-fighter']) {
+    const p = controls.getControlsForPreset(name, cls)[0];
+    assert.notEqual(String(p[24].value).toLowerCase(), '1', `${name}/${cls}: quick save must not be '1'`);
+    assert.notEqual(String(p[25].value).toLowerCase(), '2', `${name}/${cls}: quick load must not be '2'`);
+    assert.notEqual(String(p[26].value).toLowerCase(), '3', `${name}/${cls}: change state slot must not be '3'`);
+  }
 }
 
 // Coin/start are the reported mismatch; be explicit.
 for (const name of ['keyboard-default', 'keyboard-arrows', 'keyboard-wasd', 'gamepad']) {
-  const p = controls.getControlsForPreset(name)[0];
-  assert.equal(p[2].value, '5', `${name}: coin/select should be key 5`);
-  assert.equal(p[3].value, '1', `${name}: start should be key 1`);
+  for (const cls of ['fbneo-generic', 'fbneo-street-fighter', 'mame-classic']) {
+    const p = controls.getControlsForPreset(name, cls)[0];
+    assert.equal(p[2].value, '5', `${name}/${cls}: coin/select should be key 5`);
+    assert.equal(p[3].value, '1', `${name}/${cls}: start should be key 1`);
+  }
 }
+
+// Mapping class tables / buildActionBindings
+const sfBindings = controls.buildActionBindings({
+  mappingClass: 'fbneo-street-fighter',
+  presetName: 'keyboard-default',
+  labels: ['Light Punch','Middle Punch','Heavy Punch','Light Kick','Middle Kick','Heavy Kick'],
+  buttons: 6,
+});
+assert.deepEqual(sfBindings.map(b => b.ejsIndex), [1,9,10,0,8,11]);
+assert.deepEqual(sfBindings.map(b => b.key), ['j','k','l','u','i','o']);
+assert.deepEqual(sfBindings.map(b => b.padLabel), ['A','B','X','Y','L1','R1']);
+assert.deepEqual(sfBindings.map(b => b.label), ['Light Punch','Middle Punch','Heavy Punch','Light Kick','Middle Kick','Heavy Kick']);
+
+const g1944 = controls.buildActionBindings({ mappingClass: 'fbneo-generic', presetName: 'keyboard-default', labels: ['Fire','Bomb'], buttons: 2 });
+assert.deepEqual(g1944.map(b => b.ejsIndex), [0,8]);
+assert.deepEqual(g1944.map(b => b.key), ['j','k']);
+assert.deepEqual(g1944.map(b => b.padLabel), ['A','B']);
+
+const mame6 = controls.buildActionBindings({ mappingClass: 'mame-classic', presetName: 'keyboard-default', labels: ['B1','B2','B3','B4','B5','B6'], buttons: 6 });
+assert.deepEqual(mame6.map(b => b.ejsIndex), [0,8,1,9,10,11]);
 
 console.log('ok - controls presets tests passed');

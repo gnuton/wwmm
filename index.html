@@ -25,6 +25,7 @@
     </div>
     <div class="topbar-actions">
       <button class="hud-btn" id="install-btn" type="button" hidden>Install</button>
+      <button class="hud-btn hud-btn-accent" id="keypresets-btn" type="button" title="Keyboard &amp; gamepad presets">Key Presets</button>
       <button class="hud-btn" id="testpad-btn" type="button">Test Pad</button>
       <button class="hud-btn" id="controls-btn" type="button">Controls</button>
     </div>
@@ -41,7 +42,7 @@
           </div>
         </div>
         <div id="wheel" class="wheel" aria-label="Games" tabindex="0"></div>
-        <div class="wheel-hint"><kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play <span class="muted">·</span> <span id="result-count"></span></div>
+        <div class="wheel-hint"><kbd>↑</kbd><kbd>↓</kbd> / D-Pad select <span class="muted">·</span> <kbd>Enter</kbd> / <kbd>A</kbd> play <span class="muted">·</span> <span id="result-count"></span></div>
       </div>
 
       <div class="preview-pane">
@@ -64,7 +65,7 @@
               <div class="preview-info">
                 <p id="preview-desc" class="preview-desc">Choose a game from the wheel. Load your own legally obtained ROM file to play.</p>
                 <div class="meta-grid">
-                  <div class="meta-box"><div class="label">Developer / Maker</div><div id="preview-maker" class="meta-value">—</div></div>
+                  <div class="meta-box"><div class="label">Manufacturer</div><div id="preview-maker" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">Year</div><div id="preview-year" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">ROM / Core</div><div id="preview-rom" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">Genre / Players</div><div id="preview-status" class="meta-value">—</div></div>
@@ -77,7 +78,6 @@
           <button class="play-btn" id="play-btn" type="button">
             <span>Play</span>
           </button>
-          <button class="hud-btn" id="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-panel" disabled aria-disabled="true">Info</button>
           <label class="hud-btn file-btn" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually">
             <span>Pick ROM file…</span>
             <input id="play-rom-input" type="file" accept=".zip,.7z" hidden>
@@ -98,32 +98,34 @@
         <div class="now-playing"><span class="now-playing-label">Now playing</span><strong id="now-playing-title">—</strong></div>
       </div>
       <div class="player-hud-right">
+        <button class="hud-btn" id="player-game-controls-btn" type="button">Game Controls</button>
         <button class="hud-btn" id="player-testpad-btn" type="button">Test Pad</button>
-        <button class="hud-btn" id="player-controls-btn" type="button">Controls</button>
+        <button class="hud-btn" id="player-controls-btn" type="button">Key Presets</button>
         <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
       </div>
     </div>
     <div id="coin-hint" class="coin-hint" hidden><span id="coin-hint-text"><kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start</span></div>
+
+    <div id="game-controls-overlay" class="gc-overlay" hidden aria-label="Game controls">
+      <div id="game-controls-card" class="gc-card-wrap" role="dialog" aria-modal="true" aria-label="How to play"></div>
+    </div>
+
+    <div id="game-controls-dock" class="gc-dock" hidden>
+      <div class="gc-dock-inner">
+        <span id="gc-dock-status" class="gc-dock-status">Controls hidden</span>
+        <div class="gc-dock-actions">
+          <button type="button" class="hud-btn hud-btn-accent" id="gc-dock-start-btn" hidden>Start playing</button>
+          <button type="button" class="hud-btn" id="gc-dock-show-btn">Show controls</button>
+          <button type="button" class="hud-btn" id="gc-dock-back-btn">Back to library</button>
+        </div>
+      </div>
+    </div>
+
     <div id="loading" class="overlay" role="status" aria-live="polite" hidden>
       <div class="overlay-card loading-card">
         <div class="spinner" aria-hidden="true"></div>
         <div id="loading-title" class="overlay-title">Loading game</div>
         <div id="loading-detail" class="overlay-detail">Fetching emulator…</div>
-        <div id="loading-slideshow" class="loading-slideshow" aria-hidden="true">
-          <div class="loading-slide-media">
-            <img id="loading-slide-image" class="loading-slide-image" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
-            <div id="loading-slide-fallback" class="loading-slide-fallback">
-              <div class="loading-slide-fallback-logo" id="loading-slide-fallback-logo">ARC</div>
-              <div class="loading-slide-fallback-sub">Arcade</div>
-            </div>
-          </div>
-          <div class="loading-slide-body">
-            <div id="loading-slide-kicker" class="loading-slide-kicker">Now loading</div>
-            <div id="loading-slide-value" class="loading-slide-value">—</div>
-            <div id="loading-slide-sub" class="loading-slide-sub"></div>
-            <div id="loading-slide-dots" class="loading-slide-dots" aria-hidden="true"></div>
-          </div>
-        </div>
       </div>
     </div>
     <div id="error" class="overlay" hidden>
@@ -139,18 +141,58 @@
     </div>
   </section>
 
-  <!-- Controls/help -->
+  <!-- Controls/help / key presets -->
   <div id="help-panel" class="modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <h2 id="help-title">Controls</h2>
-      <p class="overlay-detail">Default mapping (gamepad + keyboard). You can remap in the EmulatorJS menu during play.</p>
-      <div class="controls-grid">
-        <div class="control-row"><span class="label">Move</span><span class="keys"><kbd>Arrows</kbd><span class="muted">/</span><kbd>Left stick</kbd></span></div>
-        <div class="control-row"><span class="label">Buttons</span><span class="keys"><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> / <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd></span></div>
-        <div class="control-row"><span class="label">Coin / Start</span><span class="keys"><kbd>5</kbd><span class="muted">/</span><kbd>1</kbd></span></div>
-        <div class="control-row"><span class="label">Wheel</span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd></span></div>
+    <div class="modal-card controls-modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="help-title">Controls &amp; Key Presets</h2>
+          <p class="overlay-detail controls-sub">Pick a preset for your setup. On PC, press keys to see them light up. You can still remap in the EmulatorJS menu during play.</p>
+        </div>
+        <button class="hud-btn" id="close-help" type="button">Close</button>
       </div>
-      <div class="overlay-actions"><button class="hud-btn" id="close-help" type="button">Close</button></div>
+
+      <div class="preset-nav" aria-label="Preset selector">
+        <button type="button" class="hud-btn preset-arrow" id="preset-prev" aria-label="Previous preset">◀</button>
+        <div class="preset-nav-center">
+          <div class="preset-nav-label" id="preset-nav-label">Steam Deck / Gamepad</div>
+          <div class="preset-nav-meta">
+            <span id="preset-counter" class="preset-counter">1 / 4</span>
+            <span id="layout-badge" class="layout-badge">Layout: standard</span>
+            <span id="gamepad-badge" class="layout-badge">Gamepad: checking…</span>
+          </div>
+        </div>
+        <button type="button" class="hud-btn preset-arrow" id="preset-next" aria-label="Next preset">▶</button>
+      </div>
+
+      <div class="config-tabs" id="control-config-tabs" role="tablist" aria-label="Control configurations">
+        <button type="button" class="config-tab is-active" role="tab" aria-selected="true" data-config="gamepad">Steam Deck / Gamepad</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-arrows">Keyboard: Arrows</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-wasd">Keyboard: WASD</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-default">Keyboard: Default</button>
+      </div>
+
+      <div class="preset-active-row">
+        <div id="preset-active-status" class="preset-active-status">Active preset: <strong id="preset-active-name">Steam Deck / Gamepad</strong></div>
+        <button type="button" class="hud-btn hud-btn-accent" id="preset-apply-btn">Use this preset</button>
+      </div>
+
+      <div class="controls-visual">
+        <div id="keyboard-visual" class="keyboard-visual" aria-label="Keyboard preset visualization"></div>
+        <img id="controls-visual-img" class="controls-visual-img" src="assets/controls-steamdeck.svg" alt="Steam Deck gamepad control mapping" loading="lazy">
+        <div id="gamepad-live-status" class="gamepad-live-status" aria-live="polite"></div>
+      </div>
+
+      <div class="controls-grid" id="controls-grid">
+        <div class="control-row"><span class="label">Move</span><span class="keys" id="cfg-move"><kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd></span></div>
+        <div class="control-row"><span class="label">Action buttons</span><span class="keys" id="cfg-buttons"><kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd></span></div>
+        <div class="control-row"><span class="label">Coin / Start</span><span class="keys" id="cfg-coin"><kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd></span></div>
+        <div class="control-row"><span class="label">Launcher</span><span class="keys" id="cfg-launcher"><kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play</span></div>
+      </div>
+
+      <div class="preset-legend" id="preset-legend" aria-label="Action legend"></div>
+
+      <p class="controls-note" id="controls-note">Recommended on Steam Deck: use the D-Pad or left stick to browse the list, then press <kbd>A</kbd> (or Start) to launch the selected game.</p>
     </div>
   </div>
 
@@ -184,58 +226,10 @@
     </div>
   </div>
 
-  <!-- Game info -->
-  <div id="info-panel" class="modal" hidden>
-    <div class="modal-card info-modal-card" role="dialog" aria-modal="true" aria-labelledby="info-title">
-      <div class="modal-head">
-        <div>
-          <div class="eyebrow">Game Info</div>
-          <h2 id="info-title">Game info</h2>
-          <p id="info-sub" class="overlay-detail info-sub">—</p>
-        </div>
-        <button class="hud-btn" id="close-info" type="button">Close</button>
-      </div>
-
-      <div class="info-layout">
-        <section class="info-gallery" aria-label="Game artwork">
-          <div class="info-main-frame">
-            <img id="info-main-image" class="info-main-image" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
-            <div id="info-image-fallback" class="info-image-fallback">
-              <div class="art-logo" id="info-fallback-logo">ARC</div>
-              <div class="art-sub">No artwork available</div>
-            </div>
-          </div>
-          <div class="info-image-meta">
-            <span id="info-image-caption" class="info-image-caption">Select a game</span>
-            <span id="info-image-count" class="info-image-count"></span>
-          </div>
-          <div id="info-thumbs" class="info-thumbs" aria-label="Artwork views"></div>
-        </section>
-
-        <section class="info-details" aria-label="Game details">
-          <p id="info-desc" class="info-desc"></p>
-          <div class="meta-grid info-meta-grid">
-            <div class="meta-box"><div class="label">Developer / Maker</div><div id="info-maker" class="meta-value">—</div></div>
-            <div class="meta-box"><div class="label">Year</div><div id="info-year" class="meta-value">—</div></div>
-            <div class="meta-box"><div class="label">Genre</div><div id="info-genre" class="meta-value">—</div></div>
-            <div class="meta-box"><div class="label">Players</div><div id="info-players" class="meta-value">—</div></div>
-            <div class="meta-box"><div class="label">Buttons / Control</div><div id="info-buttons" class="meta-value">—</div></div>
-            <div class="meta-box"><div class="label">System / Core</div><div id="info-system" class="meta-value">—</div></div>
-            <div class="meta-box"><div class="label">ROM / Status</div><div id="info-rom" class="meta-value">—</div></div>
-          </div>
-          <div class="info-extra">
-            <div class="info-extra-row"><span class="label">ROM ID</span><span id="info-id" class="info-extra-value">—</span></div>
-            <div class="info-extra-row"><span class="label">Tags</span><span id="info-tags" class="info-extra-value">—</span></div>
-            <div class="info-extra-row"><span class="label">Links</span><span id="info-links" class="info-extra-value">—</span></div>
-          </div>
-          <p id="info-license" class="info-license"></p>
-        </section>
-      </div>
-    </div>
-  </div>
-
   <script src="catalog.js"></script>
   <script src="controls.cjs"></script>
+  <script src="game-controls-core.cjs"></script>
+  <script src="game-controls.js"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>
 </body>

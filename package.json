@@ -5,6 +5,10 @@
   "scripts": {
     "build:catalog": "node scripts/build-catalog.mjs --out catalog.json --trace catalog.trace.json",
     "build:catalog:check": "node scripts/build-catalog.mjs --out catalog.json --trace catalog.trace.json --check-remote",
+    "build:controls": "node scripts/build-controls.mjs",
+    "test:controls": "node scripts/test-controls.mjs",
+    "test:game-controls": "node scripts/test-game-controls.mjs",
+    "test": "node scripts/test-controls.mjs && node scripts/test-game-controls.mjs",
     "serve": "python3 -m http.server 8000"
   }
 }
