@@ -77,6 +77,7 @@
           <button class="play-btn" id="play-btn" type="button">
             <span>Play</span>
           </button>
+          <button class="hud-btn" id="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-panel" disabled aria-disabled="true">Info</button>
           <label class="hud-btn file-btn" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually">
             <span>Pick ROM file…</span>
             <input id="play-rom-input" type="file" accept=".zip,.7z" hidden>
@@ -165,6 +166,55 @@
         </div>
       </div>
       <div class="overlay-actions"><button class="hud-btn" id="close-testpad" type="button">Close</button></div>
+    </div>
+  </div>
+
+  <!-- Game info -->
+  <div id="info-panel" class="modal" hidden>
+    <div class="modal-card info-modal-card" role="dialog" aria-modal="true" aria-labelledby="info-title">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow">Game Info</div>
+          <h2 id="info-title">Game info</h2>
+          <p id="info-sub" class="overlay-detail info-sub">—</p>
+        </div>
+        <button class="hud-btn" id="close-info" type="button">Close</button>
+      </div>
+
+      <div class="info-layout">
+        <section class="info-gallery" aria-label="Game artwork">
+          <div class="info-main-frame">
+            <img id="info-main-image" class="info-main-image" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
+            <div id="info-image-fallback" class="info-image-fallback">
+              <div class="art-logo" id="info-fallback-logo">ARC</div>
+              <div class="art-sub">No artwork available</div>
+            </div>
+          </div>
+          <div class="info-image-meta">
+            <span id="info-image-caption" class="info-image-caption">Select a game</span>
+            <span id="info-image-count" class="info-image-count"></span>
+          </div>
+          <div id="info-thumbs" class="info-thumbs" aria-label="Artwork views"></div>
+        </section>
+
+        <section class="info-details" aria-label="Game details">
+          <p id="info-desc" class="info-desc"></p>
+          <div class="meta-grid info-meta-grid">
+            <div class="meta-box"><div class="label">Manufacturer</div><div id="info-maker" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">Year</div><div id="info-year" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">Genre</div><div id="info-genre" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">Players</div><div id="info-players" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">System / Core</div><div id="info-system" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">ROM / Status</div><div id="info-rom" class="meta-value">—</div></div>
+          </div>
+          <div class="info-extra">
+            <div class="info-extra-row"><span class="label">ROM ID</span><span id="info-id" class="info-extra-value">—</span></div>
+            <div class="info-extra-row"><span class="label">Tags</span><span id="info-tags" class="info-extra-value">—</span></div>
+            <div class="info-extra-row"><span class="label">Links</span><span id="info-links" class="info-extra-value">—</span></div>
+          </div>
+          <p id="info-license" class="info-license"></p>
+        </section>
+      </div>
     </div>
   </div>
 

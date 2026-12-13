@@ -7,6 +7,7 @@
   const countEl = $("#result-count");
   const statusEl = $("#catalog-status");
   const playInput = $("#play-rom-input");
+  const infoBtn = $("#info-btn");
 
   const preview = {
     title: $("#preview-title"),
@@ -44,6 +45,43 @@
   }
 
   function getSelected() { return items[selectedIndex] || null; }
+
+  function isSafeHttpUrl(v) {
+    if (typeof v !== "string" || !v) return false;
+    try {
+      const u = new URL(v);
+      return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+
+  function formatPlayers(v) {
+    if (v === null || v === undefined || v === "") return "—";
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return `${n}P`;
+    return String(v);
+  }
+
+  function gameImageCandidates(g) {
+    if (!g) return [];
+    const out = [];
+    const seen = new Set();
+    const add = (key, label, url) => {
+      if (typeof url !== "string") return;
+      const clean = url.trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      out.push({ key, label, url: clean });
+    };
+    const id = typeof g.id === "string" ? g.id.trim() : "";
+    if (id) add("cabinet", "Cabinet", `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/cabinet`);
+    add("ingame", "In-game", g.image || (id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/ingame` : ""));
+    add("title", "Title", g.imageTitle || (id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/title` : ""));
+    if (id) add("marquee", "Marquee", `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/marquee`);
+    if (id) add("flyer", "Flyer", `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/flyer`);
+    return out;
+  }
 
   function renderWheel() {
     if (!items.length) {
@@ -105,6 +143,8 @@
 
   function renderPreview(g) {
     if (!g) {
+      infoBtn.disabled = true;
+      infoBtn.setAttribute("aria-disabled", "true");
       preview.title.textContent = "No game selected";
       preview.system.textContent = "MAME / ARCADE";
       preview.meta.textContent = "";
@@ -120,6 +160,8 @@
       preview.note.textContent = "No ROM is bundled or downloaded. Use your own legally obtained ROM file.";
       return;
     }
+    infoBtn.disabled = false;
+    infoBtn.setAttribute("aria-disabled", "false");
     preview.title.textContent = g.title;
     preview.system.textContent = `${(g.system || "mame").toUpperCase()} / ${(g.core || "arcade").toUpperCase()}`;
     const metaBits = [g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", g.romFileName].filter(Boolean);
@@ -206,6 +248,277 @@
     playInput.click();
   }
 
+  function bindInfo() {
+    const panel = $("#info-panel");
+    const closeBtn = $("#close-info");
+    const titleEl = $("#info-title");
+    const subEl = $("#info-sub");
+    const descEl = $("#info-desc");
+    const makerEl = $("#info-maker");
+    const yearEl = $("#info-year");
+    const genreEl = $("#info-genre");
+    const playersEl = $("#info-players");
+    const systemEl = $("#info-system");
+    const romEl = $("#info-rom");
+    const idEl = $("#info-id");
+    const tagsEl = $("#info-tags");
+    const linksEl = $("#info-links");
+    const licenseEl = $("#info-license");
+    const mainImg = $("#info-main-image");
+    const fallback = $("#info-image-fallback");
+    const fallbackLogo = $("#info-fallback-logo");
+    const captionEl = $("#info-image-caption");
+    const countElInfo = $("#info-image-count");
+    const thumbsEl = $("#info-thumbs");
+
+    let lastFocus = null;
+    let currentCandidates = [];
+    let currentMainIndex = -1;
+    let currentGameTitle = "";
+
+    function clearMainImage() {
+      mainImg.onload = null;
+      mainImg.onerror = null;
+      mainImg.removeAttribute("src");
+      mainImg.hidden = true;
+      mainImg.alt = "";
+    }
+
+    function showFallback(message) {
+      clearMainImage();
+      fallback.hidden = false;
+      const sub = fallback.querySelector(".art-sub");
+      if (sub) sub.textContent = message || "No artwork available";
+    }
+
+    function showMainImage() {
+      fallback.hidden = true;
+      mainImg.hidden = false;
+    }
+
+    function validCandidateCount() {
+      return currentCandidates.reduce((n, c) => n + (c && c.url ? 1 : 0), 0);
+    }
+
+    function validCandidatePosition(index) {
+      let pos = 0;
+      for (let i = 0; i <= index && i < currentCandidates.length; i++) {
+        if (currentCandidates[i] && currentCandidates[i].url) pos++;
+      }
+      return pos;
+    }
+
+    function updateThumbActive() {
+      thumbsEl.querySelectorAll(".info-thumb[data-index]").forEach((btn) => {
+        const idx = Number(btn.dataset.index);
+        const active = idx === currentMainIndex;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    function invalidateCandidate(index) {
+      if (!Array.isArray(currentCandidates) || index < 0 || index >= currentCandidates.length) return false;
+      if (!currentCandidates[index]) return false;
+      currentCandidates[index] = null;
+      const thumb = thumbsEl.querySelector(`.info-thumb[data-index="${index}"]`);
+      if (thumb) thumb.remove();
+      return true;
+    }
+
+    function recoverFromFailedCandidate(failedIndex) {
+      const next = currentCandidates.findIndex((c, i) => i > failedIndex && c && c.url);
+      if (next >= 0) {
+        setMainImage(next);
+        return;
+      }
+      const prev = currentCandidates.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.url && x.i < failedIndex).map((x) => x.i).pop();
+      if (prev !== undefined) {
+        setMainImage(prev);
+        return;
+      }
+      captionEl.textContent = "No image available";
+      countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
+      showFallback("No additional artwork available for this game.");
+      currentMainIndex = -1;
+      updateThumbActive();
+    }
+
+    function setMainImage(index) {
+      if (!Array.isArray(currentCandidates) || index < 0 || index >= currentCandidates.length) {
+        captionEl.textContent = "No image available";
+        countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
+        showFallback("No additional artwork available for this game.");
+        currentMainIndex = -1;
+        updateThumbActive();
+        return;
+      }
+      const candidate = currentCandidates[index];
+      if (!candidate || !candidate.url) {
+        const next = currentCandidates.findIndex((c, i) => i > index && c && c.url);
+        if (next >= 0) { setMainImage(next); return; }
+        captionEl.textContent = "No image available";
+        countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
+        showFallback("No additional artwork available for this game.");
+        currentMainIndex = -1;
+        updateThumbActive();
+        return;
+      }
+
+      currentMainIndex = index;
+      updateThumbActive();
+      captionEl.textContent = `Loading ${candidate.label.toLowerCase()}…`;
+      countElInfo.textContent = `${validCandidatePosition(index)}/${validCandidateCount()}`;
+
+      clearMainImage();
+      mainImg.alt = `${currentGameTitle} — ${candidate.label}`;
+      mainImg.onload = () => {
+        showMainImage();
+        captionEl.textContent = candidate.label;
+        countElInfo.textContent = `${validCandidatePosition(index)}/${validCandidateCount()}`;
+      };
+      mainImg.onerror = () => {
+        if (!currentCandidates[index]) return;
+        invalidateCandidate(index);
+        recoverFromFailedCandidate(index);
+      };
+      mainImg.src = candidate.url;
+    }
+
+    function renderLinks(g) {
+      linksEl.innerHTML = "";
+      const parts = [];
+      const id = typeof g.id === "string" ? g.id.trim() : "";
+      if (id) {
+        const adbUrl = `https://adb.arcadeitalia.net/dettaglio-mame.php?game_name=${encodeURIComponent(id)}`;
+        parts.push({ href: adbUrl, label: "Arcade Database" });
+      }
+      if (isSafeHttpUrl(g.sourceUrl)) {
+        parts.push({ href: g.sourceUrl, label: "Source" });
+      }
+      if (!parts.length) {
+        linksEl.textContent = "—";
+        return;
+      }
+      parts.forEach((p, i) => {
+        const a = document.createElement("a");
+        a.href = p.href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = p.label;
+        linksEl.appendChild(a);
+        if (i < parts.length - 1) linksEl.appendChild(document.createTextNode(" · "));
+      });
+    }
+
+    function renderInfo(g) {
+      const title = g.title || "Game info";
+      currentGameTitle = title;
+      titleEl.textContent = title;
+      const subBits = [
+        [g.system, g.core].filter(Boolean).join(" / ").toUpperCase(),
+        g.id || null,
+      ].filter(Boolean);
+      subEl.textContent = subBits.join(" · ") || "—";
+
+      descEl.textContent = g.description || "No description available.";
+      makerEl.textContent = g.manufacturer || "—";
+      yearEl.textContent = g.year ? String(g.year) : "—";
+      genreEl.textContent = g.genre || "—";
+      playersEl.textContent = formatPlayers(g.players);
+      systemEl.textContent = [g.system, g.core].filter(Boolean).join(" / ") || "—";
+      romEl.textContent = [g.romFileName, g.status].filter(Boolean).join(" · ") || "—";
+      idEl.textContent = g.id || "—";
+      tagsEl.textContent = Array.isArray(g.tags) && g.tags.length ? g.tags.join(", ") : "—";
+      renderLinks(g);
+
+      licenseEl.textContent = g.license ? `License: ${g.license}` : "";
+      licenseEl.hidden = !g.license;
+
+      fallbackLogo.textContent = initials(title);
+      thumbsEl.innerHTML = "";
+      currentCandidates = gameImageCandidates(g);
+      currentMainIndex = -1;
+
+      if (!currentCandidates.length) {
+        captionEl.textContent = "No image available";
+        countElInfo.textContent = "";
+        showFallback("No additional artwork available for this game.");
+        return;
+      }
+
+      currentCandidates.forEach((candidate, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "info-thumb";
+        btn.dataset.index = String(index);
+        btn.setAttribute("aria-label", `${candidate.label} view`);
+        btn.setAttribute("aria-pressed", "false");
+        btn.title = candidate.label;
+
+        const img = document.createElement("img");
+        img.alt = "";
+        img.loading = "lazy";
+        img.referrerPolicy = "no-referrer";
+        img.src = candidate.url;
+        img.onerror = () => {
+          if (!invalidateCandidate(index)) return;
+          if (index === currentMainIndex) {
+            recoverFromFailedCandidate(index);
+          } else if (currentMainIndex >= 0) {
+            countElInfo.textContent = `${validCandidatePosition(currentMainIndex)}/${validCandidateCount()}`;
+          }
+        };
+
+        const label = document.createElement("span");
+        label.className = "info-thumb-label";
+        label.textContent = candidate.label;
+
+        btn.appendChild(img);
+        btn.appendChild(label);
+        btn.addEventListener("click", () => {
+          if (currentCandidates[index]) setMainImage(index);
+        });
+        thumbsEl.appendChild(btn);
+      });
+
+      setMainImage(0);
+    }
+
+    function openInfo() {
+      const g = getSelected();
+      if (!g) return;
+      lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      renderInfo(g);
+      panel.hidden = false;
+      closeBtn.focus({ preventScroll: true });
+    }
+
+    function closeInfo() {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      clearMainImage();
+      thumbsEl.innerHTML = "";
+      captionEl.textContent = "Select a game";
+      countElInfo.textContent = "";
+      currentCandidates = [];
+      currentMainIndex = -1;
+      currentGameTitle = "";
+      fallback.hidden = false;
+      const sub = fallback.querySelector(".art-sub");
+      if (sub) sub.textContent = "No artwork available";
+      if (lastFocus && typeof lastFocus.focus === "function") {
+        lastFocus.focus({ preventScroll: true });
+      }
+    }
+
+    infoBtn.addEventListener("click", openInfo);
+    closeBtn.addEventListener("click", closeInfo);
+    panel.addEventListener("click", (e) => {
+      if (e.target === panel) closeInfo();
+    });
+  }
+
   function bindInput() {
     searchInput.addEventListener("input", applyFilter);
 
@@ -218,7 +531,7 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (!$("#help-panel").hidden || !$("#testpad-panel").hidden) return;
+      if (!$("#help-panel").hidden || !$("#testpad-panel").hidden || !$("#info-panel").hidden) return;
       if (!$("#player-view").hidden) return;
       if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); }
       else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
@@ -236,8 +549,9 @@
     const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", () => $("#help-panel").hidden = false);
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      if (!$("#testpad-panel").hidden) { $("#testpad-panel").hidden = true; return; }
-      if (!$("#help-panel").hidden) { $("#help-panel").hidden = true; return; }
+      if (!$("#info-panel").hidden) { $("#close-info").click(); return; }
+      if (!$("#testpad-panel").hidden) { $("#close-testpad").click(); return; }
+      if (!$("#help-panel").hidden) { $("#close-help").click(); return; }
     });
   }
 
@@ -284,6 +598,7 @@
     bindInput();
     bindHelp();
     bindTestpad();
+    bindInfo();
     bindPWA();
     try {
       await Catalog.load();
