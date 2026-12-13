@@ -89,6 +89,34 @@
     el.hud.hidden = true;
   }
 
+  function getActivePresetName() {
+    try {
+      if (window.ControlPresets && typeof window.ControlPresets.getActive === "function") {
+        return window.ControlPresets.getActive();
+      }
+      return localStorage.getItem("wwwmame.controlPreset") || "gamepad";
+    } catch (_) {
+      return "gamepad";
+    }
+  }
+
+  function applyControlPreset() {
+    const presetName = getActivePresetName();
+    if (window.WWWMAMEControls && typeof window.WWWMAMEControls.getControlsForPreset === "function") {
+      window.EJS_defaultControls = window.WWWMAMEControls.getControlsForPreset(presetName);
+    }
+    // Keep coin/start hint consistent with the actual configured keyboard mapping.
+    const hintText = document.getElementById("coin-hint-text");
+    if (hintText) {
+      if (presetName === "gamepad") {
+        hintText.innerHTML = '<kbd>Select</kbd> Coin <span class="muted">·</span> <kbd>Start</kbd> Start <span class="muted">(keyboard: <kbd>5</kbd>/<kbd>1</kbd>)</span>';
+      } else {
+        hintText.innerHTML = '<kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start';
+      }
+    }
+    return presetName;
+  }
+
   async function launch(game, romSource) {
     bindOnce();
     if (started) {
@@ -132,6 +160,8 @@
       return;
     }
 
+    const activePreset = applyControlPreset();
+
     window.EJS_player = "#game";
     window.EJS_core = game.core || "arcade";
     window.EJS_gameUrl = gameUrl;
@@ -140,6 +170,8 @@
     window.EJS_startOnLoaded = true;
     window.EJS_backgroundColor = "#000000";
     window.EJS_volume = 0.7;
+    // Preserve the selected preset name for debugging/inspection.
+    window.EJS_wwwmamePreset = activePreset;
 
     window.EJS_ready = () => { el.loadingDetail.textContent = "Emulator ready, starting ROM…"; };
     window.EJS_onGameStart = () => {
