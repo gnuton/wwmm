@@ -5,3 +5,6 @@
 # Local ROMs (user-supplied; never commit ROM binaries)
 /roms/
 
+
+# Local metadata cache
+/.cache/
