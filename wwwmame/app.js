@@ -215,6 +215,10 @@
     playInput.click();
   }
 
+  function getActivePresetName() {
+    try { return localStorage.getItem("wwwmame.controlPreset") || "gamepad"; } catch (_) { return "gamepad"; }
+  }
+
   function bindInput() {
     searchInput.addEventListener("input", applyFilter);
 
@@ -229,63 +233,247 @@
     document.addEventListener("keydown", (e) => {
       if (!$("#help-panel").hidden || !$("#testpad-panel").hidden) return;
       if (!$("#player-view").hidden) return;
-      if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
-      else if (e.key === "Enter" && document.activeElement !== searchInput) {
+      const preset = getActivePresetName();
+      const isWasd = preset === "keyboard-wasd";
+      const isArrows = preset === "keyboard-arrows" || preset === "keyboard-default" || preset === "gamepad";
+
+      const down = e.key === "ArrowDown" || (isWasd && (e.code === "KeyS" || e.key.toLowerCase() === "s"));
+      const up = e.key === "ArrowUp" || (isWasd && (e.code === "KeyW" || e.key.toLowerCase() === "w"));
+      const launch = e.key === "Enter" && document.activeElement !== searchInput;
+
+      if (down) { e.preventDefault(); moveSelection(1); }
+      else if (up) { e.preventDefault(); moveSelection(-1); }
+      else if (launch) {
         const g = getSelected();
         if (g) { e.preventDefault(); tryAutoPlay(); }
+      } else if (isWasd && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== searchInput) {
+        // Convenience: allow W/S navigation only; ignore other keys so typing in search still works.
+        void isArrows;
       }
     });
   }
 
   function bindHelp() {
     const panel = $("#help-panel");
-    const close = () => { panel.hidden = true; };
-    const open = () => { panel.hidden = false; syncControlConfig(activeControlConfig); };
+    const navLabel = $("#preset-nav-label");
+    const counterEl = $("#preset-counter");
+    const layoutBadge = $("#layout-badge");
+    const gamepadBadge = $("#gamepad-badge");
+    const keyboardVisual = $("#keyboard-visual");
+    const legendEl = $("#preset-legend");
+    const activeNameEl = $("#preset-active-name");
+    const applyBtn = $("#preset-apply-btn");
+    const prevBtn = $("#preset-prev");
+    const nextBtn = $("#preset-next");
+    const STORAGE_KEY = "wwwmame.controlPreset";
 
     const configs = {
       "gamepad": {
+        label: "Steam Deck / Gamepad",
+        type: "gamepad",
         img: "assets/controls-steamdeck.svg",
         alt: "Steam Deck gamepad control mapping",
         move: `<kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd>`,
         buttons: `<kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd>`,
         coin: `<kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd>`,
         launcher: `<kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play`,
-        note: `Recommended on Steam Deck: use the D-Pad or left stick to browse the list, then press <kbd>A</kbd> (or Start) to launch the selected game. In-game, use the same pad; remap in the EmulatorJS menu if needed.`
+        note: `Recommended on Steam Deck / PC gamepad: use D-Pad or left stick to browse, then press <kbd>A</kbd> (or Start) to launch. This preset is applied to EmulatorJS on launch (gamepad defaults + keyboard fallback).`
       },
       "keyboard-arrows": {
+        label: "Keyboard: Arrows",
+        type: "keyboard",
         img: "assets/controls-keyboard-arrows.svg",
         alt: "Keyboard arrows arcade control mapping",
         move: `<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>`,
         buttons: `<kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> <span class="muted">/</span> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
         coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
         launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
-        note: `Common arcade-style keyboard layout. Arrow keys move; left-hand keys handle actions. Coin/Start use <kbd>5</kbd> and <kbd>1</kbd> (classic MAME).`
+        note: `Arcade-style keyboard layout applied to EmulatorJS on launch. Arrow keys move; left-hand keys handle actions. Coin/Start use <kbd>5</kbd> and <kbd>1</kbd> (classic MAME).`,
+        mapping: {
+          "ArrowUp":"Up", "ArrowDown":"Down", "ArrowLeft":"Left", "ArrowRight":"Right",
+          "KeyZ":"Btn 1", "KeyX":"Btn 2", "KeyC":"Btn 3",
+          "KeyA":"Btn 4", "KeyS":"Btn 5", "KeyD":"Btn 6",
+          "Digit5":"Coin", "Digit1":"Start"
+        }
       },
       "keyboard-wasd": {
+        label: "Keyboard: WASD",
+        type: "keyboard",
         img: "assets/controls-keyboard-wasd.svg",
         alt: "Keyboard WASD control mapping",
         move: `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
         buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
         coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
         launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
-        note: `Comfortable PC layout: WASD for movement and right-hand keys for actions. In the launcher, use <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> (or a gamepad).`
+        note: `Comfortable PC layout applied to EmulatorJS on launch: WASD for movement and right-hand keys for actions. In the launcher, use <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> (or a gamepad).`,
+        mapping: {
+          "KeyW":"Up", "KeyS":"Down", "KeyA":"Left", "KeyD":"Right",
+          "KeyJ":"Btn 1", "KeyK":"Btn 2", "KeyL":"Btn 3",
+          "KeyU":"Btn 4", "KeyI":"Btn 5", "KeyO":"Btn 6",
+          "Digit5":"Coin", "Digit1":"Start"
+        }
       },
       "keyboard-default": {
+        label: "Keyboard: Default",
+        type: "keyboard",
         img: "assets/controls-keyboard-default.svg",
         alt: "Default keyboard control mapping",
         move: `<kbd>Arrows</kbd>`,
         buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
         coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
         launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
-        note: `Default launcher reference mapping. Actual in-game bindings depend on the EmulatorJS core; use the in-game menu to remap if your controller differs.`
+        note: `Default keyboard mapping applied to EmulatorJS on launch (arrows + JKL/UIO, Coin 5 / Start 1). You can still remap inside the EmulatorJS menu if needed.`,
+        mapping: {
+          "ArrowUp":"Up", "ArrowDown":"Down", "ArrowLeft":"Left", "ArrowRight":"Right",
+          "KeyJ":"Btn 1", "KeyK":"Btn 2", "KeyL":"Btn 3",
+          "KeyU":"Btn 4", "KeyI":"Btn 5", "KeyO":"Btn 6",
+          "Digit5":"Coin", "Digit1":"Start"
+        }
       }
     };
-    let activeControlConfig = "gamepad";
+    const presetOrder = ["gamepad", "keyboard-arrows", "keyboard-wasd", "keyboard-default"];
+    let activeControlConfig = presetOrder.includes(localStorage.getItem(STORAGE_KEY)) ? localStorage.getItem(STORAGE_KEY) : "gamepad";
+    let layoutMap = null; // Map-like from navigator.keyboard.getLayoutMap()
+    let layoutLabel = "standard";
 
-    function syncControlConfig(name) {
+    function getCodeLabel(code) {
+      // Prefer detected layout label for letter/digit keys.
+      if (layoutMap && layoutMap.has(code)) {
+        const v = String(layoutMap.get(code) || "").toUpperCase();
+        if (v) return v;
+      }
+      const special = {
+        ArrowUp:"↑", ArrowDown:"↓", ArrowLeft:"←", ArrowRight:"→",
+        Digit1:"1", Digit2:"2", Digit3:"3", Digit4:"4", Digit5:"5", Digit6:"6", Digit7:"7", Digit8:"8", Digit9:"9", Digit0:"0",
+        Minus:"-", Equal:"=", BracketLeft:"[", BracketRight:"]", Backslash:"\\",
+        Semicolon:";", Quote:"'", Comma:",", Period:".", Slash:"/", Backquote:"`",
+        Space:"Space", Enter:"Enter", ShiftLeft:"Shift", ShiftRight:"Shift", Tab:"Tab", ControlLeft:"Ctrl", ControlRight:"Ctrl", AltLeft:"Alt", AltRight:"Alt"
+      };
+      if (special[code]) return special[code];
+      if (code.startsWith("Key")) return code.slice(3);
+      if (code.startsWith("Digit")) return code.slice(5);
+      return code;
+    }
+
+    function keyDef(code, widthClass) {
+      return { code, widthClass: widthClass || "" };
+    }
+
+    const keyboardRows = [
+      [keyDef("Backquote"), keyDef("Digit1"), keyDef("Digit2"), keyDef("Digit3"), keyDef("Digit4"), keyDef("Digit5"), keyDef("Digit6"), keyDef("Digit7"), keyDef("Digit8"), keyDef("Digit9"), keyDef("Digit0"), keyDef("Minus"), keyDef("Equal"), keyDef("Backspace","w-200")],
+      [keyDef("Tab","w-150"), keyDef("KeyQ"), keyDef("KeyW"), keyDef("KeyE"), keyDef("KeyR"), keyDef("KeyT"), keyDef("KeyY"), keyDef("KeyU"), keyDef("KeyI"), keyDef("KeyO"), keyDef("KeyP"), keyDef("BracketLeft"), keyDef("BracketRight"), keyDef("Backslash","w-150")],
+      [keyDef("CapsLock","w-175"), keyDef("KeyA"), keyDef("KeyS"), keyDef("KeyD"), keyDef("KeyF"), keyDef("KeyG"), keyDef("KeyH"), keyDef("KeyJ"), keyDef("KeyK"), keyDef("KeyL"), keyDef("Semicolon"), keyDef("Quote"), keyDef("Enter","w-225")],
+      [keyDef("ShiftLeft","w-225"), keyDef("KeyZ"), keyDef("KeyX"), keyDef("KeyC"), keyDef("KeyV"), keyDef("KeyB"), keyDef("KeyN"), keyDef("KeyM"), keyDef("Comma"), keyDef("Period"), keyDef("Slash"), keyDef("ShiftRight","w-225")],
+      [keyDef("ControlLeft","w-150"), keyDef("AltLeft","w-125"), keyDef("Space","w-625"), keyDef("AltRight","w-125"), keyDef("ControlRight","w-150"), keyDef("ArrowLeft"), keyDef("ArrowUp"), keyDef("ArrowDown"), keyDef("ArrowRight")]
+    ];
+
+    function renderKeyboard(cfg) {
+      if (!keyboardVisual) return;
+      const mapping = (cfg && cfg.mapping) || {};
+      const rowsHtml = keyboardRows.map((row) => {
+        const keys = row.map((k) => {
+          const label = getCodeLabel(k.code);
+          const action = mapping[k.code] || "";
+          const mapped = action ? " is-mapped" : "";
+          const sub = action ? `<span class="kb-sub">${escapeHtml(action)}</span>` : `<span class="kb-sub">&nbsp;</span>`;
+          const w = k.widthClass ? ` ${k.widthClass}` : "";
+          return `<div class="kb-key${mapped}${w}" data-code="${escapeHtml(k.code)}" aria-label="${escapeHtml(label + (action ? ' - ' + action : ''))}"><span class="kb-main">${escapeHtml(label)}</span>${sub}</div>`;
+        }).join("");
+        return `<div class="kb-row">${keys}</div>`;
+      }).join("");
+      keyboardVisual.innerHTML = rowsHtml;
+    }
+
+    function renderLegend(cfg) {
+      if (!legendEl) return;
+      if (!cfg || cfg.type !== "keyboard") {
+        legendEl.innerHTML = `<span class="legend-item"><span class="legend-dot"></span>Mapped control</span><span class="legend-item"><span class="legend-dot pressed"></span>Pressed now</span><span class="muted">Connect a gamepad to use it in the launcher/player.</span>`;
+        return;
+      }
+      legendEl.innerHTML = `
+        <span class="legend-item"><span class="legend-dot"></span>Mapped control</span>
+        <span class="legend-item"><span class="legend-dot pressed"></span>Pressed now</span>
+        <span class="legend-item"><span class="muted">Detected layout labels are used when your browser exposes them.</span></span>`;
+    }
+
+    function updateBadges() {
+      if (layoutBadge) {
+        layoutBadge.textContent = `Layout: ${layoutLabel}`;
+        layoutBadge.classList.toggle("is-detected", layoutLabel !== "standard");
+      }
+      const gp = getPad();
+      if (gamepadBadge) {
+        if (gp) {
+          gamepadBadge.textContent = "Gamepad: connected";
+          gamepadBadge.classList.remove("is-warn");
+          gamepadBadge.classList.add("is-detected");
+        } else {
+          gamepadBadge.textContent = "Gamepad: not detected";
+          gamepadBadge.classList.add("is-warn");
+          gamepadBadge.classList.remove("is-detected");
+        }
+      }
+      const live = document.getElementById("gamepad-live-status");
+      if (live) {
+        const cfg = configs[activeControlConfig] || configs.gamepad;
+        const show = cfg.type === "gamepad";
+        live.classList.toggle("is-visible", show);
+        if (show) {
+          if (!gp) {
+            live.innerHTML = `<strong>Joystick:</strong> not detected. Connect a gamepad and press any button.`;
+          } else {
+            const pressed = [];
+            const names = {0:"A",1:"B",2:"X",3:"Y",4:"L1",5:"R1",8:"Select/Coin",9:"Start",12:"Up",13:"Down",14:"Left",15:"Right"};
+            Object.keys(names).forEach((i) => { if (gp.buttons[i] && gp.buttons[i].pressed) pressed.push(names[i]); });
+            const axes = (gp.axes || []).slice(0,2).map((v) => Number(v||0).toFixed(2)).join(", ");
+            live.innerHTML = `<strong>Joystick:</strong> ${escapeHtml(gp.id || "Gamepad")} <span class="muted">|</span> Axes: ${axes} <span class="muted">|</span> Pressed: ${pressed.length ? escapeHtml(pressed.join(" + ")) : "none"}`;
+          }
+        }
+      }
+    }
+
+    async function detectKeyboardLayout() {
+      try {
+        if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+          layoutMap = await navigator.keyboard.getLayoutMap();
+          // Derive a small label: show QWERTY/AZERTY/QWERTZ hint from KeyQ/KeyW/KeyZ/KeyY/KeyA.
+          const q = (layoutMap.get("KeyQ") || "q").toLowerCase();
+          const w = (layoutMap.get("KeyW") || "w").toLowerCase();
+          const z = (layoutMap.get("KeyZ") || "z").toLowerCase();
+          const y = (layoutMap.get("KeyY") || "y").toLowerCase();
+          const a = (layoutMap.get("KeyA") || "a").toLowerCase();
+          let name = `${q}${w}${z}`.toUpperCase();
+          if (q === "q" && w === "w" && y === "y") name = "QWERTY";
+          if (q === "a" && z === "w") name = "AZERTY";
+          if (q === "q" && z === "y") name = "QWERTZ";
+          layoutLabel = `detected (${name})`;
+          return;
+        }
+      } catch (_) { /* ignore */ }
+      layoutMap = null;
+      layoutLabel = "standard (browser API unavailable)";
+    }
+
+    function setActivePreset(name, opts) {
       const cfg = configs[name] || configs.gamepad;
       activeControlConfig = name in configs ? name : "gamepad";
+      if (opts && opts.persist) {
+        try { localStorage.setItem(STORAGE_KEY, activeControlConfig); } catch (_) {}
+      }
+      if (activeNameEl) activeNameEl.textContent = (configs[activeControlConfig] || configs.gamepad).label;
+      if (applyBtn) {
+        const isCurrent = localStorage.getItem(STORAGE_KEY) === activeControlConfig;
+        applyBtn.textContent = isCurrent ? "Active preset" : "Use this preset";
+        applyBtn.disabled = isCurrent;
+      }
+    }
+
+    function syncControlConfig(name, opts) {
+      const cfg = configs[name] || configs.gamepad;
+      activeControlConfig = name in configs ? name : "gamepad";
+      if (navLabel) navLabel.textContent = cfg.label;
+      if (counterEl) counterEl.textContent = `${presetOrder.indexOf(activeControlConfig) + 1} / ${presetOrder.length}`;
+
       const img = $("#controls-visual-img");
       if (img) { img.src = cfg.img; img.alt = cfg.alt; }
       const move = $("#cfg-move"); if (move) move.innerHTML = cfg.move;
@@ -293,29 +481,133 @@
       const coin = $("#cfg-coin"); if (coin) coin.innerHTML = cfg.coin;
       const launcher = $("#cfg-launcher"); if (launcher) launcher.innerHTML = cfg.launcher;
       const note = $("#controls-note"); if (note) note.innerHTML = cfg.note;
+
+      // Show keyboard visual for keyboard presets, SVG for gamepad.
+      if (keyboardVisual) keyboardVisual.classList.toggle("is-visible", cfg.type === "keyboard");
+      if (img) img.style.display = cfg.type === "gamepad" ? "" : "none";
+      renderKeyboard(cfg);
+      renderLegend(cfg);
+      updateBadges();
+
       panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
         const active = btn.dataset.config === activeControlConfig;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-selected", active ? "true" : "false");
         btn.tabIndex = active ? 0 : -1;
       });
+
+      if (opts && opts.persist) setActivePreset(activeControlConfig, { persist: true });
+      else {
+        // keep apply button state in sync
+        if (activeNameEl) activeNameEl.textContent = (configs[localStorage.getItem(STORAGE_KEY)] || configs.gamepad).label;
+        if (applyBtn) {
+          const isCurrent = localStorage.getItem(STORAGE_KEY) === activeControlConfig;
+          applyBtn.textContent = isCurrent ? "Active preset" : "Use this preset";
+          applyBtn.disabled = isCurrent;
+        }
+      }
     }
+
+    function movePreset(delta) {
+      const idx = Math.max(0, presetOrder.indexOf(activeControlConfig));
+      const next = (idx + delta + presetOrder.length) % presetOrder.length;
+      syncControlConfig(presetOrder[next]);
+    }
+
+    function highlightPressedCodes() {
+      // handled via event listeners; this is a no-op placeholder for clarity
+    }
+
+    function setKeyPressed(code, pressed) {
+      if (!keyboardVisual) return;
+      const elKey = keyboardVisual.querySelector(`.kb-key[data-code="${CSS.escape(code)}"]`);
+      if (elKey) elKey.classList.toggle("is-pressed", !!pressed);
+    }
+
+    function clearPressedKeys() {
+      if (!keyboardVisual) return;
+      keyboardVisual.querySelectorAll(".kb-key.is-pressed").forEach((n) => n.classList.remove("is-pressed"));
+    }
+
+    function onModalKeyDown(e) {
+      if (panel.hidden) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || (document.activeElement && document.activeElement.isContentEditable);
+      if (typing) return;
+
+      // Live highlight physical key (including arrows) so users can test the mapping.
+      if (e.code) setKeyPressed(e.code, true);
+
+      // Use [ and ] as optional carousel shortcuts; arrow keys are left for live key testing/highlight.
+      if (e.key === "[" ) { e.preventDefault(); movePreset(-1); return; }
+      if (e.key === "]" ) { e.preventDefault(); movePreset(1); return; }
+    }
+    function onModalKeyUp(e) {
+      if (panel.hidden) return;
+      if (e.code) setKeyPressed(e.code, false);
+    }
+    function onWindowBlur() { clearPressedKeys(); }
+
+    let badgeTimer = null;
+    function startBadgePolling() {
+      updateBadges();
+      if (badgeTimer) return;
+      badgeTimer = window.setInterval(updateBadges, 150);
+    }
+    function stopBadgePolling() {
+      if (badgeTimer) { window.clearInterval(badgeTimer); badgeTimer = null; }
+    }
+
+    const close = () => { panel.hidden = true; clearPressedKeys(); stopBadgePolling(); };
+    const open = async (presetName) => {
+      panel.hidden = false;
+      startBadgePolling();
+      await detectKeyboardLayout();
+      syncControlConfig(presetName || activeControlConfig);
+      // focus close for accessibility
+      const closeBtn = $("#close-help"); if (closeBtn) closeBtn.focus({ preventScroll: true });
+    };
 
     panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
       btn.addEventListener("click", () => syncControlConfig(btn.dataset.config));
     });
+    if (prevBtn) prevBtn.addEventListener("click", () => movePreset(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => movePreset(1));
+    if (applyBtn) applyBtn.addEventListener("click", () => { setActivePreset(activeControlConfig, { persist: true }); syncControlConfig(activeControlConfig); });
 
     $("#close-help").addEventListener("click", close);
     panel.addEventListener("click", (e) => { if (e.target.id === "help-panel") close(); });
-    $("#controls-btn").addEventListener("click", open);
-    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", open);
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      if (!$("#testpad-panel").hidden) { $("#testpad-panel").hidden = true; return; }
-      if (!panel.hidden) { close(); return; }
+    $("#controls-btn").addEventListener("click", () => open(activeControlConfig));
+    const keyPresetsBtn = $("#keypresets-btn");
+    if (keyPresetsBtn) keyPresetsBtn.addEventListener("click", () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      const preferred = saved || (activeControlConfig === "gamepad" ? "keyboard-arrows" : activeControlConfig);
+      open(preferred);
     });
+    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", () => open(activeControlConfig));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!$("#testpad-panel").hidden) { $("#testpad-panel").hidden = true; return; }
+        if (!panel.hidden) { close(); return; }
+        return;
+      }
+      onModalKeyDown(e);
+    });
+    document.addEventListener("keyup", onModalKeyUp);
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("gamepadconnected", updateBadges);
+    window.addEventListener("gamepaddisconnected", updateBadges);
 
-    // Expose for initial sync
+    // Expose for other parts (player can read selected preset).
+    window.ControlPresets = {
+      getActive: () => localStorage.getItem(STORAGE_KEY) || "gamepad",
+      getActiveConfig: () => configs[localStorage.getItem(STORAGE_KEY)] || configs.gamepad,
+      configs,
+      open,
+    };
+
+    // Initial sync (no open)
+    setActivePreset(activeControlConfig, { persist: false });
     syncControlConfig(activeControlConfig);
   }
 

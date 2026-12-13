@@ -25,6 +25,7 @@
     </div>
     <div class="topbar-actions">
       <button class="hud-btn" id="install-btn" type="button" hidden>Install</button>
+      <button class="hud-btn hud-btn-accent" id="keypresets-btn" type="button" title="Keyboard &amp; gamepad presets">Key Presets</button>
       <button class="hud-btn" id="testpad-btn" type="button">Test Pad</button>
       <button class="hud-btn" id="controls-btn" type="button">Controls</button>
     </div>
@@ -102,7 +103,7 @@
         <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
       </div>
     </div>
-    <div id="coin-hint" class="coin-hint" hidden><kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start</div>
+    <div id="coin-hint" class="coin-hint" hidden><span id="coin-hint-text"><kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start</span></div>
     <div id="loading" class="overlay" role="status" aria-live="polite" hidden>
       <div class="overlay-card loading-card">
         <div class="spinner" aria-hidden="true"></div>
@@ -123,15 +124,28 @@
     </div>
   </section>
 
-  <!-- Controls/help -->
+  <!-- Controls/help / key presets -->
   <div id="help-panel" class="modal" hidden>
     <div class="modal-card controls-modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <div class="modal-head">
         <div>
-          <h2 id="help-title">Controls</h2>
-          <p class="overlay-detail controls-sub">Choose a configuration. You can remap controls in the EmulatorJS menu during play.</p>
+          <h2 id="help-title">Controls &amp; Key Presets</h2>
+          <p class="overlay-detail controls-sub">Pick a preset for your setup. On PC, press keys to see them light up. You can still remap in the EmulatorJS menu during play.</p>
         </div>
         <button class="hud-btn" id="close-help" type="button">Close</button>
+      </div>
+
+      <div class="preset-nav" aria-label="Preset selector">
+        <button type="button" class="hud-btn preset-arrow" id="preset-prev" aria-label="Previous preset">◀</button>
+        <div class="preset-nav-center">
+          <div class="preset-nav-label" id="preset-nav-label">Steam Deck / Gamepad</div>
+          <div class="preset-nav-meta">
+            <span id="preset-counter" class="preset-counter">1 / 4</span>
+            <span id="layout-badge" class="layout-badge">Layout: standard</span>
+            <span id="gamepad-badge" class="layout-badge">Gamepad: checking…</span>
+          </div>
+        </div>
+        <button type="button" class="hud-btn preset-arrow" id="preset-next" aria-label="Next preset">▶</button>
       </div>
 
       <div class="config-tabs" id="control-config-tabs" role="tablist" aria-label="Control configurations">
@@ -141,8 +155,15 @@
         <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-default">Keyboard: Default</button>
       </div>
 
+      <div class="preset-active-row">
+        <div id="preset-active-status" class="preset-active-status">Active preset: <strong id="preset-active-name">Steam Deck / Gamepad</strong></div>
+        <button type="button" class="hud-btn hud-btn-accent" id="preset-apply-btn">Use this preset</button>
+      </div>
+
       <div class="controls-visual">
+        <div id="keyboard-visual" class="keyboard-visual" aria-label="Keyboard preset visualization"></div>
         <img id="controls-visual-img" class="controls-visual-img" src="assets/controls-steamdeck.svg" alt="Steam Deck gamepad control mapping" loading="lazy">
+        <div id="gamepad-live-status" class="gamepad-live-status" aria-live="polite"></div>
       </div>
 
       <div class="controls-grid" id="controls-grid">
@@ -151,6 +172,8 @@
         <div class="control-row"><span class="label">Coin / Start</span><span class="keys" id="cfg-coin"><kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd></span></div>
         <div class="control-row"><span class="label">Launcher</span><span class="keys" id="cfg-launcher"><kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play</span></div>
       </div>
+
+      <div class="preset-legend" id="preset-legend" aria-label="Action legend"></div>
 
       <p class="controls-note" id="controls-note">Recommended on Steam Deck: use the D-Pad or left stick to browse the list, then press <kbd>A</kbd> (or Start) to launch the selected game.</p>
     </div>
@@ -187,6 +210,7 @@
   </div>
 
   <script src="catalog.js"></script>
+  <script src="controls.cjs"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>
 </body>
