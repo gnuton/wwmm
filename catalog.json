@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T12:45:11.217Z",
+  "generatedAt": "2026-12-13T18:05:01.891Z",
   "legalNotice": "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
   "entries": [
     {
@@ -252,9 +252,6 @@
       "core": "arcade",
       "year": 1991,
       "manufacturer": "Atari",
-      "developer": "Atari Games",
-      "buttons": 2,
-      "control": "8-way joystick, 2 buttons",
       "description": "Arcade ROM (atariArcade). Loads from the configured web ROM source, or from a local ROM file.",
       "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
       "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/atariArcade/batman.zip",
@@ -268,7 +265,10 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/batman/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/batman/title",
       "genre": "Platform / Fighter Scrolling",
-      "players": "1"
+      "players": "1",
+      "developer": "Atari Games",
+      "buttons": 2,
+      "control": "8-way joystick, 2 buttons"
     },
     {
       "id": "batcir",
@@ -651,9 +651,6 @@
       "core": "arcade",
       "year": 1989,
       "manufacturer": "Atari",
-      "developer": "Atari Games",
-      "buttons": 2,
-      "control": "8-way joystick, 2 buttons",
       "description": "Arcade ROM (atariArcade). Loads from the configured web ROM source, or from a local ROM file.",
       "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
       "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/atariArcade/eprom.zip",
@@ -667,7 +664,10 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/eprom/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/eprom/title",
       "genre": "Maze / Shooter Large",
-      "players": "2"
+      "players": "2",
+      "developer": "Atari Games",
+      "buttons": 2,
+      "control": "8-way joystick, 2 buttons"
     },
     {
       "id": "ffight",
@@ -786,9 +786,6 @@
       "core": "arcade",
       "year": 1986,
       "manufacturer": "Atari",
-      "developer": "Atari Games",
-      "buttons": 2,
-      "control": "8-way joystick, 2 buttons (Fire/Magic)",
       "description": "Arcade ROM (atariArcade). Loads from the configured web ROM source, or from a local ROM file.",
       "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
       "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/atariArcade/gaunt2.zip",
@@ -802,7 +799,10 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/gaunt2/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gaunt2/title",
       "genre": "Maze / Shooter Large",
-      "players": "4"
+      "players": "4",
+      "developer": "Atari Games",
+      "buttons": 2,
+      "control": "8-way joystick, 2 buttons (Fire/Magic)"
     },
     {
       "id": "gaunt22p",
