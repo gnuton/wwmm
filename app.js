@@ -296,6 +296,18 @@
       mainImg.hidden = false;
     }
 
+    function validCandidateCount() {
+      return currentCandidates.reduce((n, c) => n + (c && c.url ? 1 : 0), 0);
+    }
+
+    function validCandidatePosition(index) {
+      let pos = 0;
+      for (let i = 0; i <= index && i < currentCandidates.length; i++) {
+        if (currentCandidates[i] && currentCandidates[i].url) pos++;
+      }
+      return pos;
+    }
+
     function updateThumbActive() {
       thumbsEl.querySelectorAll(".info-thumb[data-index]").forEach((btn) => {
         const idx = Number(btn.dataset.index);
@@ -305,10 +317,37 @@
       });
     }
 
+    function invalidateCandidate(index) {
+      if (!Array.isArray(currentCandidates) || index < 0 || index >= currentCandidates.length) return false;
+      if (!currentCandidates[index]) return false;
+      currentCandidates[index] = null;
+      const thumb = thumbsEl.querySelector(`.info-thumb[data-index="${index}"]`);
+      if (thumb) thumb.remove();
+      return true;
+    }
+
+    function recoverFromFailedCandidate(failedIndex) {
+      const next = currentCandidates.findIndex((c, i) => i > failedIndex && c && c.url);
+      if (next >= 0) {
+        setMainImage(next);
+        return;
+      }
+      const prev = currentCandidates.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.url && x.i < failedIndex).map((x) => x.i).pop();
+      if (prev !== undefined) {
+        setMainImage(prev);
+        return;
+      }
+      captionEl.textContent = "No image available";
+      countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
+      showFallback("No additional artwork available for this game.");
+      currentMainIndex = -1;
+      updateThumbActive();
+    }
+
     function setMainImage(index) {
       if (!Array.isArray(currentCandidates) || index < 0 || index >= currentCandidates.length) {
         captionEl.textContent = "No image available";
-        countElInfo.textContent = currentCandidates.length ? `0/${currentCandidates.length}` : "";
+        countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
         showFallback("No additional artwork available for this game.");
         currentMainIndex = -1;
         updateThumbActive();
@@ -319,7 +358,7 @@
         const next = currentCandidates.findIndex((c, i) => i > index && c && c.url);
         if (next >= 0) { setMainImage(next); return; }
         captionEl.textContent = "No image available";
-        countElInfo.textContent = `0/${currentCandidates.length}`;
+        countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
         showFallback("No additional artwork available for this game.");
         currentMainIndex = -1;
         updateThumbActive();
@@ -329,36 +368,19 @@
       currentMainIndex = index;
       updateThumbActive();
       captionEl.textContent = `Loading ${candidate.label.toLowerCase()}…`;
-      countElInfo.textContent = `${index + 1}/${currentCandidates.length}`;
+      countElInfo.textContent = `${validCandidatePosition(index)}/${validCandidateCount()}`;
 
       clearMainImage();
       mainImg.alt = `${currentGameTitle} — ${candidate.label}`;
       mainImg.onload = () => {
         showMainImage();
         captionEl.textContent = candidate.label;
-        countElInfo.textContent = `${index + 1}/${currentCandidates.length}`;
+        countElInfo.textContent = `${validCandidatePosition(index)}/${validCandidateCount()}`;
       };
       mainImg.onerror = () => {
-        // mark failed candidate as unusable and hide its thumb
-        currentCandidates[index] = null;
-        const failedThumb = thumbsEl.querySelector(`.info-thumb[data-index="${index}"]`);
-        if (failedThumb) failedThumb.remove();
-        // reindex count based on remaining candidates? keep original positions simple by searching next non-null
-        const next = currentCandidates.findIndex((c, i) => i > index && c && c.url);
-        if (next >= 0) {
-          setMainImage(next);
-          return;
-        }
-        const prev = currentCandidates.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.url && x.i < index).map((x) => x.i).pop();
-        if (prev !== undefined) {
-          setMainImage(prev);
-          return;
-        }
-        captionEl.textContent = "No image available";
-        countElInfo.textContent = currentCandidates.length ? `0/${currentCandidates.length}` : "";
-        showFallback("No additional artwork available for this game.");
-        currentMainIndex = -1;
-        updateThumbActive();
+        if (!currentCandidates[index]) return;
+        invalidateCandidate(index);
+        recoverFromFailedCandidate(index);
       };
       mainImg.src = candidate.url;
     }
@@ -410,9 +432,8 @@
       tagsEl.textContent = Array.isArray(g.tags) && g.tags.length ? g.tags.join(", ") : "—";
       renderLinks(g);
 
-      const licenseParts = [];
-      if (g.license) licenseParts.push(`License: ${g.license}`);
-      licenseEl.textContent = licenseParts.join(" ");
+      licenseEl.textContent = g.license ? `License: ${g.license}` : "";
+      licenseEl.hidden = !g.license;
 
       fallbackLogo.textContent = initials(title);
       thumbsEl.innerHTML = "";
@@ -441,8 +462,12 @@
         img.referrerPolicy = "no-referrer";
         img.src = candidate.url;
         img.onerror = () => {
-          // Hide broken thumb; main-image load/error owns candidate validity.
-          btn.remove();
+          if (!invalidateCandidate(index)) return;
+          if (index === currentMainIndex) {
+            recoverFromFailedCandidate(index);
+          } else if (currentMainIndex >= 0) {
+            countElInfo.textContent = `${validCandidatePosition(currentMainIndex)}/${validCandidateCount()}`;
+          }
         };
 
         const label = document.createElement("span");
