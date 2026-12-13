@@ -53,30 +53,34 @@ function normalizeEntry(raw, idx) {
   const playable = String(raw.playable || (raw.romUrl ? "remote" : "local")).toLowerCase();
   const legal = status === "verified" && isNonEmptyString(raw.license);
 
-  return {
-    entry: {
-      id,
-      title,
-      system: String(raw.system || "mame").toLowerCase(),
-      core: String(raw.core || "arcade").toLowerCase(),
-      year: Number.isFinite(Number(raw.year)) ? Number(raw.year) : null,
-      manufacturer: raw.manufacturer ? String(raw.manufacturer) : null,
-      description: raw.description ? String(raw.description) : "",
-      license: String(raw.license || ""),
-      sourceUrl: raw.sourceUrl ? String(raw.sourceUrl) : null,
-      romUrl: raw.romUrl ? String(raw.romUrl) : null, // only when explicitly allowed/legal+CORS
-      romFileName: raw.romFileName ? String(raw.romFileName) : null,
-      playable, // "remote" | "local" | "manual"
-      status,
-      tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
-      image: raw.image ? String(raw.image) : null,
-      imageTitle: raw.imageTitle ? String(raw.imageTitle) : null,
-      genre: raw.genre ? String(raw.genre) : null,
-      players: raw.players ? String(raw.players) : null,
-    },
-    errors,
-    legal,
+  const entry = {
+    id,
+    title,
+    system: String(raw.system || "mame").toLowerCase(),
+    core: String(raw.core || "arcade").toLowerCase(),
+    year: Number.isFinite(Number(raw.year)) ? Number(raw.year) : null,
+    manufacturer: raw.manufacturer ? String(raw.manufacturer) : null,
+    description: raw.description ? String(raw.description) : "",
+    license: String(raw.license || ""),
+    sourceUrl: raw.sourceUrl ? String(raw.sourceUrl) : null,
+    romUrl: raw.romUrl ? String(raw.romUrl) : null, // only when explicitly allowed/legal+CORS
+    romFileName: raw.romFileName ? String(raw.romFileName) : null,
+    playable, // "remote" | "local" | "manual"
+    status,
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    image: raw.image ? String(raw.image) : null,
+    imageTitle: raw.imageTitle ? String(raw.imageTitle) : null,
+    genre: raw.genre ? String(raw.genre) : null,
+    players: raw.players ? String(raw.players) : null,
   };
+  if (raw.developer) entry.developer = String(raw.developer);
+  if (raw.buttons !== null && raw.buttons !== undefined && raw.buttons !== "") {
+    entry.buttons = Number.isFinite(Number(raw.buttons)) ? Number(raw.buttons) : String(raw.buttons);
+  }
+  const control = raw.control ? String(raw.control) : (raw.controls ? String(raw.controls) : "");
+  if (control) entry.control = control;
+
+  return { entry, errors, legal };
 }
 
 async function checkRemote(url) {

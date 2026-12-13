@@ -63,6 +63,37 @@
     return String(v);
   }
 
+  function displayDeveloper(g) {
+    if (!g) return "—";
+    return g.developer || g.manufacturer || "—";
+  }
+
+  function formatButtonsControl(g) {
+    if (!g) return "—";
+    const control = typeof g.control === "string" ? g.control.trim() : "";
+    const raw = g.buttons;
+    let buttons = "";
+    if (raw !== null && raw !== undefined && raw !== "") {
+      if (typeof raw === "number" && Number.isFinite(raw)) {
+        buttons = raw === 1 ? "1 button" : `${raw} buttons`;
+      } else {
+        const s = String(raw).trim();
+        if (s) {
+          const n = Number(s);
+          if (Number.isFinite(n) && String(n) === s) buttons = n === 1 ? "1 button" : `${n} buttons`;
+          else buttons = s;
+        }
+      }
+    }
+    if (buttons && control) {
+      const bLower = buttons.toLowerCase();
+      const cLower = control.toLowerCase();
+      if (cLower.includes(bLower)) return control;
+      return `${buttons} · ${control}`;
+    }
+    return buttons || control || "—";
+  }
+
   function gameImageCandidates(g) {
     if (!g) return [];
     const out = [];
@@ -162,17 +193,20 @@
     }
     infoBtn.disabled = false;
     infoBtn.setAttribute("aria-disabled", "false");
+    const dev = displayDeveloper(g);
+    const buttonsControl = formatButtonsControl(g);
     preview.title.textContent = g.title;
     preview.system.textContent = `${(g.system || "mame").toUpperCase()} / ${(g.core || "arcade").toUpperCase()}`;
-    const metaBits = [g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", g.romFileName].filter(Boolean);
+    const metaBits = [dev !== "—" ? dev : g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", buttonsControl !== "—" ? buttonsControl : null, g.romFileName].filter(Boolean);
     preview.meta.textContent = metaBits.join("  •  ");
     preview.desc.textContent = g.description || "Load your own legally obtained ROM file to play.";
-    preview.maker.textContent = g.manufacturer || "—";
+    preview.maker.textContent = dev;
     preview.year.textContent = g.year ? String(g.year) : "—";
     preview.rom.textContent = [g.romFileName, g.core].filter(Boolean).join(" / ") || "—";
-    preview.status.textContent = [g.genre || null, g.players ? `${g.players} players` : null, (g.tags||[]).slice(0,2).join(", ") || null].filter(Boolean).join(" • ") || g.status || "—";
+    const statusBits = [g.genre || null, g.players ? `${g.players} players` : null, buttonsControl !== "—" ? buttonsControl : null];
+    preview.status.textContent = statusBits.filter(Boolean).join(" • ") || g.status || "—";
     preview.logo.textContent = initials(g.title);
-    preview.sub.textContent = g.manufacturer || "Arcade";
+    preview.sub.textContent = dev !== "—" ? dev : "Arcade";
     preview.bg.style.background = colorFor(g.id || g.title);
     const img = g.image || (g.id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(g.id)}/ingame` : "");
     setPreviewImage(img, g.title);
@@ -258,6 +292,7 @@
     const yearEl = $("#info-year");
     const genreEl = $("#info-genre");
     const playersEl = $("#info-players");
+    const buttonsEl = $("#info-buttons");
     const systemEl = $("#info-system");
     const romEl = $("#info-rom");
     const idEl = $("#info-id");
@@ -422,10 +457,11 @@
       subEl.textContent = subBits.join(" · ") || "—";
 
       descEl.textContent = g.description || "No description available.";
-      makerEl.textContent = g.manufacturer || "—";
+      makerEl.textContent = displayDeveloper(g);
       yearEl.textContent = g.year ? String(g.year) : "—";
       genreEl.textContent = g.genre || "—";
       playersEl.textContent = formatPlayers(g.players);
+      if (buttonsEl) buttonsEl.textContent = formatButtonsControl(g);
       systemEl.textContent = [g.system, g.core].filter(Boolean).join(" / ") || "—";
       romEl.textContent = [g.romFileName, g.status].filter(Boolean).join(" · ") || "—";
       idEl.textContent = g.id || "—";
