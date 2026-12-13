@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "startedAt": "2026-12-13T18:02:40.112Z",
-  "finishedAt": "2026-12-13T18:05:01.893Z",
+  "startedAt": "2026-12-13T18:08:12.576Z",
+  "finishedAt": "2026-12-13T18:09:12.367Z",
   "allowlistPath": "sources.allowlist.json",
   "outputPath": "catalog.json",
   "totals": {
     "input": 1646,
-    "emitted": 101,
-    "skipped": 1545,
+    "emitted": 202,
+    "skipped": 1444,
     "errors": 0,
     "discovered": 0
   },
@@ -6798,506 +6798,6 @@
       "status": 429
     },
     {
-      "id": "chaknpop",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "champwr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "chasehq",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "chukatai",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "cleopatr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "commandw",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "complexx",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "contcirc",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "crbaloon",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "crimec",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "cubybop",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "cupfinal",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dankuga",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "darius",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "darius2",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dariusg",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dariusgx",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "darkmist",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dblaxle",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "deadconx",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dinorex",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dleague",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "dondokod",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "driftout",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "drtoppel",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "earthjkr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "elecyoyo",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "elevator",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "elevatorb",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "elvactr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "enforce",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "euroch92",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "evilston",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "extrmatn",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "exzisus",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "fhawk",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "fightrol",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "finalb",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "flstory",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "footchmp",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "frontlin",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "fspiderb",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "galmedes",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gblchmp",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gekiridn",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gigandes",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "groundfx",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "growl",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gseeker",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gunbustr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gunfront",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "gunlock",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "hexa",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "hitice",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "horshoes",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "hwrace",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "insectx",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "intcup94",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "jollyjgr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "jpopnics",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "junglek",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kabukiz",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kageki",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kaiserkn",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kicknrun",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kikikai",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kikstart",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "koshien",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kram",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "ksayakyu",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kurikint",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "kyustrkr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "landmakr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "lightbr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "liquidk",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "lkage",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "masterw",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "megablst",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "metalb",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "minivadr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "mofflott",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "msisaac",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "nastar",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "nightstr",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "ninjak",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "ninjaw",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "onna34ro",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "opwolf",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "opwolf3",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "othunder",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "palamed",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "pbobble",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "pbobble2",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "pbobble3",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "pbobble4",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "plotting",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "plumppop",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "popnpop",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "puchicar",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "pulirula",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
       "id": "puzznic",
       "reason": "remote_source_check_failed",
       "status": 429
@@ -7489,11 +6989,6 @@
     },
     {
       "id": "tetrsark",
-      "reason": "remote_source_check_failed",
-      "status": 429
-    },
-    {
-      "id": "thundfox",
       "reason": "remote_source_check_failed",
       "status": 429
     },
@@ -16485,602 +15980,602 @@
     {
       "id": "chaknpop",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/chaknpop.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "champwr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/champwr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "chasehq",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/chasehq.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "chukatai",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/chukatai.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "cleopatr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/cleopatr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "commandw",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/commandw.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "complexx",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/complexx.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "contcirc",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/contcirc.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "crbaloon",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/crbaloon.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "crimec",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/crimec.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "cubybop",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/cubybop.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "cupfinal",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/cupfinal.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dankuga",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dankuga.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "darius",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/darius.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "darius2",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/darius2.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dariusg",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dariusg.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dariusgx",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dariusgx.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "darkmist",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/darkmist.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dblaxle",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dblaxle.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "deadconx",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/deadconx.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dinorex",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dinorex.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dleague",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dleague.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "dondokod",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dondokod.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "driftout",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/driftout.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "drtoppel",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/drtoppel.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "earthjkr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/earthjkr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "elecyoyo",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elecyoyo.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "elevator",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elevator.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "elevatorb",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elevatorb.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "elvactr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elvactr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "enforce",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/enforce.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "euroch92",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/euroch92.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "evilston",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/evilston.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "extrmatn",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/extrmatn.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "exzisus",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/exzisus.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "fhawk",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/fhawk.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "fightrol",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/fightrol.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "finalb",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/finalb.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "flstory",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/flstory.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "footchmp",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/footchmp.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "frontlin",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/frontlin.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "fspiderb",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/fspiderb.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "galmedes",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/galmedes.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gblchmp",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gblchmp.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gekiridn",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gekiridn.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gigandes",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gigandes.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "groundfx",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/groundfx.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "growl",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/growl.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gseeker",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gseeker.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gunbustr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gunbustr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gunfront",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gunfront.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "gunlock",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gunlock.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "hexa",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/hexa.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "hitice",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/hitice.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "horshoes",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/horshoes.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "hwrace",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/hwrace.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "insectx",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/insectx.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "intcup94",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/intcup94.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "jollyjgr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/jollyjgr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "jpopnics",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/jpopnics.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "junglek",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/junglek.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kabukiz",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kabukiz.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kageki",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kageki.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kaiserkn",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kaiserkn.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kicknrun",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kicknrun.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kikikai",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kikikai.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kikstart",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kikstart.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "koshien",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/koshien.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kram",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kram.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "ksayakyu",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/ksayakyu.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kurikint",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kurikint.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "kyustrkr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kyustrkr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "landmakr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/landmakr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "lightbr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/lightbr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "liquidk",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/liquidk.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "lkage",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/lkage.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "masterw",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/masterw.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "megablst",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/megablst.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "metalb",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/metalb.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "minivadr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/minivadr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "mofflott",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/mofflott.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "msisaac",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/msisaac.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "nastar",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/nastar.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "nightstr",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/nightstr.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "ninjak",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/ninjak.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "ninjaw",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/ninjaw.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "onna34ro",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/onna34ro.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "opwolf",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/opwolf.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "opwolf3",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/opwolf3.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "othunder",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/othunder.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "palamed",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/palamed.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "pbobble",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "pbobble2",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble2.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "pbobble3",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble3.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "pbobble4",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble4.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "plotting",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/plotting.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "plumppop",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/plumppop.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "popnpop",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/popnpop.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "puchicar",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/puchicar.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "pulirula",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pulirula.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "puzznic",
@@ -17319,8 +16814,8 @@
     {
       "id": "thundfox",
       "url": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/thundfox.zip",
-      "ok": false,
-      "status": 429
+      "ok": true,
+      "status": 200
     },
     {
       "id": "timetunl",

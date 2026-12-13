@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T18:05:01.891Z",
+  "generatedAt": "2026-12-13T18:09:12.365Z",
   "legalNotice": "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
   "entries": [
     {
@@ -136,6 +136,28 @@
       "players": "2"
     },
     {
+      "id": "koshien",
+      "title": "Ah Eikou no Koshien",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/koshien.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/koshien.zip",
+      "romFileName": "koshien.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/koshien/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/koshien/title",
+      "genre": "Sports / Baseball",
+      "players": "2"
+    },
+    {
       "id": "avsp",
       "title": "Alien vs. Predator",
       "system": "mame",
@@ -178,6 +200,28 @@
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/avspu/title",
       "genre": "Fighter / 2.5D",
       "players": "3"
+    },
+    {
+      "id": "horshoes",
+      "title": "American Horseshoes",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/horshoes.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/horshoes.zip",
+      "romFileName": "horshoes.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/horshoes/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/horshoes/title",
+      "genre": "Sports / Horseshoes",
+      "players": "1"
     },
     {
       "id": "arcadecl",
@@ -403,6 +447,248 @@
       "players": "2"
     },
     {
+      "id": "chaknpop",
+      "title": "Chack'n Pop",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1983,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/chaknpop.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/chaknpop.zip",
+      "romFileName": "chaknpop.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/chaknpop/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/chaknpop/title",
+      "genre": "Platform / Run Jump",
+      "players": "2"
+    },
+    {
+      "id": "champwr",
+      "title": "Champion Wrestler",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/champwr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/champwr.zip",
+      "romFileName": "champwr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/champwr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/champwr/title",
+      "genre": "Sports / Wrestling",
+      "players": "2"
+    },
+    {
+      "id": "chasehq",
+      "title": "Chase H.Q.",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/chasehq.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/chasehq.zip",
+      "romFileName": "chasehq.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/chasehq/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/chasehq/title",
+      "genre": "Driving / Race (chase view)",
+      "players": "1"
+    },
+    {
+      "id": "chukatai",
+      "title": "Chuka Taisen",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/chukatai.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/chukatai.zip",
+      "romFileName": "chukatai.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/chukatai/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/chukatai/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "cleopatr",
+      "title": "Cleopatra Fortune",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1996,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/cleopatr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/cleopatr.zip",
+      "romFileName": "cleopatr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/cleopatr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/cleopatr/title",
+      "genre": "Puzzle / Drop",
+      "players": "4"
+    },
+    {
+      "id": "commandw",
+      "title": "Command War - Super Special Battle & War Game",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/commandw.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/commandw.zip",
+      "romFileName": "commandw.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/commandw/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/commandw/title",
+      "genre": "Fighter / Versus",
+      "players": "4"
+    },
+    {
+      "id": "complexx",
+      "title": "Complex X",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1984,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/complexx.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/complexx.zip",
+      "romFileName": "complexx.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/complexx/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/complexx/title",
+      "genre": "Platform / Shooter",
+      "players": "1"
+    },
+    {
+      "id": "contcirc",
+      "title": "Continental Circus",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/contcirc.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/contcirc.zip",
+      "romFileName": "contcirc.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/contcirc/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/contcirc/title",
+      "genre": "Driving / Race (chase view)",
+      "players": "1"
+    },
+    {
+      "id": "crbaloon",
+      "title": "Crazy Balloon",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1980,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/crbaloon.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/crbaloon.zip",
+      "romFileName": "crbaloon.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/crbaloon/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/crbaloon/title",
+      "genre": "Maze / Escape",
+      "players": "2"
+    },
+    {
+      "id": "crimec",
+      "title": "Crime City",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/crimec.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/crimec.zip",
+      "romFileName": "crimec.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/crimec/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/crimec/title",
+      "genre": "Platform / Shooter Scrolling",
+      "players": "2"
+    },
+    {
+      "id": "cubybop",
+      "title": "Cuby Bop",
+      "system": "mame",
+      "core": "arcade",
+      "year": 0,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/cubybop.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/cubybop.zip",
+      "romFileName": "cubybop.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/cubybop/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/cubybop/title",
+      "genre": "Ball & Paddle / Breakout",
+      "players": "2"
+    },
+    {
       "id": "cybots",
       "title": "Cyberbots: Fullmetal Madness",
       "system": "mame",
@@ -444,6 +730,116 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/cybotsu/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/cybotsu/title",
       "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "dankuga",
+      "title": "Dan-Ku-Ga",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dankuga.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dankuga.zip",
+      "romFileName": "dankuga.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dankuga/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dankuga/title",
+      "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "darius",
+      "title": "Darius",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1986,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/darius.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/darius.zip",
+      "romFileName": "darius.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/darius/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/darius/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "dariusg",
+      "title": "Darius Gaiden - Silver Hawk",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dariusg.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dariusg.zip",
+      "romFileName": "dariusg.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dariusg/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dariusg/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "4"
+    },
+    {
+      "id": "dariusgx",
+      "title": "Darius Gaiden - Silver Hawk Extra Version",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dariusgx.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dariusgx.zip",
+      "romFileName": "dariusgx.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dariusgx/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dariusgx/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "4"
+    },
+    {
+      "id": "darius2",
+      "title": "Darius II",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/darius2.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/darius2.zip",
+      "romFileName": "darius2.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/darius2/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/darius2/title",
+      "genre": "Shooter / Flying Horizontal",
       "players": "2"
     },
     {
@@ -491,6 +887,28 @@
       "players": "2"
     },
     {
+      "id": "deadconx",
+      "title": "Dead Connection",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/deadconx.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/deadconx.zip",
+      "romFileName": "deadconx.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/deadconx/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/deadconx/title",
+      "genre": "Shooter / Field",
+      "players": "4"
+    },
+    {
       "id": "dimahoo",
       "title": "Dimahoo",
       "system": "mame",
@@ -510,6 +928,116 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/dimahoo/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dimahoo/title",
       "genre": "Shooter / Flying Vertical",
+      "players": "2"
+    },
+    {
+      "id": "dinorex",
+      "title": "Dino Rex",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dinorex.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dinorex.zip",
+      "romFileName": "dinorex.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dinorex/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dinorex/title",
+      "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "dondokod",
+      "title": "Don Doko Don",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dondokod.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dondokod.zip",
+      "romFileName": "dondokod.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dondokod/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dondokod/title",
+      "genre": "Platform / Run Jump",
+      "players": "2"
+    },
+    {
+      "id": "dblaxle",
+      "title": "Double Axle",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1991,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dblaxle.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dblaxle.zip",
+      "romFileName": "dblaxle.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dblaxle/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dblaxle/title",
+      "genre": "Driving / Race (chase view)",
+      "players": "1"
+    },
+    {
+      "id": "drtoppel",
+      "title": "Dr. Toppel's Adventure",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/drtoppel.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/drtoppel.zip",
+      "romFileName": "drtoppel.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/drtoppel/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/drtoppel/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "2"
+    },
+    {
+      "id": "driftout",
+      "title": "Drift Out",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1991,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/driftout.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/driftout.zip",
+      "romFileName": "driftout.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/driftout/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/driftout/title",
+      "genre": "Driving / Race",
       "players": "2"
     },
     {
@@ -601,6 +1129,28 @@
       "players": "4"
     },
     {
+      "id": "dleague",
+      "title": "Dynamite League",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/dleague.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/dleague.zip",
+      "romFileName": "dleague.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/dleague/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/dleague/title",
+      "genre": "Sports / Baseball",
+      "players": "2"
+    },
+    {
       "id": "dynwar",
       "title": "Dynasty Wars",
       "system": "mame",
@@ -645,6 +1195,94 @@
       "players": "2"
     },
     {
+      "id": "elevator",
+      "title": "Elevator Action",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1983,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elevator.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/elevator.zip",
+      "romFileName": "elevator.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/elevator/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/elevator/title",
+      "genre": "Platform / Shooter",
+      "players": "2"
+    },
+    {
+      "id": "elevatorb",
+      "title": "Elevator Action",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1983,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elevatorb.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/elevatorb.zip",
+      "romFileName": "elevatorb.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/elevatorb/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/elevatorb/title",
+      "genre": "Platform / Shooter",
+      "players": "2"
+    },
+    {
+      "id": "elvactr",
+      "title": "Elevator Action Returns",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elvactr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/elvactr.zip",
+      "romFileName": "elvactr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/elvactr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/elvactr/title",
+      "genre": "Platform / Shooter",
+      "players": "4"
+    },
+    {
+      "id": "enforce",
+      "title": "Enforce",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/enforce.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/enforce.zip",
+      "romFileName": "enforce.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/enforce/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/enforce/title",
+      "genre": "Shooter / Driving 1st Person",
+      "players": "1"
+    },
+    {
       "id": "eprom",
       "title": "Escape from the Planet of the Robot Monsters",
       "system": "mame",
@@ -670,6 +1308,160 @@
       "control": "8-way joystick, 2 buttons"
     },
     {
+      "id": "euroch92",
+      "title": "Euro Champ '92",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/euroch92.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/euroch92.zip",
+      "romFileName": "euroch92.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/euroch92/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/euroch92/title",
+      "genre": "Sports / Soccer",
+      "players": "4"
+    },
+    {
+      "id": "evilston",
+      "title": "Evil Stone",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/evilston.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/evilston.zip",
+      "romFileName": "evilston.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/evilston/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/evilston/title",
+      "genre": "Platform / Run, Jump & Scrolling",
+      "players": "2"
+    },
+    {
+      "id": "extrmatn",
+      "title": "Extermination",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/extrmatn.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/extrmatn.zip",
+      "romFileName": "extrmatn.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/extrmatn/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/extrmatn/title",
+      "genre": "Shooter / Walking",
+      "players": "2"
+    },
+    {
+      "id": "exzisus",
+      "title": "Exzisus",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/exzisus.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/exzisus.zip",
+      "romFileName": "exzisus.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/exzisus/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/exzisus/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "fhawk",
+      "title": "Fighting Hawk",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/fhawk.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/fhawk.zip",
+      "romFileName": "fhawk.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/fhawk/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/fhawk/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "2"
+    },
+    {
+      "id": "fightrol",
+      "title": "Fighting Roller",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1983,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/fightrol.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/fightrol.zip",
+      "romFileName": "fightrol.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/fightrol/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/fightrol/title",
+      "genre": "Fighter / Vertical",
+      "players": "2"
+    },
+    {
+      "id": "finalb",
+      "title": "Final Blow",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/finalb.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/finalb.zip",
+      "romFileName": "finalb.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/finalb/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/finalb/title",
+      "genre": "Sports / Boxing",
+      "players": "2"
+    },
+    {
       "id": "ffight",
       "title": "Final Fight",
       "system": "mame",
@@ -692,6 +1484,28 @@
       "players": "2"
     },
     {
+      "id": "footchmp",
+      "title": "Football Champ / Euro Football Champ",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/footchmp.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/footchmp.zip",
+      "romFileName": "footchmp.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/footchmp/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/footchmp/title",
+      "genre": "Sports / Soccer",
+      "players": "4"
+    },
+    {
       "id": "forgottn",
       "title": "Forgotten Worlds",
       "system": "mame",
@@ -711,6 +1525,72 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/forgottn/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/forgottn/title",
       "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "fspiderb",
+      "title": "Frog & Spiders",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1981,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/fspiderb.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/fspiderb.zip",
+      "romFileName": "fspiderb.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/fspiderb/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/fspiderb/title",
+      "genre": "Shooter / Gallery",
+      "players": "2"
+    },
+    {
+      "id": "frontlin",
+      "title": "Front Line",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1982,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/frontlin.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/frontlin.zip",
+      "romFileName": "frontlin.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/frontlin/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/frontlin/title",
+      "genre": "Shooter / Walking",
+      "players": "2"
+    },
+    {
+      "id": "galmedes",
+      "title": "Galmedes",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/galmedes.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/galmedes.zip",
+      "romFileName": "galmedes.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/galmedes/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/galmedes/title",
+      "genre": "Shooter / Flying Vertical",
       "players": "2"
     },
     {
@@ -827,6 +1707,28 @@
       "players": "4"
     },
     {
+      "id": "gekiridn",
+      "title": "Gekirindan",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1995,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gekiridn.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gekiridn.zip",
+      "romFileName": "gekiridn.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gekiridn/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gekiridn/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "4"
+    },
+    {
       "id": "ghouls",
       "title": "Ghouls'n Ghosts",
       "system": "mame",
@@ -893,6 +1795,248 @@
       "players": "2"
     },
     {
+      "id": "gigandes",
+      "title": "Gigandes",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gigandes.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gigandes.zip",
+      "romFileName": "gigandes.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gigandes/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gigandes/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "gblchmp",
+      "title": "Global Champion",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gblchmp.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gblchmp.zip",
+      "romFileName": "gblchmp.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gblchmp/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gblchmp/title",
+      "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "gseeker",
+      "title": "Grid Seeker: Project Storm Hammer",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gseeker.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gseeker.zip",
+      "romFileName": "gseeker.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gseeker/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gseeker/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "4"
+    },
+    {
+      "id": "groundfx",
+      "title": "Ground Effects / Super Ground Effects",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/groundfx.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/groundfx.zip",
+      "romFileName": "groundfx.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/groundfx/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/groundfx/title",
+      "genre": "Driving / Race (chase view)",
+      "players": "1"
+    },
+    {
+      "id": "growl",
+      "title": "Growl",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/growl.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/growl.zip",
+      "romFileName": "growl.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/growl/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/growl/title",
+      "genre": "Fighter / 2.5D",
+      "players": "4"
+    },
+    {
+      "id": "gunfront",
+      "title": "Gun & Frontier",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gunfront.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gunfront.zip",
+      "romFileName": "gunfront.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gunfront/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gunfront/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "2"
+    },
+    {
+      "id": "gunbustr",
+      "title": "Gunbuster",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gunbustr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gunbustr.zip",
+      "romFileName": "gunbustr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gunbustr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gunbustr/title",
+      "genre": "Shooter / Gun",
+      "players": "2"
+    },
+    {
+      "id": "gunlock",
+      "title": "Gunlock",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1993,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/gunlock.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/gunlock.zip",
+      "romFileName": "gunlock.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/gunlock/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/gunlock/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "4"
+    },
+    {
+      "id": "hexa",
+      "title": "Hexa",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/hexa.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/hexa.zip",
+      "romFileName": "hexa.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/hexa/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/hexa/title",
+      "genre": "Puzzle / Drop",
+      "players": "1"
+    },
+    {
+      "id": "hwrace",
+      "title": "High Way Race",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1983,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/hwrace.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/hwrace.zip",
+      "romFileName": "hwrace.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/hwrace/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/hwrace/title",
+      "genre": "Driving / Race",
+      "players": "2"
+    },
+    {
+      "id": "hitice",
+      "title": "Hit the Ice",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/hitice.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/hitice.zip",
+      "romFileName": "hitice.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/hitice/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/hitice/title",
+      "genre": "Sports / Hockey",
+      "players": "4"
+    },
+    {
       "id": "hydra",
       "title": "Hydra",
       "system": "mame",
@@ -934,6 +2078,248 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/hsf2/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/hsf2/title",
       "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "insectx",
+      "title": "Insector X",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/insectx.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/insectx.zip",
+      "romFileName": "insectx.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/insectx/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/insectx/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "intcup94",
+      "title": "International Cup '94",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/intcup94.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/intcup94.zip",
+      "romFileName": "intcup94.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/intcup94/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/intcup94/title",
+      "genre": "Sports / Soccer",
+      "players": "4"
+    },
+    {
+      "id": "jollyjgr",
+      "title": "Jolly Jogger",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1982,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/jollyjgr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/jollyjgr.zip",
+      "romFileName": "jollyjgr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/jollyjgr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/jollyjgr/title",
+      "genre": "Maze / Outline",
+      "players": "2"
+    },
+    {
+      "id": "jpopnics",
+      "title": "Jumping Pop",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1992,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/jpopnics.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/jpopnics.zip",
+      "romFileName": "jpopnics.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/jpopnics/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/jpopnics/title",
+      "genre": "Ball & Paddle / Jump and Touch",
+      "players": "2"
+    },
+    {
+      "id": "junglek",
+      "title": "Jungle King",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1982,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/junglek.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/junglek.zip",
+      "romFileName": "junglek.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/junglek/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/junglek/title",
+      "genre": "Platform / Run, Jump & Scrolling",
+      "players": "2"
+    },
+    {
+      "id": "kabukiz",
+      "title": "Kabuki-Z",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kabukiz.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kabukiz.zip",
+      "romFileName": "kabukiz.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kabukiz/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kabukiz/title",
+      "genre": "Fighter / 2.5D",
+      "players": "2"
+    },
+    {
+      "id": "kageki",
+      "title": "Kageki",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kageki.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kageki.zip",
+      "romFileName": "kageki.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kageki/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kageki/title",
+      "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "kaiserkn",
+      "title": "Kaiser Knuckle",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kaiserkn.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kaiserkn.zip",
+      "romFileName": "kaiserkn.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kaiserkn/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kaiserkn/title",
+      "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "kicknrun",
+      "title": "Kick and Run",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1986,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kicknrun.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kicknrun.zip",
+      "romFileName": "kicknrun.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kicknrun/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kicknrun/title",
+      "genre": "Sports / Soccer",
+      "players": "4"
+    },
+    {
+      "id": "kikstart",
+      "title": "Kick Start: Wheelie King",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1984,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kikstart.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kikstart.zip",
+      "romFileName": "kikstart.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kikstart/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kikstart/title",
+      "genre": "Driving / Motorbike",
+      "players": "2"
+    },
+    {
+      "id": "kikikai",
+      "title": "KiKi KaiKai",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1986,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kikikai.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kikikai.zip",
+      "romFileName": "kikikai.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kikikai/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kikikai/title",
+      "genre": "Shooter / Walking",
       "players": "2"
     },
     {
@@ -1002,6 +2388,160 @@
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/knightsu/title",
       "genre": "Fighter / 2.5D",
       "players": "3"
+    },
+    {
+      "id": "kram",
+      "title": "Kram",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1982,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kram.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kram.zip",
+      "romFileName": "kram.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kram/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kram/title",
+      "genre": "Maze / Collect",
+      "players": "2"
+    },
+    {
+      "id": "kurikint",
+      "title": "Kuri Kinton",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kurikint.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kurikint.zip",
+      "romFileName": "kurikint.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kurikint/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kurikint/title",
+      "genre": "Platform / Fighter Scrolling",
+      "players": "2"
+    },
+    {
+      "id": "ksayakyu",
+      "title": "Kusayakyuu",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1985,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/ksayakyu.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/ksayakyu.zip",
+      "romFileName": "ksayakyu.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/ksayakyu/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/ksayakyu/title",
+      "genre": "Sports / Baseball",
+      "players": "2"
+    },
+    {
+      "id": "landmakr",
+      "title": "Land Maker",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1998,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/landmakr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/landmakr.zip",
+      "romFileName": "landmakr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/landmakr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/landmakr/title",
+      "genre": "Puzzle / Toss",
+      "players": "4"
+    },
+    {
+      "id": "kyustrkr",
+      "title": "Last Striker / Kyuukyoku no Striker",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/kyustrkr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/kyustrkr.zip",
+      "romFileName": "kyustrkr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/kyustrkr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kyustrkr/title",
+      "genre": "Sports / Soccer",
+      "players": "2"
+    },
+    {
+      "id": "lightbr",
+      "title": "Light Bringer",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1993,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/lightbr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/lightbr.zip",
+      "romFileName": "lightbr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/lightbr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/lightbr/title",
+      "genre": "Maze / Fighter",
+      "players": "4"
+    },
+    {
+      "id": "liquidk",
+      "title": "Liquid Kids",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/liquidk.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/liquidk.zip",
+      "romFileName": "liquidk.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/liquidk/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/liquidk/title",
+      "genre": "Platform / Fighter Scrolling",
+      "players": "2"
     },
     {
       "id": "msword",
@@ -1182,6 +2722,72 @@
       "players": "2"
     },
     {
+      "id": "masterw",
+      "title": "Master of Weapon",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/masterw.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/masterw.zip",
+      "romFileName": "masterw.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/masterw/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/masterw/title",
+      "genre": "Shooter / Flying Vertical",
+      "players": "2"
+    },
+    {
+      "id": "mofflott",
+      "title": "Maze of Flott",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/mofflott.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/mofflott.zip",
+      "romFileName": "mofflott.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/mofflott/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/mofflott/title",
+      "genre": "Maze / Driving",
+      "players": "2"
+    },
+    {
+      "id": "megablst",
+      "title": "Mega Blast",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/megablst.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/megablst.zip",
+      "romFileName": "megablst.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/megablst/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/megablst/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
       "id": "megaman2",
       "title": "Mega Man 2: The Power Fighters",
       "system": "mame",
@@ -1270,6 +2876,50 @@
       "players": "3"
     },
     {
+      "id": "metalb",
+      "title": "Metal Black",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1991,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/metalb.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/metalb.zip",
+      "romFileName": "metalb.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/metalb/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/metalb/title",
+      "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "msisaac",
+      "title": "Metal Soldier Isaac II",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1985,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/msisaac.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/msisaac.zip",
+      "romFileName": "msisaac.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/msisaac/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/msisaac/title",
+      "genre": "Shooter / Misc. Vertical",
+      "players": "2"
+    },
+    {
       "id": "mpang",
       "title": "Mighty! Pang",
       "system": "mame",
@@ -1290,6 +2940,28 @@
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/mpang/title",
       "genre": "Shooter / 3rd Person",
       "players": "2"
+    },
+    {
+      "id": "minivadr",
+      "title": "Mini Vaders",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/minivadr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/minivadr.zip",
+      "romFileName": "minivadr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/minivadr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/minivadr/title",
+      "genre": "Shooter / Gallery",
+      "players": "1"
     },
     {
       "id": "mbombrdj",
@@ -1336,6 +3008,28 @@
       "players": "4"
     },
     {
+      "id": "nastar",
+      "title": "Nastar",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/nastar.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/nastar.zip",
+      "romFileName": "nastar.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/nastar/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/nastar/title",
+      "genre": "Platform / Fighter Scrolling",
+      "players": "2"
+    },
+    {
       "id": "nemo",
       "title": "Nemo",
       "system": "mame",
@@ -1358,6 +3052,28 @@
       "players": "2"
     },
     {
+      "id": "nightstr",
+      "title": "Night Striker",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/nightstr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/nightstr.zip",
+      "romFileName": "nightstr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/nightstr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/nightstr/title",
+      "genre": "Shooter / Flying (chase view)",
+      "players": "1"
+    },
+    {
       "id": "nwarr",
       "title": "Night Warriors: Darkstalkers' Revenge",
       "system": "mame",
@@ -1377,6 +3093,116 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/nwarr/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/nwarr/title",
       "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "onna34ro",
+      "title": "Onna Sanshirou - Typhoon Gal",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1985,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/onna34ro.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/onna34ro.zip",
+      "romFileName": "onna34ro.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/onna34ro/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/onna34ro/title",
+      "genre": "Fighter / Versus",
+      "players": "2"
+    },
+    {
+      "id": "othunder",
+      "title": "Operation Thunderbolt",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1988,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/othunder.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/othunder.zip",
+      "romFileName": "othunder.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/othunder/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/othunder/title",
+      "genre": "Shooter / Gun",
+      "players": "2"
+    },
+    {
+      "id": "opwolf",
+      "title": "Operation Wolf",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/opwolf.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/opwolf.zip",
+      "romFileName": "opwolf.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/opwolf/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/opwolf/title",
+      "genre": "Shooter / Gun",
+      "players": "1"
+    },
+    {
+      "id": "opwolf3",
+      "title": "Operation Wolf 3",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/opwolf3.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/opwolf3.zip",
+      "romFileName": "opwolf3.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/opwolf3/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/opwolf3/title",
+      "genre": "Shooter / Gun",
+      "players": "2"
+    },
+    {
+      "id": "palamed",
+      "title": "Palamedes",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/palamed.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/palamed.zip",
+      "romFileName": "palamed.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/palamed/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/palamed/title",
+      "genre": "Puzzle / Toss",
       "players": "2"
     },
     {
@@ -1424,6 +3250,50 @@
       "players": "3"
     },
     {
+      "id": "plotting",
+      "title": "Plotting",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1989,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/plotting.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/plotting.zip",
+      "romFileName": "plotting.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/plotting/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/plotting/title",
+      "genre": "Puzzle / Toss",
+      "players": "2"
+    },
+    {
+      "id": "plumppop",
+      "title": "Plump Pop",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/plumppop.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/plumppop.zip",
+      "romFileName": "plumppop.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/plumppop/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/plumppop/title",
+      "genre": "Ball & Paddle / Jump and Touch",
+      "players": "2"
+    },
+    {
       "id": "pnickj",
       "title": "Pnickies",
       "system": "mame",
@@ -1468,6 +3338,28 @@
       "players": "2"
     },
     {
+      "id": "popnpop",
+      "title": "Pop'n Pop",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1997,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/popnpop.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/popnpop.zip",
+      "romFileName": "popnpop.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/popnpop/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/popnpop/title",
+      "genre": "Puzzle / Toss",
+      "players": "4"
+    },
+    {
       "id": "progear",
       "title": "Progear",
       "system": "mame",
@@ -1487,6 +3379,50 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/progear/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/progear/title",
       "genre": "Shooter / Flying Horizontal",
+      "players": "2"
+    },
+    {
+      "id": "puchicar",
+      "title": "Puchi Carat",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1997,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/puchicar.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/puchicar.zip",
+      "romFileName": "puchicar.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/puchicar/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/puchicar/title",
+      "genre": "Ball & Paddle / Breakout",
+      "players": "4"
+    },
+    {
+      "id": "pulirula",
+      "title": "PuLiRuLa",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1991,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pulirula.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/pulirula.zip",
+      "romFileName": "pulirula.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/pulirula/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/pulirula/title",
+      "genre": "Fighter / 2.5D",
       "players": "2"
     },
     {
@@ -1510,6 +3446,94 @@
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/pzloop2/title",
       "genre": "Puzzle / Toss",
       "players": "2"
+    },
+    {
+      "id": "pbobble",
+      "title": "Puzzle Bobble",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1994,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/pbobble.zip",
+      "romFileName": "pbobble.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/pbobble/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/pbobble/title",
+      "genre": "Puzzle / Toss",
+      "players": "4"
+    },
+    {
+      "id": "pbobble2",
+      "title": "Puzzle Bobble 2",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1995,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble2.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/pbobble2.zip",
+      "romFileName": "pbobble2.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/pbobble2/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/pbobble2/title",
+      "genre": "Puzzle / Toss",
+      "players": "4"
+    },
+    {
+      "id": "pbobble3",
+      "title": "Puzzle Bobble 3",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1996,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble3.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/pbobble3.zip",
+      "romFileName": "pbobble3.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/pbobble3/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/pbobble3/title",
+      "genre": "Puzzle / Toss",
+      "players": "4"
+    },
+    {
+      "id": "pbobble4",
+      "title": "Puzzle Bobble 4",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1997,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/pbobble4.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/pbobble4.zip",
+      "romFileName": "pbobble4.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/pbobble4/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/pbobble4/title",
+      "genre": "Puzzle / Toss",
+      "players": "4"
     },
     {
       "id": "qad",
@@ -2020,6 +4044,72 @@
       "players": "2"
     },
     {
+      "id": "cupfinal",
+      "title": "Taito Cup Finals",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1993,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/cupfinal.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/cupfinal.zip",
+      "romFileName": "cupfinal.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/cupfinal/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/cupfinal/title",
+      "genre": "Sports / Soccer",
+      "players": "4"
+    },
+    {
+      "id": "elecyoyo",
+      "title": "The Electric Yo-Yo",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1982,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/elecyoyo.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/elecyoyo.zip",
+      "romFileName": "elecyoyo.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/elecyoyo/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/elecyoyo/title",
+      "genre": "Maze / Collect",
+      "players": "2"
+    },
+    {
+      "id": "flstory",
+      "title": "The FairyLand Story",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1985,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/flstory.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/flstory.zip",
+      "romFileName": "flstory.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/flstory/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/flstory/title",
+      "genre": "Platform / Run Jump",
+      "players": "2"
+    },
+    {
       "id": "kod",
       "title": "The King of Dragons",
       "system": "mame",
@@ -2040,6 +4130,94 @@
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/kod/title",
       "genre": "Fighter / 2.5D",
       "players": "3"
+    },
+    {
+      "id": "lkage",
+      "title": "The Legend of Kage",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1984,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/lkage.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/lkage.zip",
+      "romFileName": "lkage.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/lkage/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/lkage/title",
+      "genre": "Fighter / 2D",
+      "players": "2"
+    },
+    {
+      "id": "darkmist",
+      "title": "The Lost Castle In Darkmist",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1986,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/darkmist.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/darkmist.zip",
+      "romFileName": "darkmist.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/darkmist/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/darkmist/title",
+      "genre": "Platform / Fighter Scrolling",
+      "players": "2"
+    },
+    {
+      "id": "ninjak",
+      "title": "The Ninja Kids",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/ninjak.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/ninjak.zip",
+      "romFileName": "ninjak.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/ninjak/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/ninjak/title",
+      "genre": "Fighter / 2.5D",
+      "players": "4"
+    },
+    {
+      "id": "ninjaw",
+      "title": "The Ninja Warriors",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1987,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/ninjaw.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/ninjaw.zip",
+      "romFileName": "ninjaw.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/ninjaw/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/ninjaw/title",
+      "genre": "Fighter / 2D",
+      "players": "2"
     },
     {
       "id": "punisher",
@@ -2086,6 +4264,28 @@
       "players": "2"
     },
     {
+      "id": "thundfox",
+      "title": "Thunder Fox",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1990,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/thundfox.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/thundfox.zip",
+      "romFileName": "thundfox.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/thundfox/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/thundfox/title",
+      "genre": "Platform / Fighter Scrolling",
+      "players": "2"
+    },
+    {
       "id": "thunderj",
       "title": "ThunderJaws",
       "system": "mame",
@@ -2127,6 +4327,28 @@
       "image": "https://adb.arcadeitalia.net/media/mame/machines/toobin/ingame",
       "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/toobin/title",
       "genre": "Sports / Misc.",
+      "players": "2"
+    },
+    {
+      "id": "earthjkr",
+      "title": "U.N. Defense Force: Earth Joker",
+      "system": "mame",
+      "core": "arcade",
+      "year": 1993,
+      "manufacturer": "Taito",
+      "description": "Arcade ROM (taito). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/taito/earthjkr.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/taito/earthjkr.zip",
+      "romFileName": "earthjkr.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": [
+        "taito"
+      ],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/earthjkr/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/earthjkr/title",
+      "genre": "Shooter / Flying Vertical",
       "players": "2"
     },
     {
