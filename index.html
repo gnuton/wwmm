@@ -64,7 +64,7 @@
               <div class="preview-info">
                 <p id="preview-desc" class="preview-desc">Choose a game from the wheel. Load your own legally obtained ROM file to play.</p>
                 <div class="meta-grid">
-                  <div class="meta-box"><div class="label">Manufacturer</div><div id="preview-maker" class="meta-value">—</div></div>
+                  <div class="meta-box"><div class="label">Developer / Maker</div><div id="preview-maker" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">Year</div><div id="preview-year" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">ROM / Core</div><div id="preview-rom" class="meta-value">—</div></div>
                   <div class="meta-box"><div class="label">Genre / Players</div><div id="preview-status" class="meta-value">—</div></div>
@@ -109,6 +109,21 @@
         <div class="spinner" aria-hidden="true"></div>
         <div id="loading-title" class="overlay-title">Loading game</div>
         <div id="loading-detail" class="overlay-detail">Fetching emulator…</div>
+        <div id="loading-slideshow" class="loading-slideshow" aria-hidden="true">
+          <div class="loading-slide-media">
+            <img id="loading-slide-image" class="loading-slide-image" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
+            <div id="loading-slide-fallback" class="loading-slide-fallback">
+              <div class="loading-slide-fallback-logo" id="loading-slide-fallback-logo">ARC</div>
+              <div class="loading-slide-fallback-sub">Arcade</div>
+            </div>
+          </div>
+          <div class="loading-slide-body">
+            <div id="loading-slide-kicker" class="loading-slide-kicker">Now loading</div>
+            <div id="loading-slide-value" class="loading-slide-value">—</div>
+            <div id="loading-slide-sub" class="loading-slide-sub"></div>
+            <div id="loading-slide-dots" class="loading-slide-dots" aria-hidden="true"></div>
+          </div>
+        </div>
       </div>
     </div>
     <div id="error" class="overlay" hidden>
@@ -200,10 +215,11 @@
         <section class="info-details" aria-label="Game details">
           <p id="info-desc" class="info-desc"></p>
           <div class="meta-grid info-meta-grid">
-            <div class="meta-box"><div class="label">Manufacturer</div><div id="info-maker" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">Developer / Maker</div><div id="info-maker" class="meta-value">—</div></div>
             <div class="meta-box"><div class="label">Year</div><div id="info-year" class="meta-value">—</div></div>
             <div class="meta-box"><div class="label">Genre</div><div id="info-genre" class="meta-value">—</div></div>
             <div class="meta-box"><div class="label">Players</div><div id="info-players" class="meta-value">—</div></div>
+            <div class="meta-box"><div class="label">Buttons / Control</div><div id="info-buttons" class="meta-value">—</div></div>
             <div class="meta-box"><div class="label">System / Core</div><div id="info-system" class="meta-value">—</div></div>
             <div class="meta-box"><div class="label">ROM / Status</div><div id="info-rom" class="meta-value">—</div></div>
           </div>

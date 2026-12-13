@@ -27,13 +27,228 @@
   let coinTimer = null;
   let pausedByModal = false;
 
+  let loadingSlideTimer = null;
+  let loadingSlides = [];
+  let loadingSlideIndex = 0;
+
+  const slideEl = {
+    root: $("#loading-slideshow"),
+    image: $("#loading-slide-image"),
+    fallback: $("#loading-slide-fallback"),
+    fallbackLogo: $("#loading-slide-fallback-logo"),
+    kicker: $("#loading-slide-kicker"),
+    value: $("#loading-slide-value"),
+    sub: $("#loading-slide-sub"),
+    dots: $("#loading-slide-dots"),
+  };
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function initials(title) {
+    return String(title || "").split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 3).map((w) => w[0]).join("").toUpperCase().slice(0, 4) || "ARC";
+  }
+
+  function formatPlayers(v) {
+    if (v === null || v === undefined || v === "") return "—";
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return `${n}P`;
+    return String(v);
+  }
+
+  function displayDeveloper(g) {
+    if (!g) return "—";
+    return g.developer || g.manufacturer || "—";
+  }
+
+  function formatButtonsControl(g) {
+    if (!g) return "—";
+    const control = typeof g.control === "string" ? g.control.trim() : "";
+    const raw = g.buttons;
+    let buttons = "";
+    if (raw !== null && raw !== undefined && raw !== "") {
+      if (typeof raw === "number" && Number.isFinite(raw)) {
+        buttons = raw === 1 ? "1 button" : `${raw} buttons`;
+      } else {
+        const s = String(raw).trim();
+        if (s) {
+          const n = Number(s);
+          if (Number.isFinite(n) && String(n) === s) buttons = n === 1 ? "1 button" : `${n} buttons`;
+          else buttons = s;
+        }
+      }
+    }
+    if (buttons && control) {
+      const bLower = buttons.toLowerCase();
+      const cLower = control.toLowerCase();
+      if (cLower.includes(bLower)) return control;
+      return `${buttons} · ${control}`;
+    }
+    return buttons || control || "—";
+  }
+
+  function gameImageCandidatesFor(g) {
+    if (!g) return [];
+    const out = [];
+    const seen = new Set();
+    const add = (url) => {
+      if (typeof url !== "string") return;
+      const clean = url.trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      out.push(clean);
+    };
+    const id = typeof g.id === "string" ? g.id.trim() : "";
+    add(g.image || (id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/ingame` : ""));
+    add(g.imageTitle || (id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/title` : ""));
+    if (id) add(`https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/cabinet`);
+    return out;
+  }
+
+  function buildLoadingSlides(game) {
+    const g = game || {};
+    const title = g.title || "Game";
+    const dev = displayDeveloper(g);
+    const year = g.year ? String(g.year) : "—";
+    const genre = g.genre || "—";
+    const players = formatPlayers(g.players);
+    const controls = formatButtonsControl(g);
+    const rom = g.romFileName || (g.id ? `${g.id}.zip` : "—");
+    const core = g.core || "arcade";
+    const status = g.status || (g.romUrl ? "remote" : "local");
+    const images = gameImageCandidatesFor(g);
+    const image = images[0] || "";
+    const image2 = images[1] || image;
+    const preset = getActivePresetName();
+    const tip = preset === "gamepad"
+      ? "Press Select for coin, Start to begin (keyboard: 5 / 1)."
+      : "Press 5 for coin, 1 to start.";
+    const slides = [
+      { kicker: "Now loading", value: title, sub: [dev !== "—" ? dev : null, year !== "—" ? year : null].filter(Boolean).join(" • ") || "Arcade classic", image },
+      { kicker: "Developer / Maker", value: dev, sub: "Who made it", image: image2 },
+      { kicker: "Year / System", value: year, sub: `${String(g.system || "mame").toUpperCase()} / ${String(core).toUpperCase()}`, image: image2 },
+      { kicker: "Genre", value: genre, sub: `Players: ${players}`, image },
+      { kicker: "Players", value: players, sub: "Cabinet/player support", image: image2 },
+      { kicker: "Buttons / Control", value: controls, sub: "Input required", image },
+      { kicker: "ROM / Core", value: rom, sub: `Core: ${core} · Status: ${status}`, image: image2 },
+      { kicker: "Tip", value: tip, sub: "You can also use your own local ROM file.", image: "" }
+    ];
+    return slides.filter((s) => s && s.value);
+  }
+
+  function renderLoadingSlide(idx) {
+    if (!slideEl.root) return;
+    if (!loadingSlides.length) {
+      slideEl.kicker.textContent = "Now loading";
+      slideEl.value.textContent = activeGame ? (activeGame.title || "Game") : "—";
+      slideEl.sub.textContent = "";
+      if (slideEl.image) {
+        slideEl.image.onload = null;
+        slideEl.image.onerror = null;
+        slideEl.image.hidden = true;
+        slideEl.image.removeAttribute("src");
+      }
+      if (slideEl.fallback) slideEl.fallback.hidden = false;
+      if (slideEl.dots) slideEl.dots.innerHTML = "";
+      return;
+    }
+    loadingSlideIndex = ((idx % loadingSlides.length) + loadingSlides.length) % loadingSlides.length;
+    const s = loadingSlides[loadingSlideIndex];
+    slideEl.root.classList.remove("is-fading");
+    // restart fade animation unless reduced motion
+    if (!prefersReducedMotion()) {
+      // force reflow
+      void slideEl.root.offsetWidth;
+      slideEl.root.classList.add("is-fading");
+    }
+    slideEl.kicker.textContent = s.kicker || "";
+    slideEl.value.textContent = s.value || "—";
+    slideEl.sub.textContent = s.sub || "";
+    if (slideEl.fallbackLogo) slideEl.fallbackLogo.textContent = initials((activeGame && activeGame.title) || s.value || "ARC");
+
+    const url = s.image || "";
+    if (url && slideEl.image) {
+      if (slideEl.fallback) slideEl.fallback.hidden = false;
+      slideEl.image.hidden = true;
+      slideEl.image.alt = (activeGame && activeGame.title) ? `${activeGame.title} artwork` : "Game artwork";
+      slideEl.image.onload = () => {
+        // ignore stale loads after slide/url changes
+        if (slideEl.image.getAttribute("src") !== url) return;
+        slideEl.image.hidden = false;
+        if (slideEl.fallback) slideEl.fallback.hidden = true;
+      };
+      slideEl.image.onerror = () => {
+        if (slideEl.image.getAttribute("src") !== url) return;
+        slideEl.image.hidden = true;
+        slideEl.image.removeAttribute("src");
+        if (slideEl.fallback) slideEl.fallback.hidden = false;
+      };
+      // only set src if changed to avoid flicker
+      if (slideEl.image.getAttribute("src") !== url) slideEl.image.src = url;
+      else if (slideEl.image.complete && slideEl.image.naturalWidth > 0) { slideEl.image.hidden = false; if (slideEl.fallback) slideEl.fallback.hidden = true; }
+    } else {
+      if (slideEl.image) {
+        slideEl.image.onload = null;
+        slideEl.image.onerror = null;
+        slideEl.image.hidden = true;
+        slideEl.image.removeAttribute("src");
+      }
+      if (slideEl.fallback) slideEl.fallback.hidden = false;
+    }
+
+    if (slideEl.dots) {
+      slideEl.dots.innerHTML = loadingSlides.map((_, i) => `<span class="loading-slide-dot ${i === loadingSlideIndex ? "is-active" : ""}"></span>`).join("");
+    }
+  }
+
+  function stopLoadingSlideshow() {
+    if (loadingSlideTimer) {
+      window.clearInterval(loadingSlideTimer);
+      loadingSlideTimer = null;
+    }
+    loadingSlides = [];
+    loadingSlideIndex = 0;
+    if (slideEl.image) {
+      slideEl.image.onload = null;
+      slideEl.image.onerror = null;
+    }
+    if (slideEl.root) {
+      slideEl.root.classList.remove("is-fading");
+      slideEl.root.hidden = true;
+    }
+  }
+
+  function startLoadingSlideshow(game) {
+    stopLoadingSlideshow();
+    if (!slideEl.root) return;
+    const g = game || activeGame;
+    if (!g) {
+      slideEl.root.hidden = true;
+      return;
+    }
+    slideEl.root.hidden = false;
+    loadingSlides = buildLoadingSlides(g);
+    renderLoadingSlide(0);
+    if (loadingSlides.length > 1 && !prefersReducedMotion()) {
+      loadingSlideTimer = window.setInterval(() => {
+        renderLoadingSlide(loadingSlideIndex + 1);
+      }, 3200);
+    }
+  }
+
   function showLoading(title, detail) {
     el.loadingTitle.textContent = title || "Loading game";
     el.loadingDetail.textContent = detail || "Fetching emulator…";
     el.loading.hidden = false;
     el.error.hidden = true;
+    if (activeGame) startLoadingSlideshow(activeGame);
+    else stopLoadingSlideshow();
   }
-  function hideLoading() { el.loading.hidden = true; }
+  function hideLoading() {
+    stopLoadingSlideshow();
+    el.loading.hidden = true;
+  }
   function showError(msg) {
     window.clearTimeout(loadHintTimer);
     hideLoading();
@@ -76,6 +291,7 @@
   function backToLibrary() {
     window.clearTimeout(loadHintTimer);
     window.clearTimeout(coinTimer);
+    stopLoadingSlideshow();
     if (isFullscreen()) exitFullscreen();
     // EmulatorJS cannot be reliably re-initialized in-page; safest is reload when leaving after start.
     if (started) {

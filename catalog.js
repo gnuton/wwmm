@@ -9,7 +9,7 @@
   };
 
   function normalize(raw) {
-    return {
+    const out = {
       id: String(raw.id || "").trim(),
       title: String(raw.title || "Untitled").trim(),
       system: String(raw.system || "mame").toLowerCase(),
@@ -29,6 +29,11 @@
       genre: raw.genre ? String(raw.genre) : "",
       players: raw.players ? String(raw.players) : "",
     };
+    if (raw.developer) out.developer = String(raw.developer);
+    if (raw.buttons !== null && raw.buttons !== undefined && raw.buttons !== "") out.buttons = raw.buttons;
+    const control = raw.control ? String(raw.control) : (raw.controls ? String(raw.controls) : "");
+    if (control) out.control = control;
+    return out;
   }
 
   async function fetchJson(url) {
