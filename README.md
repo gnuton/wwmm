@@ -81,7 +81,16 @@ For dev convenience, if `catalog.json` is missing, the app falls back to `source
 3. Click **Play**.
    - If you have placed your own legally obtained ROM at `./roms/<romFileName>` (for example `./roms/sf2ce.zip`), it will be loaded automatically.
    - Otherwise the app will prompt you to pick the ROM file manually.
-4. Use **Test Pad** and **Key Presets** for input mapping/help. In-game, EmulatorJS menu is available for remapping.
+4. Use **Controls** to preview/apply keyboard and gamepad presets, and **Test Pad** for raw controller diagnostics. Opening either over a running game pauses it; in-game, the EmulatorJS menu is available for remapping.
+
+## Control presets
+
+The **Controls** view offers four presets: Gamepad, Arrows + ZXC, WASD + JKL, and Arrows + JKL.
+
+- Tabs preview a preset; **Use this preset** saves it. The choice is applied when the next game launches.
+- Keyboard labels assume US QWERTY. Press keys or gamepad buttons in the view to test them; mapped keys light up.
+- Gamepad bindings stay active in every preset.
+- In-game EmulatorJS remaps are stored per game and override the selected preset for that game. Use **Reset** in the EmulatorJS controls menu to return to the preset.
 
 ## Game controls card (loading screen)
 

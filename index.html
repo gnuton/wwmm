@@ -25,9 +25,8 @@
     </div>
     <div class="topbar-actions">
       <button class="hud-btn" id="install-btn" type="button" hidden>Install</button>
-      <button class="hud-btn hud-btn-accent" id="keypresets-btn" type="button" title="Keyboard &amp; gamepad presets">Key Presets</button>
       <button class="hud-btn" id="testpad-btn" type="button">Test Pad</button>
-      <button class="hud-btn" id="controls-btn" type="button">Controls</button>
+      <button class="hud-btn hud-btn-accent" id="controls-btn" type="button">Controls</button>
     </div>
   </header>
 
@@ -100,7 +99,7 @@
       <div class="player-hud-right">
         <button class="hud-btn" id="player-game-controls-btn" type="button">Game Controls</button>
         <button class="hud-btn" id="player-testpad-btn" type="button">Test Pad</button>
-        <button class="hud-btn" id="player-controls-btn" type="button">Key Presets</button>
+        <button class="hud-btn" id="player-controls-btn" type="button">Controls</button>
         <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
       </div>
     </div>
@@ -141,58 +140,60 @@
     </div>
   </section>
 
-  <!-- Controls/help / key presets -->
+  <!-- Controls / key presets -->
   <div id="help-panel" class="modal" hidden>
-    <div class="modal-card controls-modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <div class="modal-head">
-        <div>
-          <h2 id="help-title">Controls &amp; Key Presets</h2>
-          <p class="overlay-detail controls-sub">Pick a preset for your setup. On PC, press keys to see them light up. You can still remap in the EmulatorJS menu during play.</p>
+    <div class="modal-card controls-modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-describedby="help-desc">
+      <header class="controls-head">
+        <div class="controls-head-copy">
+          <div class="eyebrow">Input reference</div>
+          <h2 id="help-title">Controls</h2>
+          <p id="help-desc" class="controls-sub">Preview a control preset. Your choice applies to the next game launch. In-game remaps are saved per game and override the preset. Keyboard labels assume US QWERTY.</p>
         </div>
-        <button class="hud-btn" id="close-help" type="button">Close</button>
+        <button class="icon-btn" id="close-help" type="button" aria-label="Close controls">✕</button>
+      </header>
+
+      <div class="controls-tabs-wrap">
+        <div class="config-tabs" id="control-config-tabs" role="tablist" aria-label="Control presets">
+          <button type="button" class="config-tab is-active" role="tab" id="tab-gamepad" aria-selected="true" aria-controls="controls-tabpanel" tabindex="0" data-config="gamepad">
+            <span class="tab-label">Gamepad</span><span class="tab-sub">Steam Deck</span>
+          </button>
+          <button type="button" class="config-tab" role="tab" id="tab-keyboard-arrows" aria-selected="false" aria-controls="controls-tabpanel" tabindex="-1" data-config="keyboard-arrows">
+            <span class="tab-label">Arrows + ZXC</span><span class="tab-sub">Left-hand actions</span>
+          </button>
+          <button type="button" class="config-tab" role="tab" id="tab-keyboard-wasd" aria-selected="false" aria-controls="controls-tabpanel" tabindex="-1" data-config="keyboard-wasd">
+            <span class="tab-label">WASD + JKL</span><span class="tab-sub">Right-hand actions</span>
+          </button>
+          <button type="button" class="config-tab" role="tab" id="tab-keyboard-default" aria-selected="false" aria-controls="controls-tabpanel" tabindex="-1" data-config="keyboard-default">
+            <span class="tab-label">Arrows + JKL</span><span class="tab-sub">Classic layout</span>
+          </button>
+        </div>
+
+        <div class="controls-status">
+          <div id="preset-active-status" class="preset-active-status" aria-live="polite">Active preset: <strong>Gamepad</strong></div>
+          <button type="button" class="hud-btn hud-btn-accent controls-apply" id="preset-apply-btn">Use this preset</button>
+        </div>
       </div>
 
-      <div class="preset-nav" aria-label="Preset selector">
-        <button type="button" class="hud-btn preset-arrow" id="preset-prev" aria-label="Previous preset">◀</button>
-        <div class="preset-nav-center">
-          <div class="preset-nav-label" id="preset-nav-label">Steam Deck / Gamepad</div>
-          <div class="preset-nav-meta">
-            <span id="preset-counter" class="preset-counter">1 / 4</span>
-            <span id="layout-badge" class="layout-badge">Layout: standard</span>
-            <span id="gamepad-badge" class="layout-badge">Gamepad: checking…</span>
+      <div id="controls-tabpanel" class="controls-tabpanel" role="tabpanel" aria-labelledby="tab-gamepad" tabindex="0">
+        <div class="controls-body">
+          <div class="controls-visual-col">
+            <div class="controls-visual" id="controls-visual">
+              <div id="keyboard-visual" class="keyboard-visual" aria-label="Keyboard preset visualization"></div>
+              <img id="controls-visual-img" class="controls-visual-img" src="assets/controls-steamdeck.svg" alt="Steam Deck gamepad control mapping">
+              <div id="gamepad-live-status" class="gamepad-live-status" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="controls-reference-col">
+            <div class="controls-reference" id="controls-reference"></div>
+            <details class="controls-quick">
+              <summary>Emulator quick keys &amp; remaps</summary>
+              <p>F7 quick save · F8 quick load · F9 state slot. In-game remaps are stored per game; use Reset in the EmulatorJS controls menu to return to this preset.</p>
+            </details>
+            <p class="controls-note" id="controls-note"></p>
           </div>
         </div>
-        <button type="button" class="hud-btn preset-arrow" id="preset-next" aria-label="Next preset">▶</button>
       </div>
-
-      <div class="config-tabs" id="control-config-tabs" role="tablist" aria-label="Control configurations">
-        <button type="button" class="config-tab is-active" role="tab" aria-selected="true" data-config="gamepad">Steam Deck / Gamepad</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-arrows">Keyboard: Arrows</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-wasd">Keyboard: WASD</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-config="keyboard-default">Keyboard: Default</button>
-      </div>
-
-      <div class="preset-active-row">
-        <div id="preset-active-status" class="preset-active-status">Active preset: <strong id="preset-active-name">Steam Deck / Gamepad</strong></div>
-        <button type="button" class="hud-btn hud-btn-accent" id="preset-apply-btn">Use this preset</button>
-      </div>
-
-      <div class="controls-visual">
-        <div id="keyboard-visual" class="keyboard-visual" aria-label="Keyboard preset visualization"></div>
-        <img id="controls-visual-img" class="controls-visual-img" src="assets/controls-steamdeck.svg" alt="Steam Deck gamepad control mapping" loading="lazy">
-        <div id="gamepad-live-status" class="gamepad-live-status" aria-live="polite"></div>
-      </div>
-
-      <div class="controls-grid" id="controls-grid">
-        <div class="control-row"><span class="label">Move</span><span class="keys" id="cfg-move"><kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd></span></div>
-        <div class="control-row"><span class="label">Action buttons</span><span class="keys" id="cfg-buttons"><kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd></span></div>
-        <div class="control-row"><span class="label">Coin / Start</span><span class="keys" id="cfg-coin"><kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd></span></div>
-        <div class="control-row"><span class="label">Launcher</span><span class="keys" id="cfg-launcher"><kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play</span></div>
-      </div>
-
-      <div class="preset-legend" id="preset-legend" aria-label="Action legend"></div>
-
-      <p class="controls-note" id="controls-note">Recommended on Steam Deck: use the D-Pad or left stick to browse the list, then press <kbd>A</kbd> (or Start) to launch the selected game.</p>
     </div>
   </div>
 

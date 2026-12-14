@@ -58,16 +58,19 @@
       17: { value: "f", value2: "LEFT_STICK_X:-1" },
       18: { value: "g", value2: "LEFT_STICK_Y:+1" },
       19: { value: "t", value2: "LEFT_STICK_Y:-1" },
-      20: { value: "l", value2: "RIGHT_STICK_X:+1" },
-      21: { value: "j", value2: "RIGHT_STICK_X:-1" },
-      22: { value: "k", value2: "RIGHT_STICK_Y:+1" },
-      23: { value: "i", value2: "RIGHT_STICK_Y:-1" },
-      24: { value: "1" }, // QUICK SAVE STATE (EJS default)
-      25: { value: "2" }, // QUICK LOAD STATE
-      26: { value: "3" }, // CHANGE STATE SLOT
-      27: { value: "add" },
-      28: { value: "space" },
-      29: { value: "subtract" },
+      // Right-stick keyboard fallbacks intentionally remain unbound: the default
+      // L/J/K/I keys collide with the action keys used by the arcade presets.
+      20: { value: "", value2: "RIGHT_STICK_X:+1" },
+      21: { value: "", value2: "RIGHT_STICK_X:-1" },
+      22: { value: "", value2: "RIGHT_STICK_Y:+1" },
+      23: { value: "", value2: "RIGHT_STICK_Y:-1" },
+      24: { value: "f7" }, // QUICK SAVE STATE
+      25: { value: "f8" }, // QUICK LOAD STATE
+      26: { value: "f9" }, // CHANGE STATE SLOT
+      // Current EmulatorJS leaves 27-29 (fast-forward/rewind/slow motion) empty.
+      27: {},
+      28: {},
+      29: {},
     };
   }
 
@@ -179,6 +182,142 @@
     return Object.prototype.hasOwnProperty.call(PRESETS, name) ? name : "gamepad";
   }
 
+  const PRESET_ORDER = ["gamepad", "keyboard-arrows", "keyboard-wasd", "keyboard-default"];
+  const STORAGE_KEY = "wwwmame.controlPreset";
+  let memoryPreset = null;
+  let memoryDirty = false;
+
+  const PRESET_META = {
+    "gamepad": {
+      label: "Gamepad",
+      sublabel: "Steam Deck / Xbox",
+      type: "gamepad",
+      image: "assets/controls-steamdeck.svg",
+      imageAlt: "Steam Deck gamepad control mapping",
+      note: "Gamepad bindings stay active in every preset. Keyboard fallback: arrows + JKL, Coin 5 / Start 1.",
+    },
+    "keyboard-arrows": {
+      label: "Arrows + ZXC",
+      sublabel: "Left-hand actions",
+      type: "keyboard",
+      note: "Arrow keys move; Z X C and A S D handle the six arcade action buttons.",
+    },
+    "keyboard-wasd": {
+      label: "WASD + JKL",
+      sublabel: "Right-hand actions",
+      type: "keyboard",
+      note: "WASD moves; J K L and U I O handle the six arcade action buttons.",
+    },
+    "keyboard-default": {
+      label: "Arrows + JKL",
+      sublabel: "Classic layout",
+      type: "keyboard",
+      note: "A familiar arcade layout: arrows move, J K L and U I O fire.",
+    },
+  };
+
+  function getPresetMeta(name) {
+    const id = normalizePresetName(name);
+    return Object.assign({ id }, PRESET_META[id]);
+  }
+
+  function getActionKeys(name) {
+    const id = normalizePresetName(name);
+    return (KEYS_BY_PRESET[id] || KEYS_BY_PRESET.gamepad).slice(0, 6);
+  }
+
+  function getMovementKeys(name) {
+    const id = normalizePresetName(name);
+    if (id === "keyboard-wasd") {
+      return [
+        { key: "w", label: "W" },
+        { key: "a", label: "A" },
+        { key: "s", label: "S" },
+        { key: "d", label: "D" },
+      ];
+    }
+    return [
+      { key: "up arrow", label: "↑" },
+      { key: "down arrow", label: "↓" },
+      { key: "left arrow", label: "←" },
+      { key: "right arrow", label: "→" },
+    ];
+  }
+
+  function getKeyboardVisualMap(name) {
+    const id = normalizePresetName(name);
+    if (id === "gamepad") return {};
+    const map = {};
+    const isWasd = id === "keyboard-wasd";
+    const movementCodes = isWasd
+      ? ["KeyW", "KeyA", "KeyS", "KeyD"]
+      : ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+    const movementLabels = ["Up", "Down", "Left", "Right"];
+    movementCodes.forEach((code, i) => { map[code] = movementLabels[i]; });
+    const actionCodes = id === "keyboard-arrows"
+      ? ["KeyZ", "KeyX", "KeyC", "KeyA", "KeyS", "KeyD"]
+      : ["KeyJ", "KeyK", "KeyL", "KeyU", "KeyI", "KeyO"];
+    actionCodes.forEach((code, i) => { map[code] = `B${i + 1}`; });
+    map.Digit5 = "Coin";
+    map.Digit1 = "Start";
+    return map;
+  }
+
+  function codeToKey(code) {
+    const c = String(code || "");
+    if (c.startsWith("Key") && c.length === 4) return c.slice(3).toLowerCase();
+    if (c.startsWith("Digit") && c.length === 6) return c.slice(5);
+    const arrows = { ArrowUp: "up arrow", ArrowDown: "down arrow", ArrowLeft: "left arrow", ArrowRight: "right arrow" };
+    if (arrows[c]) return arrows[c];
+    if (c === "Space") return "space";
+    if (c === "Enter") return "enter";
+    return c.toLowerCase();
+  }
+
+  function normalizeEventKey(key) {
+    const k = String(key || "").toLowerCase();
+    const aliases = {
+      arrowup: "up arrow",
+      arrowdown: "down arrow",
+      arrowleft: "left arrow",
+      arrowright: "right arrow",
+      " ": "space",
+      spacebar: "space",
+      esc: "escape",
+    };
+    return aliases[k] || k;
+  }
+
+  function readStoredPreset(storage) {
+    if (!memoryDirty) {
+      try {
+        const value = storage && storage.getItem(STORAGE_KEY);
+        if (value) memoryPreset = normalizePresetName(value);
+      } catch (_) {
+        // Storage can be blocked in private mode or by policy; keep the session value.
+      }
+    }
+    return normalizePresetName(memoryPreset);
+  }
+
+  function writeStoredPreset(storage, name) {
+    const normalized = normalizePresetName(name);
+    memoryPreset = normalized;
+    try {
+      if (!storage) {
+        memoryDirty = true;
+        return false;
+      }
+      storage.setItem(STORAGE_KEY, normalized);
+      memoryDirty = false;
+      return true;
+    } catch (_) {
+      // Keep the choice in memory for this session even if persistence fails.
+      memoryDirty = true;
+      return false;
+    }
+  }
+
   function normalizeMappingClass(name) {
     return Object.prototype.hasOwnProperty.call(MAPPING_CLASSES, name) ? name : "fbneo-generic";
   }
@@ -205,6 +344,11 @@
     const table = getMappingTable(cls);
     const keys = KEYS_BY_PRESET[preset] || KEYS_BY_PRESET["gamepad"];
     clearActionSlots(map);
+    // Keep keyboard bindings unique: action keys must never double as stick keys.
+    for (const idx of [20, 21, 22, 23]) {
+      if (!map[idx]) map[idx] = {};
+      map[idx].value = "";
+    }
     for (let logical = 1; logical <= 10; logical++) {
       const ejsIndex = table[logical - 1];
       const pad = PAD_BY_LOGICAL[logical];
@@ -265,21 +409,21 @@
     if (key === "keyboard-arrows") {
       return Object.assign(common, {
         moveHtml: `<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>`,
-        buttonsHtml: `<kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <span class="muted">(A/B/X)</span> <span class="muted">·</span> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <span class="muted">(Y/L/R)</span>`,
+        buttonsHtml: `<kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <span class="muted">(Buttons 1–3)</span> <span class="muted">·</span> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <span class="muted">(Buttons 4–6)</span>`,
         coinHtml: `<kbd>5</kbd> <span class="muted">Coin</span> <span class="muted">·</span> <kbd>1</kbd> <span class="muted">Start</span>`,
       });
     }
     if (key === "keyboard-wasd") {
       return Object.assign(common, {
         moveHtml: `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
-        buttonsHtml: `<kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <span class="muted">(A/B/X)</span> <span class="muted">·</span> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <span class="muted">(Y/L/R)</span>`,
+        buttonsHtml: `<kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <span class="muted">(Buttons 1–3)</span> <span class="muted">·</span> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <span class="muted">(Buttons 4–6)</span>`,
         coinHtml: `<kbd>5</kbd> <span class="muted">Coin</span> <span class="muted">·</span> <kbd>1</kbd> <span class="muted">Start</span>`,
       });
     }
     // keyboard-default and gamepad keyboard fallback
     return Object.assign(common, {
       moveHtml: `<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>`,
-      buttonsHtml: `<kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <span class="muted">(A/B/X)</span> <span class="muted">·</span> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <span class="muted">(Y/L/R)</span>`,
+      buttonsHtml: `<kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <span class="muted">(Buttons 1–3)</span> <span class="muted">·</span> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <span class="muted">(Buttons 4–6)</span>`,
       coinHtml: `<kbd>5</kbd> <span class="muted">Coin</span> <span class="muted">·</span> <kbd>1</kbd> <span class="muted">Start</span>`,
     });
   }
@@ -293,12 +437,23 @@
 
   const api = {
     PRESETS: Object.keys(PRESETS),
+    PRESET_ORDER: PRESET_ORDER.slice(),
+    PRESET_META,
     MAPPING_CLASSES: Object.keys(MAPPING_CLASSES),
+    STORAGE_KEY,
     normalizePresetName,
     normalizeMappingClass,
     getMappingTable,
     getControlsForPreset,
     buildActionBindings,
+    getPresetMeta,
+    getActionKeys,
+    getMovementKeys,
+    getKeyboardVisualMap,
+    codeToKey,
+    normalizeEventKey,
+    readStoredPreset,
+    writeStoredPreset,
     getPresetUi,
     getCoinStartForPreset,
     // exposed for tests
@@ -307,5 +462,6 @@
   };
 
   if (typeof window !== "undefined") window.WWWMAMEControls = api;
+  if (typeof globalThis !== "undefined") globalThis.WWWMAMEControls = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();
