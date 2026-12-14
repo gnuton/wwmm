@@ -10,7 +10,7 @@
  * Usage:
  *   node scripts/build-catalog.mjs
  *   node scripts/build-catalog.mjs --out dist/catalog.json --trace dist/catalog.trace.json
- *   node scripts/build-catalog.mjs --check-remote   # HEAD-check source pages (best effort)
+ *   node scripts/build-catalog.mjs --check-remote   # HEAD-check source pages (best effort; only 404/410 drop entries)
  */
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -172,8 +172,11 @@ async function main() {
     }
     if (CHECK_REMOTE && entry.sourceUrl) {
       const check = await checkRemote(entry.sourceUrl);
-      trace.remoteChecks.push({ id: entry.id, url: entry.sourceUrl, ...check });
-      if (!check.ok) {
+      // Rate limits (429) and transient 5xx/network errors are not proof that a
+      // source is gone. Only drop entries the server definitively says are missing.
+      const missing = check.status === 404 || check.status === 410;
+      trace.remoteChecks.push({ id: entry.id, url: entry.sourceUrl, ...check, ...(check.ok ? {} : { kept: !missing }) });
+      if (!check.ok && missing) {
         trace.totals.skipped++;
         trace.skipped.push({ id: entry.id, reason: "remote_source_check_failed", status: check.status });
         continue;

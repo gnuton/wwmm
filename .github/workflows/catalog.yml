@@ -33,7 +33,9 @@ jobs:
       - name: Build catalog
         run: |
           ARGS="--out catalog.json --trace catalog.trace.json"
-          CHECK_REMOTE="${{ github.event_name != 'workflow_dispatch' || inputs.check_remote }}"
+          # Automatic rebuilds do not HEAD-check every source: mass 429s from the
+          # remote host previously dropped most of the catalog. Manual runs can opt in.
+          CHECK_REMOTE="${{ github.event_name == 'workflow_dispatch' && inputs.check_remote }}"
           SCAN_HF="${{ github.event_name == 'workflow_dispatch' && inputs.scan_hf }}"
           if [ "$CHECK_REMOTE" = "true" ]; then ARGS="$ARGS --check-remote"; fi
           if [ "$SCAN_HF" = "true" ]; then ARGS="$ARGS --scan-hf"; fi

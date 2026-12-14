@@ -7,7 +7,6 @@
   const countEl = $("#result-count");
   const statusEl = $("#catalog-status");
   const playInput = $("#play-rom-input");
-  const infoBtn = $("#info-btn");
 
   const preview = {
     title: $("#preview-title"),
@@ -46,23 +45,6 @@
 
   function getSelected() { return items[selectedIndex] || null; }
 
-  function isSafeHttpUrl(v) {
-    if (typeof v !== "string" || !v) return false;
-    try {
-      const u = new URL(v);
-      return u.protocol === "http:" || u.protocol === "https:";
-    } catch {
-      return false;
-    }
-  }
-
-  function formatPlayers(v) {
-    if (v === null || v === undefined || v === "") return "—";
-    const n = Number(v);
-    if (Number.isFinite(n) && n > 0) return `${n}P`;
-    return String(v);
-  }
-
   function displayDeveloper(g) {
     if (!g) return "—";
     return g.developer || g.manufacturer || "—";
@@ -86,32 +68,10 @@
       }
     }
     if (buttons && control) {
-      const bLower = buttons.toLowerCase();
-      const cLower = control.toLowerCase();
-      if (cLower.includes(bLower)) return control;
+      if (control.toLowerCase().includes(buttons.toLowerCase())) return control;
       return `${buttons} · ${control}`;
     }
     return buttons || control || "—";
-  }
-
-  function gameImageCandidates(g) {
-    if (!g) return [];
-    const out = [];
-    const seen = new Set();
-    const add = (key, label, url) => {
-      if (typeof url !== "string") return;
-      const clean = url.trim();
-      if (!clean || seen.has(clean)) return;
-      seen.add(clean);
-      out.push({ key, label, url: clean });
-    };
-    const id = typeof g.id === "string" ? g.id.trim() : "";
-    if (id) add("cabinet", "Cabinet", `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/cabinet`);
-    add("ingame", "In-game", g.image || (id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/ingame` : ""));
-    add("title", "Title", g.imageTitle || (id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/title` : ""));
-    if (id) add("marquee", "Marquee", `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/marquee`);
-    if (id) add("flyer", "Flyer", `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(id)}/flyer`);
-    return out;
   }
 
   function renderWheel() {
@@ -174,8 +134,6 @@
 
   function renderPreview(g) {
     if (!g) {
-      infoBtn.disabled = true;
-      infoBtn.setAttribute("aria-disabled", "true");
       preview.title.textContent = "No game selected";
       preview.system.textContent = "MAME / ARCADE";
       preview.meta.textContent = "";
@@ -191,20 +149,17 @@
       preview.note.textContent = "No ROM is bundled or downloaded. Use your own legally obtained ROM file.";
       return;
     }
-    infoBtn.disabled = false;
-    infoBtn.setAttribute("aria-disabled", "false");
-    const dev = displayDeveloper(g);
-    const buttonsControl = formatButtonsControl(g);
     preview.title.textContent = g.title;
     preview.system.textContent = `${(g.system || "mame").toUpperCase()} / ${(g.core || "arcade").toUpperCase()}`;
+    const dev = displayDeveloper(g);
+    const buttonsControl = formatButtonsControl(g);
     const metaBits = [dev !== "—" ? dev : g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", buttonsControl !== "—" ? buttonsControl : null, g.romFileName].filter(Boolean);
     preview.meta.textContent = metaBits.join("  •  ");
     preview.desc.textContent = g.description || "Load your own legally obtained ROM file to play.";
     preview.maker.textContent = dev;
     preview.year.textContent = g.year ? String(g.year) : "—";
     preview.rom.textContent = [g.romFileName, g.core].filter(Boolean).join(" / ") || "—";
-    const statusBits = [g.genre || null, g.players ? `${g.players} players` : null, buttonsControl !== "—" ? buttonsControl : null];
-    preview.status.textContent = statusBits.filter(Boolean).join(" • ") || g.status || "—";
+    preview.status.textContent = [g.genre || null, g.players ? `${g.players} players` : null, buttonsControl !== "—" ? buttonsControl : null].filter(Boolean).join(" • ") || g.status || "—";
     preview.logo.textContent = initials(g.title);
     preview.sub.textContent = dev !== "—" ? dev : "Arcade";
     preview.bg.style.background = colorFor(g.id || g.title);
@@ -234,6 +189,15 @@
   function moveSelection(delta) {
     if (!items.length) return;
     selectedIndex = (selectedIndex + delta + items.length) % items.length;
+    renderWheel();
+    renderPreview(getSelected());
+  }
+
+  function moveSelectionClamped(delta) {
+    if (!items.length) return;
+    const next = Math.max(0, Math.min(items.length - 1, selectedIndex + delta));
+    if (next === selectedIndex) return;
+    selectedIndex = next;
     renderWheel();
     renderPreview(getSelected());
   }
@@ -282,277 +246,8 @@
     playInput.click();
   }
 
-  function bindInfo() {
-    const panel = $("#info-panel");
-    const closeBtn = $("#close-info");
-    const titleEl = $("#info-title");
-    const subEl = $("#info-sub");
-    const descEl = $("#info-desc");
-    const makerEl = $("#info-maker");
-    const yearEl = $("#info-year");
-    const genreEl = $("#info-genre");
-    const playersEl = $("#info-players");
-    const buttonsEl = $("#info-buttons");
-    const systemEl = $("#info-system");
-    const romEl = $("#info-rom");
-    const idEl = $("#info-id");
-    const tagsEl = $("#info-tags");
-    const linksEl = $("#info-links");
-    const licenseEl = $("#info-license");
-    const mainImg = $("#info-main-image");
-    const fallback = $("#info-image-fallback");
-    const fallbackLogo = $("#info-fallback-logo");
-    const captionEl = $("#info-image-caption");
-    const countElInfo = $("#info-image-count");
-    const thumbsEl = $("#info-thumbs");
-
-    let lastFocus = null;
-    let currentCandidates = [];
-    let currentMainIndex = -1;
-    let currentGameTitle = "";
-
-    function clearMainImage() {
-      mainImg.onload = null;
-      mainImg.onerror = null;
-      mainImg.removeAttribute("src");
-      mainImg.hidden = true;
-      mainImg.alt = "";
-    }
-
-    function showFallback(message) {
-      clearMainImage();
-      fallback.hidden = false;
-      const sub = fallback.querySelector(".art-sub");
-      if (sub) sub.textContent = message || "No artwork available";
-    }
-
-    function showMainImage() {
-      fallback.hidden = true;
-      mainImg.hidden = false;
-    }
-
-    function validCandidateCount() {
-      return currentCandidates.reduce((n, c) => n + (c && c.url ? 1 : 0), 0);
-    }
-
-    function validCandidatePosition(index) {
-      let pos = 0;
-      for (let i = 0; i <= index && i < currentCandidates.length; i++) {
-        if (currentCandidates[i] && currentCandidates[i].url) pos++;
-      }
-      return pos;
-    }
-
-    function updateThumbActive() {
-      thumbsEl.querySelectorAll(".info-thumb[data-index]").forEach((btn) => {
-        const idx = Number(btn.dataset.index);
-        const active = idx === currentMainIndex;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-pressed", active ? "true" : "false");
-      });
-    }
-
-    function invalidateCandidate(index) {
-      if (!Array.isArray(currentCandidates) || index < 0 || index >= currentCandidates.length) return false;
-      if (!currentCandidates[index]) return false;
-      currentCandidates[index] = null;
-      const thumb = thumbsEl.querySelector(`.info-thumb[data-index="${index}"]`);
-      if (thumb) thumb.remove();
-      return true;
-    }
-
-    function recoverFromFailedCandidate(failedIndex) {
-      const next = currentCandidates.findIndex((c, i) => i > failedIndex && c && c.url);
-      if (next >= 0) {
-        setMainImage(next);
-        return;
-      }
-      const prev = currentCandidates.map((c, i) => ({ c, i })).filter((x) => x.c && x.c.url && x.i < failedIndex).map((x) => x.i).pop();
-      if (prev !== undefined) {
-        setMainImage(prev);
-        return;
-      }
-      captionEl.textContent = "No image available";
-      countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
-      showFallback("No additional artwork available for this game.");
-      currentMainIndex = -1;
-      updateThumbActive();
-    }
-
-    function setMainImage(index) {
-      if (!Array.isArray(currentCandidates) || index < 0 || index >= currentCandidates.length) {
-        captionEl.textContent = "No image available";
-        countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
-        showFallback("No additional artwork available for this game.");
-        currentMainIndex = -1;
-        updateThumbActive();
-        return;
-      }
-      const candidate = currentCandidates[index];
-      if (!candidate || !candidate.url) {
-        const next = currentCandidates.findIndex((c, i) => i > index && c && c.url);
-        if (next >= 0) { setMainImage(next); return; }
-        captionEl.textContent = "No image available";
-        countElInfo.textContent = validCandidateCount() ? `0/${validCandidateCount()}` : "";
-        showFallback("No additional artwork available for this game.");
-        currentMainIndex = -1;
-        updateThumbActive();
-        return;
-      }
-
-      currentMainIndex = index;
-      updateThumbActive();
-      captionEl.textContent = `Loading ${candidate.label.toLowerCase()}…`;
-      countElInfo.textContent = `${validCandidatePosition(index)}/${validCandidateCount()}`;
-
-      clearMainImage();
-      mainImg.alt = `${currentGameTitle} — ${candidate.label}`;
-      mainImg.onload = () => {
-        showMainImage();
-        captionEl.textContent = candidate.label;
-        countElInfo.textContent = `${validCandidatePosition(index)}/${validCandidateCount()}`;
-      };
-      mainImg.onerror = () => {
-        if (!currentCandidates[index]) return;
-        invalidateCandidate(index);
-        recoverFromFailedCandidate(index);
-      };
-      mainImg.src = candidate.url;
-    }
-
-    function renderLinks(g) {
-      linksEl.innerHTML = "";
-      const parts = [];
-      const id = typeof g.id === "string" ? g.id.trim() : "";
-      if (id) {
-        const adbUrl = `https://adb.arcadeitalia.net/dettaglio-mame.php?game_name=${encodeURIComponent(id)}`;
-        parts.push({ href: adbUrl, label: "Arcade Database" });
-      }
-      if (isSafeHttpUrl(g.sourceUrl)) {
-        parts.push({ href: g.sourceUrl, label: "Source" });
-      }
-      if (!parts.length) {
-        linksEl.textContent = "—";
-        return;
-      }
-      parts.forEach((p, i) => {
-        const a = document.createElement("a");
-        a.href = p.href;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = p.label;
-        linksEl.appendChild(a);
-        if (i < parts.length - 1) linksEl.appendChild(document.createTextNode(" · "));
-      });
-    }
-
-    function renderInfo(g) {
-      const title = g.title || "Game info";
-      currentGameTitle = title;
-      titleEl.textContent = title;
-      const subBits = [
-        [g.system, g.core].filter(Boolean).join(" / ").toUpperCase(),
-        g.id || null,
-      ].filter(Boolean);
-      subEl.textContent = subBits.join(" · ") || "—";
-
-      descEl.textContent = g.description || "No description available.";
-      makerEl.textContent = displayDeveloper(g);
-      yearEl.textContent = g.year ? String(g.year) : "—";
-      genreEl.textContent = g.genre || "—";
-      playersEl.textContent = formatPlayers(g.players);
-      if (buttonsEl) buttonsEl.textContent = formatButtonsControl(g);
-      systemEl.textContent = [g.system, g.core].filter(Boolean).join(" / ") || "—";
-      romEl.textContent = [g.romFileName, g.status].filter(Boolean).join(" · ") || "—";
-      idEl.textContent = g.id || "—";
-      tagsEl.textContent = Array.isArray(g.tags) && g.tags.length ? g.tags.join(", ") : "—";
-      renderLinks(g);
-
-      licenseEl.textContent = g.license ? `License: ${g.license}` : "";
-      licenseEl.hidden = !g.license;
-
-      fallbackLogo.textContent = initials(title);
-      thumbsEl.innerHTML = "";
-      currentCandidates = gameImageCandidates(g);
-      currentMainIndex = -1;
-
-      if (!currentCandidates.length) {
-        captionEl.textContent = "No image available";
-        countElInfo.textContent = "";
-        showFallback("No additional artwork available for this game.");
-        return;
-      }
-
-      currentCandidates.forEach((candidate, index) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "info-thumb";
-        btn.dataset.index = String(index);
-        btn.setAttribute("aria-label", `${candidate.label} view`);
-        btn.setAttribute("aria-pressed", "false");
-        btn.title = candidate.label;
-
-        const img = document.createElement("img");
-        img.alt = "";
-        img.loading = "lazy";
-        img.referrerPolicy = "no-referrer";
-        img.src = candidate.url;
-        img.onerror = () => {
-          if (!invalidateCandidate(index)) return;
-          if (index === currentMainIndex) {
-            recoverFromFailedCandidate(index);
-          } else if (currentMainIndex >= 0) {
-            countElInfo.textContent = `${validCandidatePosition(currentMainIndex)}/${validCandidateCount()}`;
-          }
-        };
-
-        const label = document.createElement("span");
-        label.className = "info-thumb-label";
-        label.textContent = candidate.label;
-
-        btn.appendChild(img);
-        btn.appendChild(label);
-        btn.addEventListener("click", () => {
-          if (currentCandidates[index]) setMainImage(index);
-        });
-        thumbsEl.appendChild(btn);
-      });
-
-      setMainImage(0);
-    }
-
-    function openInfo() {
-      const g = getSelected();
-      if (!g) return;
-      lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      renderInfo(g);
-      panel.hidden = false;
-      closeBtn.focus({ preventScroll: true });
-    }
-
-    function closeInfo() {
-      if (panel.hidden) return;
-      panel.hidden = true;
-      clearMainImage();
-      thumbsEl.innerHTML = "";
-      captionEl.textContent = "Select a game";
-      countElInfo.textContent = "";
-      currentCandidates = [];
-      currentMainIndex = -1;
-      currentGameTitle = "";
-      fallback.hidden = false;
-      const sub = fallback.querySelector(".art-sub");
-      if (sub) sub.textContent = "No artwork available";
-      if (lastFocus && typeof lastFocus.focus === "function") {
-        lastFocus.focus({ preventScroll: true });
-      }
-    }
-
-    infoBtn.addEventListener("click", openInfo);
-    closeBtn.addEventListener("click", closeInfo);
-    panel.addEventListener("click", (e) => {
-      if (e.target === panel) closeInfo();
-    });
+  function getActivePresetName() {
+    try { return localStorage.getItem("wwwmame.controlPreset") || "gamepad"; } catch (_) { return "gamepad"; }
   }
 
   function bindInput() {
@@ -567,28 +262,390 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (!$("#help-panel").hidden || !$("#testpad-panel").hidden || !$("#info-panel").hidden) return;
+      if (!$("#help-panel").hidden || !$("#testpad-panel").hidden) return;
       if (!$("#player-view").hidden) return;
-      if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
-      else if (e.key === "Enter" && document.activeElement !== searchInput) {
+      const preset = getActivePresetName();
+      const isWasd = preset === "keyboard-wasd";
+      const isArrows = preset === "keyboard-arrows" || preset === "keyboard-default" || preset === "gamepad";
+
+      const down = e.key === "ArrowDown" || (isWasd && (e.code === "KeyS" || e.key.toLowerCase() === "s"));
+      const up = e.key === "ArrowUp" || (isWasd && (e.code === "KeyW" || e.key.toLowerCase() === "w"));
+      const launch = e.key === "Enter" && document.activeElement !== searchInput;
+
+      if (down) { e.preventDefault(); moveSelection(1); }
+      else if (up) { e.preventDefault(); moveSelection(-1); }
+      else if (launch) {
         const g = getSelected();
         if (g) { e.preventDefault(); tryAutoPlay(); }
+      } else if (isWasd && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== searchInput) {
+        // Convenience: allow W/S navigation only; ignore other keys so typing in search still works.
+        void isArrows;
       }
     });
   }
 
   function bindHelp() {
-    $("#close-help").addEventListener("click", () => $("#help-panel").hidden = true);
-    $("#help-panel").addEventListener("click", (e) => { if (e.target.id === "help-panel") $("#help-panel").hidden = true; });
-    $("#controls-btn").addEventListener("click", () => $("#help-panel").hidden = false);
-    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", () => $("#help-panel").hidden = false);
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      if (!$("#info-panel").hidden) { $("#close-info").click(); return; }
-      if (!$("#testpad-panel").hidden) { $("#close-testpad").click(); return; }
-      if (!$("#help-panel").hidden) { $("#close-help").click(); return; }
+    const panel = $("#help-panel");
+    const navLabel = $("#preset-nav-label");
+    const counterEl = $("#preset-counter");
+    const layoutBadge = $("#layout-badge");
+    const gamepadBadge = $("#gamepad-badge");
+    const keyboardVisual = $("#keyboard-visual");
+    const legendEl = $("#preset-legend");
+    const activeNameEl = $("#preset-active-name");
+    const applyBtn = $("#preset-apply-btn");
+    const prevBtn = $("#preset-prev");
+    const nextBtn = $("#preset-next");
+    const STORAGE_KEY = "wwwmame.controlPreset";
+
+    const configs = {
+      "gamepad": {
+        label: "Steam Deck / Gamepad",
+        type: "gamepad",
+        img: "assets/controls-steamdeck.svg",
+        alt: "Steam Deck gamepad control mapping",
+        move: `<kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd>`,
+        buttons: `<kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd>`,
+        coin: `<kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd>`,
+        launcher: `<kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play`,
+        note: `Recommended on Steam Deck / PC gamepad: use D-Pad or left stick to browse, then press <kbd>A</kbd> (or Start) to launch. This preset is applied to EmulatorJS on launch (gamepad defaults + keyboard fallback).`
+      },
+      "keyboard-arrows": {
+        label: "Keyboard: Arrows",
+        type: "keyboard",
+        img: "assets/controls-keyboard-arrows.svg",
+        alt: "Keyboard arrows arcade control mapping",
+        move: `<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>`,
+        buttons: `<kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> <span class="muted">/</span> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
+        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
+        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
+        note: `Arcade-style keyboard layout applied to EmulatorJS on launch. Arrow keys move; left-hand keys handle actions. Coin/Start use <kbd>5</kbd> and <kbd>1</kbd> (classic MAME).`,
+        mapping: {
+          "ArrowUp":"Up", "ArrowDown":"Down", "ArrowLeft":"Left", "ArrowRight":"Right",
+          "KeyZ":"Btn 1", "KeyX":"Btn 2", "KeyC":"Btn 3",
+          "KeyA":"Btn 4", "KeyS":"Btn 5", "KeyD":"Btn 6",
+          "Digit5":"Coin", "Digit1":"Start"
+        }
+      },
+      "keyboard-wasd": {
+        label: "Keyboard: WASD",
+        type: "keyboard",
+        img: "assets/controls-keyboard-wasd.svg",
+        alt: "Keyboard WASD control mapping",
+        move: `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
+        buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
+        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
+        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
+        note: `Comfortable PC layout applied to EmulatorJS on launch: WASD for movement and right-hand keys for actions. In the launcher, use <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> (or a gamepad).`,
+        mapping: {
+          "KeyW":"Up", "KeyS":"Down", "KeyA":"Left", "KeyD":"Right",
+          "KeyJ":"Btn 1", "KeyK":"Btn 2", "KeyL":"Btn 3",
+          "KeyU":"Btn 4", "KeyI":"Btn 5", "KeyO":"Btn 6",
+          "Digit5":"Coin", "Digit1":"Start"
+        }
+      },
+      "keyboard-default": {
+        label: "Keyboard: Default",
+        type: "keyboard",
+        img: "assets/controls-keyboard-default.svg",
+        alt: "Default keyboard control mapping",
+        move: `<kbd>Arrows</kbd>`,
+        buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
+        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
+        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
+        note: `Default keyboard mapping applied to EmulatorJS on launch (arrows + JKL/UIO, Coin 5 / Start 1). You can still remap inside the EmulatorJS menu if needed.`,
+        mapping: {
+          "ArrowUp":"Up", "ArrowDown":"Down", "ArrowLeft":"Left", "ArrowRight":"Right",
+          "KeyJ":"Btn 1", "KeyK":"Btn 2", "KeyL":"Btn 3",
+          "KeyU":"Btn 4", "KeyI":"Btn 5", "KeyO":"Btn 6",
+          "Digit5":"Coin", "Digit1":"Start"
+        }
+      }
+    };
+    const presetOrder = ["gamepad", "keyboard-arrows", "keyboard-wasd", "keyboard-default"];
+    let activeControlConfig = presetOrder.includes(localStorage.getItem(STORAGE_KEY)) ? localStorage.getItem(STORAGE_KEY) : "gamepad";
+    let layoutMap = null; // Map-like from navigator.keyboard.getLayoutMap()
+    let layoutLabel = "standard";
+
+    function getCodeLabel(code) {
+      // Prefer detected layout label for letter/digit keys.
+      if (layoutMap && layoutMap.has(code)) {
+        const v = String(layoutMap.get(code) || "").toUpperCase();
+        if (v) return v;
+      }
+      const special = {
+        ArrowUp:"↑", ArrowDown:"↓", ArrowLeft:"←", ArrowRight:"→",
+        Digit1:"1", Digit2:"2", Digit3:"3", Digit4:"4", Digit5:"5", Digit6:"6", Digit7:"7", Digit8:"8", Digit9:"9", Digit0:"0",
+        Minus:"-", Equal:"=", BracketLeft:"[", BracketRight:"]", Backslash:"\\",
+        Semicolon:";", Quote:"'", Comma:",", Period:".", Slash:"/", Backquote:"`",
+        Space:"Space", Enter:"Enter", ShiftLeft:"Shift", ShiftRight:"Shift", Tab:"Tab", ControlLeft:"Ctrl", ControlRight:"Ctrl", AltLeft:"Alt", AltRight:"Alt"
+      };
+      if (special[code]) return special[code];
+      if (code.startsWith("Key")) return code.slice(3);
+      if (code.startsWith("Digit")) return code.slice(5);
+      return code;
+    }
+
+    function keyDef(code, widthClass) {
+      return { code, widthClass: widthClass || "" };
+    }
+
+    const keyboardRows = [
+      [keyDef("Backquote"), keyDef("Digit1"), keyDef("Digit2"), keyDef("Digit3"), keyDef("Digit4"), keyDef("Digit5"), keyDef("Digit6"), keyDef("Digit7"), keyDef("Digit8"), keyDef("Digit9"), keyDef("Digit0"), keyDef("Minus"), keyDef("Equal"), keyDef("Backspace","w-200")],
+      [keyDef("Tab","w-150"), keyDef("KeyQ"), keyDef("KeyW"), keyDef("KeyE"), keyDef("KeyR"), keyDef("KeyT"), keyDef("KeyY"), keyDef("KeyU"), keyDef("KeyI"), keyDef("KeyO"), keyDef("KeyP"), keyDef("BracketLeft"), keyDef("BracketRight"), keyDef("Backslash","w-150")],
+      [keyDef("CapsLock","w-175"), keyDef("KeyA"), keyDef("KeyS"), keyDef("KeyD"), keyDef("KeyF"), keyDef("KeyG"), keyDef("KeyH"), keyDef("KeyJ"), keyDef("KeyK"), keyDef("KeyL"), keyDef("Semicolon"), keyDef("Quote"), keyDef("Enter","w-225")],
+      [keyDef("ShiftLeft","w-225"), keyDef("KeyZ"), keyDef("KeyX"), keyDef("KeyC"), keyDef("KeyV"), keyDef("KeyB"), keyDef("KeyN"), keyDef("KeyM"), keyDef("Comma"), keyDef("Period"), keyDef("Slash"), keyDef("ShiftRight","w-225")],
+      [keyDef("ControlLeft","w-150"), keyDef("AltLeft","w-125"), keyDef("Space","w-625"), keyDef("AltRight","w-125"), keyDef("ControlRight","w-150"), keyDef("ArrowLeft"), keyDef("ArrowUp"), keyDef("ArrowDown"), keyDef("ArrowRight")]
+    ];
+
+    function renderKeyboard(cfg) {
+      if (!keyboardVisual) return;
+      const mapping = (cfg && cfg.mapping) || {};
+      const rowsHtml = keyboardRows.map((row) => {
+        const keys = row.map((k) => {
+          const label = getCodeLabel(k.code);
+          const action = mapping[k.code] || "";
+          const mapped = action ? " is-mapped" : "";
+          const sub = action ? `<span class="kb-sub">${escapeHtml(action)}</span>` : `<span class="kb-sub">&nbsp;</span>`;
+          const w = k.widthClass ? ` ${k.widthClass}` : "";
+          return `<div class="kb-key${mapped}${w}" data-code="${escapeHtml(k.code)}" aria-label="${escapeHtml(label + (action ? ' - ' + action : ''))}"><span class="kb-main">${escapeHtml(label)}</span>${sub}</div>`;
+        }).join("");
+        return `<div class="kb-row">${keys}</div>`;
+      }).join("");
+      keyboardVisual.innerHTML = rowsHtml;
+    }
+
+    function renderLegend(cfg) {
+      if (!legendEl) return;
+      if (!cfg || cfg.type !== "keyboard") {
+        legendEl.innerHTML = `<span class="legend-item"><span class="legend-dot"></span>Mapped control</span><span class="legend-item"><span class="legend-dot pressed"></span>Pressed now</span><span class="muted">Connect a gamepad to use it in the launcher/player.</span>`;
+        return;
+      }
+      legendEl.innerHTML = `
+        <span class="legend-item"><span class="legend-dot"></span>Mapped control</span>
+        <span class="legend-item"><span class="legend-dot pressed"></span>Pressed now</span>
+        <span class="legend-item"><span class="muted">Detected layout labels are used when your browser exposes them.</span></span>`;
+    }
+
+    function updateBadges() {
+      if (layoutBadge) {
+        layoutBadge.textContent = `Layout: ${layoutLabel}`;
+        layoutBadge.classList.toggle("is-detected", layoutLabel !== "standard");
+      }
+      const gp = getPad();
+      if (gamepadBadge) {
+        if (gp) {
+          gamepadBadge.textContent = "Gamepad: connected";
+          gamepadBadge.classList.remove("is-warn");
+          gamepadBadge.classList.add("is-detected");
+        } else {
+          gamepadBadge.textContent = "Gamepad: not detected";
+          gamepadBadge.classList.add("is-warn");
+          gamepadBadge.classList.remove("is-detected");
+        }
+      }
+      const live = document.getElementById("gamepad-live-status");
+      if (live) {
+        const cfg = configs[activeControlConfig] || configs.gamepad;
+        const show = cfg.type === "gamepad";
+        live.classList.toggle("is-visible", show);
+        if (show) {
+          if (!gp) {
+            live.innerHTML = `<strong>Joystick:</strong> not detected. Connect a gamepad and press any button.`;
+          } else {
+            const pressed = [];
+            const names = {0:"A",1:"B",2:"X",3:"Y",4:"L1",5:"R1",8:"Select/Coin",9:"Start",12:"Up",13:"Down",14:"Left",15:"Right"};
+            Object.keys(names).forEach((i) => { if (gp.buttons[i] && gp.buttons[i].pressed) pressed.push(names[i]); });
+            const axes = (gp.axes || []).slice(0,2).map((v) => Number(v||0).toFixed(2)).join(", ");
+            live.innerHTML = `<strong>Joystick:</strong> ${escapeHtml(gp.id || "Gamepad")} <span class="muted">|</span> Axes: ${axes} <span class="muted">|</span> Pressed: ${pressed.length ? escapeHtml(pressed.join(" + ")) : "none"}`;
+          }
+        }
+      }
+    }
+
+    async function detectKeyboardLayout() {
+      try {
+        if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+          layoutMap = await navigator.keyboard.getLayoutMap();
+          // Derive a small label: show QWERTY/AZERTY/QWERTZ hint from KeyQ/KeyW/KeyZ/KeyY/KeyA.
+          const q = (layoutMap.get("KeyQ") || "q").toLowerCase();
+          const w = (layoutMap.get("KeyW") || "w").toLowerCase();
+          const z = (layoutMap.get("KeyZ") || "z").toLowerCase();
+          const y = (layoutMap.get("KeyY") || "y").toLowerCase();
+          const a = (layoutMap.get("KeyA") || "a").toLowerCase();
+          let name = `${q}${w}${z}`.toUpperCase();
+          if (q === "q" && w === "w" && y === "y") name = "QWERTY";
+          if (q === "a" && z === "w") name = "AZERTY";
+          if (q === "q" && z === "y") name = "QWERTZ";
+          layoutLabel = `detected (${name})`;
+          return;
+        }
+      } catch (_) { /* ignore */ }
+      layoutMap = null;
+      layoutLabel = "standard (browser API unavailable)";
+    }
+
+    function setActivePreset(name, opts) {
+      const cfg = configs[name] || configs.gamepad;
+      activeControlConfig = name in configs ? name : "gamepad";
+      if (opts && opts.persist) {
+        try { localStorage.setItem(STORAGE_KEY, activeControlConfig); } catch (_) {}
+      }
+      if (activeNameEl) activeNameEl.textContent = (configs[activeControlConfig] || configs.gamepad).label;
+      if (applyBtn) {
+        const isCurrent = localStorage.getItem(STORAGE_KEY) === activeControlConfig;
+        applyBtn.textContent = isCurrent ? "Active preset" : "Use this preset";
+        applyBtn.disabled = isCurrent;
+      }
+    }
+
+    function syncControlConfig(name, opts) {
+      const cfg = configs[name] || configs.gamepad;
+      activeControlConfig = name in configs ? name : "gamepad";
+      if (navLabel) navLabel.textContent = cfg.label;
+      if (counterEl) counterEl.textContent = `${presetOrder.indexOf(activeControlConfig) + 1} / ${presetOrder.length}`;
+
+      const img = $("#controls-visual-img");
+      if (img) { img.src = cfg.img; img.alt = cfg.alt; }
+      const move = $("#cfg-move"); if (move) move.innerHTML = cfg.move;
+      const buttons = $("#cfg-buttons"); if (buttons) buttons.innerHTML = cfg.buttons;
+      const coin = $("#cfg-coin"); if (coin) coin.innerHTML = cfg.coin;
+      const launcher = $("#cfg-launcher"); if (launcher) launcher.innerHTML = cfg.launcher;
+      const note = $("#controls-note"); if (note) note.innerHTML = cfg.note;
+
+      // Show keyboard visual for keyboard presets, SVG for gamepad.
+      if (keyboardVisual) keyboardVisual.classList.toggle("is-visible", cfg.type === "keyboard");
+      if (img) img.style.display = cfg.type === "gamepad" ? "" : "none";
+      renderKeyboard(cfg);
+      renderLegend(cfg);
+      updateBadges();
+
+      panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
+        const active = btn.dataset.config === activeControlConfig;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.tabIndex = active ? 0 : -1;
+      });
+
+      if (opts && opts.persist) setActivePreset(activeControlConfig, { persist: true });
+      else {
+        // keep apply button state in sync
+        if (activeNameEl) activeNameEl.textContent = (configs[localStorage.getItem(STORAGE_KEY)] || configs.gamepad).label;
+        if (applyBtn) {
+          const isCurrent = localStorage.getItem(STORAGE_KEY) === activeControlConfig;
+          applyBtn.textContent = isCurrent ? "Active preset" : "Use this preset";
+          applyBtn.disabled = isCurrent;
+        }
+      }
+    }
+
+    function movePreset(delta) {
+      const idx = Math.max(0, presetOrder.indexOf(activeControlConfig));
+      const next = (idx + delta + presetOrder.length) % presetOrder.length;
+      syncControlConfig(presetOrder[next]);
+    }
+
+    function highlightPressedCodes() {
+      // handled via event listeners; this is a no-op placeholder for clarity
+    }
+
+    function setKeyPressed(code, pressed) {
+      if (!keyboardVisual) return;
+      const elKey = keyboardVisual.querySelector(`.kb-key[data-code="${CSS.escape(code)}"]`);
+      if (elKey) elKey.classList.toggle("is-pressed", !!pressed);
+    }
+
+    function clearPressedKeys() {
+      if (!keyboardVisual) return;
+      keyboardVisual.querySelectorAll(".kb-key.is-pressed").forEach((n) => n.classList.remove("is-pressed"));
+    }
+
+    function onModalKeyDown(e) {
+      if (panel.hidden) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || (document.activeElement && document.activeElement.isContentEditable);
+      if (typing) return;
+
+      // Live highlight physical key (including arrows) so users can test the mapping.
+      if (e.code) setKeyPressed(e.code, true);
+
+      // Use [ and ] as optional carousel shortcuts; arrow keys are left for live key testing/highlight.
+      if (e.key === "[" ) { e.preventDefault(); movePreset(-1); return; }
+      if (e.key === "]" ) { e.preventDefault(); movePreset(1); return; }
+    }
+    function onModalKeyUp(e) {
+      if (panel.hidden) return;
+      if (e.code) setKeyPressed(e.code, false);
+    }
+    function onWindowBlur() { clearPressedKeys(); }
+
+    let badgeTimer = null;
+    function startBadgePolling() {
+      updateBadges();
+      if (badgeTimer) return;
+      badgeTimer = window.setInterval(updateBadges, 150);
+    }
+    function stopBadgePolling() {
+      if (badgeTimer) { window.clearInterval(badgeTimer); badgeTimer = null; }
+    }
+
+    const close = () => { panel.hidden = true; clearPressedKeys(); stopBadgePolling(); };
+    const open = async (presetName) => {
+      panel.hidden = false;
+      startBadgePolling();
+      await detectKeyboardLayout();
+      syncControlConfig(presetName || activeControlConfig);
+      // focus close for accessibility
+      const closeBtn = $("#close-help"); if (closeBtn) closeBtn.focus({ preventScroll: true });
+    };
+
+    panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
+      btn.addEventListener("click", () => syncControlConfig(btn.dataset.config));
     });
+    if (prevBtn) prevBtn.addEventListener("click", () => movePreset(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => movePreset(1));
+    if (applyBtn) applyBtn.addEventListener("click", () => { setActivePreset(activeControlConfig, { persist: true }); syncControlConfig(activeControlConfig); });
+
+    $("#close-help").addEventListener("click", close);
+    panel.addEventListener("click", (e) => { if (e.target.id === "help-panel") close(); });
+    $("#controls-btn").addEventListener("click", () => open(activeControlConfig));
+    const keyPresetsBtn = $("#keypresets-btn");
+    if (keyPresetsBtn) keyPresetsBtn.addEventListener("click", () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      const preferred = saved || (activeControlConfig === "gamepad" ? "keyboard-arrows" : activeControlConfig);
+      open(preferred);
+    });
+    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", () => open(activeControlConfig));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!$("#testpad-panel").hidden) { $("#testpad-panel").hidden = true; return; }
+        if (!panel.hidden) { close(); return; }
+        return;
+      }
+      onModalKeyDown(e);
+    });
+    document.addEventListener("keyup", onModalKeyUp);
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("gamepadconnected", updateBadges);
+    window.addEventListener("gamepaddisconnected", updateBadges);
+
+    // Expose for other parts (player can read selected preset).
+    window.ControlPresets = {
+      getActive: () => localStorage.getItem(STORAGE_KEY) || "gamepad",
+      getActiveConfig: () => configs[localStorage.getItem(STORAGE_KEY)] || configs.gamepad,
+      configs,
+      open,
+    };
+
+    // Initial sync (no open)
+    setActivePreset(activeControlConfig, { persist: false });
+    syncControlConfig(activeControlConfig);
+  }
+
+  function getPad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) if (p && p.connected) return p;
+    return null;
   }
 
   function bindTestpad() {
@@ -597,7 +654,6 @@
     const dot = $("#testpad-stick-dot");
     const ax0 = $("#testpad-ax0"), ax1 = $("#testpad-ax1"), dpad = $("#testpad-dpad");
     let raf = null;
-    function getPad() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of pads) if (p && p.connected) return p; return null; }
     function renderPad() {
       if (panel.hidden) { raf = null; return; }
       const gp = getPad();
@@ -622,6 +678,62 @@
     panel.addEventListener("click", (e) => { if (e.target === panel) close(); });
   }
 
+  function bindLauncherGamepad() {
+    // Allow navigating the game wheel with a gamepad (Steam Deck / Xbox / etc).
+    // D-pad up/down or left stick up/down moves selection; A or Start launches.
+    let lastNav = 0;
+    let heldDir = 0;
+    let nextRepeat = 0;
+    let prevA = false;
+    let prevStart = false;
+    const REPEAT_DELAY = 320;
+    const REPEAT_RATE = 110;
+    const DEADZONE = 0.55;
+
+    function poll() {
+      requestAnimationFrame(poll);
+      const launcherHidden = $("#launcher").hidden;
+      const playerVisible = !$("#player-view").hidden;
+      const modalOpen = !$("#help-panel").hidden || !$("#testpad-panel").hidden;
+      if (launcherHidden || playerVisible || modalOpen) {
+        heldDir = 0; prevA = false; prevStart = false; return;
+      }
+      const gp = getPad();
+      if (!gp) { heldDir = 0; return; }
+
+      const up = !!(gp.buttons[12] && gp.buttons[12].pressed) || (gp.axes[1] || 0) < -DEADZONE;
+      const down = !!(gp.buttons[13] && gp.buttons[13].pressed) || (gp.axes[1] || 0) > DEADZONE;
+      const dir = up && !down ? -1 : down && !up ? 1 : 0;
+      const now = performance.now();
+
+      if (dir !== 0) {
+        if (dir !== heldDir) {
+          moveSelection(dir);
+          heldDir = dir;
+          nextRepeat = now + REPEAT_DELAY;
+        } else if (now >= nextRepeat) {
+          moveSelection(dir);
+          nextRepeat = now + REPEAT_RATE;
+        }
+      } else {
+        heldDir = 0;
+      }
+
+      // A (0) or Start (9) launches the selected game.
+      const a = !!(gp.buttons[0] && gp.buttons[0].pressed);
+      const start = !!(gp.buttons[9] && gp.buttons[9].pressed);
+      if ((a && !prevA) || (start && !prevStart)) {
+        // Only trigger when the action is a fresh press.
+        const active = document.activeElement;
+        const typing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable);
+        if (!typing) tryAutoPlay();
+      }
+      prevA = a;
+      prevStart = start;
+    }
+    requestAnimationFrame(poll);
+  }
+
   function bindPWA() {
     let deferred = null;
     const btn = $("#install-btn");
@@ -634,7 +746,7 @@
     bindInput();
     bindHelp();
     bindTestpad();
-    bindInfo();
+    bindLauncherGamepad();
     bindPWA();
     try {
       await Catalog.load();
