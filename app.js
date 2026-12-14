@@ -2,6 +2,10 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
 
+  function getStorage() {
+    try { return window.localStorage; } catch (_) { return null; }
+  }
+
   const wheelEl = $("#wheel");
   const searchInput = $("#search-input");
   const countEl = $("#result-count");
@@ -247,7 +251,10 @@
   }
 
   function getActivePresetName() {
-    try { return localStorage.getItem("wwwmame.controlPreset") || "gamepad"; } catch (_) { return "gamepad"; }
+    if (window.WWWMAMEControls && typeof window.WWWMAMEControls.readStoredPreset === "function") {
+      return window.WWWMAMEControls.readStoredPreset(getStorage());
+    }
+    return "gamepad";
   }
 
   function bindInput() {
@@ -286,360 +293,428 @@
 
   function bindHelp() {
     const panel = $("#help-panel");
-    const navLabel = $("#preset-nav-label");
-    const counterEl = $("#preset-counter");
-    const layoutBadge = $("#layout-badge");
-    const gamepadBadge = $("#gamepad-badge");
+    if (!panel) return;
+    const controls = window.WWWMAMEControls;
+    if (!controls) {
+      console.error("Control presets unavailable");
+      return;
+    }
+
+    const tabsEl = $("#control-config-tabs");
+    const tabpanel = $("#controls-tabpanel");
     const keyboardVisual = $("#keyboard-visual");
-    const legendEl = $("#preset-legend");
-    const activeNameEl = $("#preset-active-name");
+    const visualImg = $("#controls-visual-img");
+    const gamepadLive = $("#gamepad-live-status");
+    const referenceEl = $("#controls-reference");
+    const noteEl = $("#controls-note");
+    const activeStatusEl = $("#preset-active-status");
     const applyBtn = $("#preset-apply-btn");
-    const prevBtn = $("#preset-prev");
-    const nextBtn = $("#preset-next");
-    const STORAGE_KEY = "wwwmame.controlPreset";
+    const closeBtn = $("#close-help");
+    const tabs = Array.from(panel.querySelectorAll(".config-tab[data-config]"));
 
-    const configs = {
-      "gamepad": {
-        label: "Steam Deck / Gamepad",
-        type: "gamepad",
-        img: "assets/controls-steamdeck.svg",
-        alt: "Steam Deck gamepad control mapping",
-        move: `<kbd>D-Pad</kbd><span class="muted">/</span><kbd>Left Stick</kbd>`,
-        buttons: `<kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd><span class="muted">/</span><kbd>L1</kbd><kbd>R1</kbd>`,
-        coin: `<kbd>View / Select</kbd><span class="muted">/</span><kbd>Menu / Start</kbd>`,
-        launcher: `<kbd>D-Pad ↑↓</kbd><span class="muted">or</span><kbd>Stick</kbd><span class="muted">·</span><kbd>A</kbd><span class="muted">/</span><kbd>Start</kbd> play`,
-        note: `Recommended on Steam Deck / PC gamepad: use D-Pad or left stick to browse, then press <kbd>A</kbd> (or Start) to launch. This preset is applied to EmulatorJS on launch (gamepad defaults + keyboard fallback).`
-      },
-      "keyboard-arrows": {
-        label: "Keyboard: Arrows",
-        type: "keyboard",
-        img: "assets/controls-keyboard-arrows.svg",
-        alt: "Keyboard arrows arcade control mapping",
-        move: `<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>`,
-        buttons: `<kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> <span class="muted">/</span> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
-        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
-        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
-        note: `Arcade-style keyboard layout applied to EmulatorJS on launch. Arrow keys move; left-hand keys handle actions. Coin/Start use <kbd>5</kbd> and <kbd>1</kbd> (classic MAME).`,
-        mapping: {
-          "ArrowUp":"Up", "ArrowDown":"Down", "ArrowLeft":"Left", "ArrowRight":"Right",
-          "KeyZ":"Btn 1", "KeyX":"Btn 2", "KeyC":"Btn 3",
-          "KeyA":"Btn 4", "KeyS":"Btn 5", "KeyD":"Btn 6",
-          "Digit5":"Coin", "Digit1":"Start"
-        }
-      },
-      "keyboard-wasd": {
-        label: "Keyboard: WASD",
-        type: "keyboard",
-        img: "assets/controls-keyboard-wasd.svg",
-        alt: "Keyboard WASD control mapping",
-        move: `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>`,
-        buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
-        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
-        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
-        note: `Comfortable PC layout applied to EmulatorJS on launch: WASD for movement and right-hand keys for actions. In the launcher, use <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> (or a gamepad).`,
-        mapping: {
-          "KeyW":"Up", "KeyS":"Down", "KeyA":"Left", "KeyD":"Right",
-          "KeyJ":"Btn 1", "KeyK":"Btn 2", "KeyL":"Btn 3",
-          "KeyU":"Btn 4", "KeyI":"Btn 5", "KeyO":"Btn 6",
-          "Digit5":"Coin", "Digit1":"Start"
-        }
-      },
-      "keyboard-default": {
-        label: "Keyboard: Default",
-        type: "keyboard",
-        img: "assets/controls-keyboard-default.svg",
-        alt: "Default keyboard control mapping",
-        move: `<kbd>Arrows</kbd>`,
-        buttons: `<kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <span class="muted">/</span> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>`,
-        coin: `<kbd>5</kbd><span class="muted">/</span><kbd>1</kbd>`,
-        launcher: `<kbd>↑</kbd><kbd>↓</kbd> select <span class="muted">·</span> <kbd>Enter</kbd> play`,
-        note: `Default keyboard mapping applied to EmulatorJS on launch (arrows + JKL/UIO, Coin 5 / Start 1). You can still remap inside the EmulatorJS menu if needed.`,
-        mapping: {
-          "ArrowUp":"Up", "ArrowDown":"Down", "ArrowLeft":"Left", "ArrowRight":"Right",
-          "KeyJ":"Btn 1", "KeyK":"Btn 2", "KeyL":"Btn 3",
-          "KeyU":"Btn 4", "KeyI":"Btn 5", "KeyO":"Btn 6",
-          "Digit5":"Coin", "Digit1":"Start"
-        }
-      }
+    let previewPreset = controls.readStoredPreset(getStorage());
+    let lastFocused = null;
+    let gamepadRaf = null;
+    let storageWarning = "";
+
+    const specialLabels = {
+      ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
+      Space: "Space", Enter: "Enter", Tab: "Tab", Backspace: "⌫",
+      ShiftLeft: "Shift", ShiftRight: "Shift", ControlLeft: "Ctrl", ControlRight: "Ctrl",
+      AltLeft: "Alt", AltRight: "Alt", CapsLock: "Caps", Backquote: "`",
+      Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
+      Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
     };
-    const presetOrder = ["gamepad", "keyboard-arrows", "keyboard-wasd", "keyboard-default"];
-    let activeControlConfig = presetOrder.includes(localStorage.getItem(STORAGE_KEY)) ? localStorage.getItem(STORAGE_KEY) : "gamepad";
-    let layoutMap = null; // Map-like from navigator.keyboard.getLayoutMap()
-    let layoutLabel = "standard";
 
-    function getCodeLabel(code) {
-      // Prefer detected layout label for letter/digit keys.
-      if (layoutMap && layoutMap.has(code)) {
-        const v = String(layoutMap.get(code) || "").toUpperCase();
-        if (v) return v;
-      }
-      const special = {
-        ArrowUp:"↑", ArrowDown:"↓", ArrowLeft:"←", ArrowRight:"→",
-        Digit1:"1", Digit2:"2", Digit3:"3", Digit4:"4", Digit5:"5", Digit6:"6", Digit7:"7", Digit8:"8", Digit9:"9", Digit0:"0",
-        Minus:"-", Equal:"=", BracketLeft:"[", BracketRight:"]", Backslash:"\\",
-        Semicolon:";", Quote:"'", Comma:",", Period:".", Slash:"/", Backquote:"`",
-        Space:"Space", Enter:"Enter", ShiftLeft:"Shift", ShiftRight:"Shift", Tab:"Tab", ControlLeft:"Ctrl", ControlRight:"Ctrl", AltLeft:"Alt", AltRight:"Alt"
-      };
-      if (special[code]) return special[code];
-      if (code.startsWith("Key")) return code.slice(3);
+    function keyLabel(code) {
+      if (specialLabels[code]) return specialLabels[code];
+      if (code.startsWith("Key")) return code.slice(3).toUpperCase();
       if (code.startsWith("Digit")) return code.slice(5);
       return code;
     }
 
-    function keyDef(code, widthClass) {
-      return { code, widthClass: widthClass || "" };
+    function keycap(binding) {
+      const attrs = [];
+      if (binding.key) attrs.push(`data-key="${escapeHtml(binding.key)}"`);
+      if (binding.pad) attrs.push(`data-pad="${escapeHtml(binding.pad)}"`);
+      if (binding.title) attrs.push(`title="${escapeHtml(binding.title)}"`);
+      const label = escapeHtml(binding.label || binding.key || "?");
+      return `<kbd ${attrs.join(" ")}>${label}</kbd>`;
     }
 
-    const keyboardRows = [
-      [keyDef("Backquote"), keyDef("Digit1"), keyDef("Digit2"), keyDef("Digit3"), keyDef("Digit4"), keyDef("Digit5"), keyDef("Digit6"), keyDef("Digit7"), keyDef("Digit8"), keyDef("Digit9"), keyDef("Digit0"), keyDef("Minus"), keyDef("Equal"), keyDef("Backspace","w-200")],
-      [keyDef("Tab","w-150"), keyDef("KeyQ"), keyDef("KeyW"), keyDef("KeyE"), keyDef("KeyR"), keyDef("KeyT"), keyDef("KeyY"), keyDef("KeyU"), keyDef("KeyI"), keyDef("KeyO"), keyDef("KeyP"), keyDef("BracketLeft"), keyDef("BracketRight"), keyDef("Backslash","w-150")],
-      [keyDef("CapsLock","w-175"), keyDef("KeyA"), keyDef("KeyS"), keyDef("KeyD"), keyDef("KeyF"), keyDef("KeyG"), keyDef("KeyH"), keyDef("KeyJ"), keyDef("KeyK"), keyDef("KeyL"), keyDef("Semicolon"), keyDef("Quote"), keyDef("Enter","w-225")],
-      [keyDef("ShiftLeft","w-225"), keyDef("KeyZ"), keyDef("KeyX"), keyDef("KeyC"), keyDef("KeyV"), keyDef("KeyB"), keyDef("KeyN"), keyDef("KeyM"), keyDef("Comma"), keyDef("Period"), keyDef("Slash"), keyDef("ShiftRight","w-225")],
-      [keyDef("ControlLeft","w-150"), keyDef("AltLeft","w-125"), keyDef("Space","w-625"), keyDef("AltRight","w-125"), keyDef("ControlRight","w-150"), keyDef("ArrowLeft"), keyDef("ArrowUp"), keyDef("ArrowDown"), keyDef("ArrowRight")]
-    ];
-
-    function renderKeyboard(cfg) {
-      if (!keyboardVisual) return;
-      const mapping = (cfg && cfg.mapping) || {};
-      const rowsHtml = keyboardRows.map((row) => {
-        const keys = row.map((k) => {
-          const label = getCodeLabel(k.code);
-          const action = mapping[k.code] || "";
-          const mapped = action ? " is-mapped" : "";
-          const sub = action ? `<span class="kb-sub">${escapeHtml(action)}</span>` : `<span class="kb-sub">&nbsp;</span>`;
-          const w = k.widthClass ? ` ${k.widthClass}` : "";
-          return `<div class="kb-key${mapped}${w}" data-code="${escapeHtml(k.code)}" aria-label="${escapeHtml(label + (action ? ' - ' + action : ''))}"><span class="kb-main">${escapeHtml(label)}</span>${sub}</div>`;
-        }).join("");
-        return `<div class="kb-row">${keys}</div>`;
-      }).join("");
-      keyboardVisual.innerHTML = rowsHtml;
+    function keycaps(list) {
+      return list.map(keycap).join("");
     }
 
-    function renderLegend(cfg) {
-      if (!legendEl) return;
-      if (!cfg || cfg.type !== "keyboard") {
-        legendEl.innerHTML = `<span class="legend-item"><span class="legend-dot"></span>Mapped control</span><span class="legend-item"><span class="legend-dot pressed"></span>Pressed now</span><span class="muted">Connect a gamepad to use it in the launcher/player.</span>`;
+    function refRow(label, keysHtml) {
+      return `<div class="ref-row"><span class="ref-label">${escapeHtml(label)}</span><span class="ref-keys">${keysHtml}</span></div>`;
+    }
+
+    function refGroup(title, rows) {
+      return `<section class="ref-group"><h3 class="ref-title">${escapeHtml(title)}</h3>${rows.join("")}</section>`;
+    }
+
+    function actionKeycaps(presetName) {
+      return controls.getActionKeys(presetName).map((key, i) => keycap({
+        key,
+        label: key.toUpperCase(),
+        title: `Button ${i + 1}`,
+      }));
+    }
+
+    function movementKeycaps(presetName) {
+      return controls.getMovementKeys(presetName).map((k) => keycap(k));
+    }
+
+    function renderReference() {
+      if (!referenceEl) return;
+      const isGamepad = previewPreset === "gamepad";
+      referenceEl.classList.toggle("is-gamepad", isGamepad);
+      if (isGamepad) {
+        const inGame = [
+          refRow("Move", keycaps([
+            { label: "D-Pad", pad: "dpad" },
+            { label: "Left Stick", pad: "stick" },
+          ])),
+          refRow("Buttons", keycaps([
+            { label: "A", pad: "a" }, { label: "B", pad: "b" },
+            { label: "X", pad: "x" }, { label: "Y", pad: "y" },
+            { label: "L1", pad: "l1" }, { label: "R1", pad: "r1" },
+          ])),
+          refRow("Coin", keycaps([{ label: "View / Select", pad: "select" }])),
+          refRow("Start", keycaps([{ label: "Menu / Start", pad: "start" }])),
+        ];
+        const fallback = [
+          refRow("Move", movementKeycaps("keyboard-default")),
+          refRow("Buttons", actionKeycaps("keyboard-default")),
+          refRow("Coin / Start", keycaps([{ key: "5", label: "5" }, { key: "1", label: "1" }])),
+        ];
+        const launcher = [
+          refRow("Browse", keycaps([
+            { label: "D-Pad ↑↓", pad: "dpad" },
+            { label: "Left Stick", pad: "stick" },
+          ])),
+          refRow("Launch", keycaps([
+            { label: "A", pad: "a" }, { label: "Start", pad: "start" },
+          ])),
+        ];
+        referenceEl.innerHTML = refGroup("In game", inGame)
+          + refGroup("Keyboard fallback", fallback)
+          + refGroup("Launcher", launcher);
         return;
       }
-      legendEl.innerHTML = `
-        <span class="legend-item"><span class="legend-dot"></span>Mapped control</span>
-        <span class="legend-item"><span class="legend-dot pressed"></span>Pressed now</span>
-        <span class="legend-item"><span class="muted">Detected layout labels are used when your browser exposes them.</span></span>`;
+
+      const inGame = [
+        refRow("Move", movementKeycaps(previewPreset)),
+        refRow("Buttons 1–6", actionKeycaps(previewPreset)),
+        refRow("Coin", keycaps([{ key: "5", label: "5" }])),
+        refRow("Start", keycaps([{ key: "1", label: "1" }])),
+      ];
+      const launcher = [
+        refRow("Browse", keycaps([
+          { key: "up arrow", label: "↑" },
+          { key: "down arrow", label: "↓" },
+        ])),
+        refRow("Launch", keycaps([{ key: "enter", label: "Enter" }])),
+      ];
+      referenceEl.innerHTML = refGroup("In game", inGame) + refGroup("Launcher", launcher);
     }
 
-    function updateBadges() {
-      if (layoutBadge) {
-        layoutBadge.textContent = `Layout: ${layoutLabel}`;
-        layoutBadge.classList.toggle("is-detected", layoutLabel !== "standard");
-      }
+    function keyboardRowsHtml() {
+      const mapping = controls.getKeyboardVisualMap(previewPreset);
+      const rows = [
+        ["Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal", "Backspace:w-200"],
+        ["Tab:w-150", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft", "BracketRight", "Backslash:w-150"],
+        ["CapsLock:w-175", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote", "Enter:w-225"],
+        ["ShiftLeft:w-225", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash", "ShiftRight:w-225"],
+        ["ControlLeft:w-150", "AltLeft:w-125", "Space:w-625", "AltRight:w-125", "ControlRight:w-150", "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"],
+      ];
+      return rows.map((row) => `<div class="kb-row">${row.map((entry) => {
+        const [code, widthClass] = entry.split(":");
+        const action = mapping[code] || "";
+        const key = controls.codeToKey(code);
+        const cls = `kb-key${action ? " is-mapped" : ""}${widthClass ? " " + widthClass : ""}`;
+        const sub = action ? `<span class="kb-sub">${escapeHtml(action)}</span>` : `<span class="kb-sub">&nbsp;</span>`;
+        return `<div class="${cls}" data-key="${escapeHtml(key)}" data-code="${escapeHtml(code)}" aria-label="${escapeHtml(keyLabel(code) + (action ? " — " + action : ""))}"><span class="kb-main">${escapeHtml(keyLabel(code))}</span>${sub}</div>`;
+      }).join("")}</div>`).join("");
+    }
+
+    function compactKeyboardHtml() {
+      const actionKeys = controls.getActionKeys(previewPreset).map((key, i) => ({
+        key,
+        label: key.toUpperCase(),
+        sub: `B${i + 1}`,
+        title: `Button ${i + 1}`,
+      }));
+      const cluster = (title, keys) => `<div class="kb-cluster"><span class="kb-cluster-label">${escapeHtml(title)}</span>${keys.map((k) => `<div class="kb-key is-mapped" data-key="${escapeHtml(k.key)}" title="${escapeHtml(k.title || "")}"><span class="kb-main">${escapeHtml(k.label)}</span><span class="kb-sub">${escapeHtml(k.sub || "")}</span></div>`).join("")}</div>`;
+      const coinStart = [
+        { key: "5", label: "5", sub: "Coin", title: "Coin" },
+        { key: "1", label: "1", sub: "Start", title: "Start" },
+      ];
+      return `<div class="kb-compact">${cluster("Move", controls.getMovementKeys(previewPreset))}${cluster("Buttons", actionKeys)}${cluster("Coin / Start", coinStart)}</div>`;
+    }
+
+    function renderKeyboard() {
+      if (!keyboardVisual) return;
+      keyboardVisual.innerHTML = `<div class="kb-full">${keyboardRowsHtml()}</div>${compactKeyboardHtml()}`;
+    }
+
+    function renderGamepadStatus() {
+      if (!gamepadLive) return;
+      const chips = [
+        ["a", "A"], ["b", "B"], ["x", "X"], ["y", "Y"], ["l1", "L1"], ["r1", "R1"],
+        ["select", "View"], ["start", "Menu"], ["dpad", "D-Pad"],
+      ];
+      gamepadLive.innerHTML = `<div class="pad-status-line" id="pad-status-line">Gamepad: checking…</div><div class="pad-chips">${chips.map(([pad, label]) => `<span class="pad-chip" data-pad="${pad}">${label}</span>`).join("")}</div>`;
+    }
+
+    function updateGamepadStatus() {
+      if (panel.hidden || previewPreset !== "gamepad") return;
       const gp = getPad();
-      if (gamepadBadge) {
-        if (gp) {
-          gamepadBadge.textContent = "Gamepad: connected";
-          gamepadBadge.classList.remove("is-warn");
-          gamepadBadge.classList.add("is-detected");
-        } else {
-          gamepadBadge.textContent = "Gamepad: not detected";
-          gamepadBadge.classList.add("is-warn");
-          gamepadBadge.classList.remove("is-detected");
+      const line = $("#pad-status-line");
+      if (line) {
+        const text = gp
+          ? `Gamepad: <strong>${escapeHtml(gp.id || "connected")}</strong>`
+          : "Gamepad: not detected. Press any button.";
+        if (line.dataset.text !== text) {
+          line.innerHTML = text;
+          line.dataset.text = text;
         }
       }
-      const live = document.getElementById("gamepad-live-status");
-      if (live) {
-        const cfg = configs[activeControlConfig] || configs.gamepad;
-        const show = cfg.type === "gamepad";
-        live.classList.toggle("is-visible", show);
-        if (show) {
-          if (!gp) {
-            live.innerHTML = `<strong>Joystick:</strong> not detected. Connect a gamepad and press any button.`;
-          } else {
-            const pressed = [];
-            const names = {0:"A",1:"B",2:"X",3:"Y",4:"L1",5:"R1",8:"Select/Coin",9:"Start",12:"Up",13:"Down",14:"Left",15:"Right"};
-            Object.keys(names).forEach((i) => { if (gp.buttons[i] && gp.buttons[i].pressed) pressed.push(names[i]); });
-            const axes = (gp.axes || []).slice(0,2).map((v) => Number(v||0).toFixed(2)).join(", ");
-            live.innerHTML = `<strong>Joystick:</strong> ${escapeHtml(gp.id || "Gamepad")} <span class="muted">|</span> Axes: ${axes} <span class="muted">|</span> Pressed: ${pressed.length ? escapeHtml(pressed.join(" + ")) : "none"}`;
-          }
+      const pressed = new Set();
+      if (gp) {
+        const padMap = { 0: "a", 1: "b", 2: "x", 3: "y", 4: "l1", 5: "r1", 8: "select", 9: "start", 12: "dpad", 13: "dpad", 14: "dpad", 15: "dpad" };
+        for (const [idx, pad] of Object.entries(padMap)) {
+          if (gp.buttons[idx] && gp.buttons[idx].pressed) pressed.add(pad);
         }
+        const axes = gp.axes || [];
+        if (Math.abs(axes[0] || 0) > 0.5 || Math.abs(axes[1] || 0) > 0.5) pressed.add("stick");
       }
-    }
-
-    async function detectKeyboardLayout() {
-      try {
-        if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
-          layoutMap = await navigator.keyboard.getLayoutMap();
-          // Derive a small label: show QWERTY/AZERTY/QWERTZ hint from KeyQ/KeyW/KeyZ/KeyY/KeyA.
-          const q = (layoutMap.get("KeyQ") || "q").toLowerCase();
-          const w = (layoutMap.get("KeyW") || "w").toLowerCase();
-          const z = (layoutMap.get("KeyZ") || "z").toLowerCase();
-          const y = (layoutMap.get("KeyY") || "y").toLowerCase();
-          const a = (layoutMap.get("KeyA") || "a").toLowerCase();
-          let name = `${q}${w}${z}`.toUpperCase();
-          if (q === "q" && w === "w" && y === "y") name = "QWERTY";
-          if (q === "a" && z === "w") name = "AZERTY";
-          if (q === "q" && z === "y") name = "QWERTZ";
-          layoutLabel = `detected (${name})`;
-          return;
+      panel.querySelectorAll("[data-pad]").forEach((el) => {
+        if (el.classList.contains("pad-chip") || el.tagName === "KBD") {
+          el.classList.toggle("is-pressed", pressed.has(el.dataset.pad));
         }
-      } catch (_) { /* ignore */ }
-      layoutMap = null;
-      layoutLabel = "standard (browser API unavailable)";
-    }
-
-    function setActivePreset(name, opts) {
-      const cfg = configs[name] || configs.gamepad;
-      activeControlConfig = name in configs ? name : "gamepad";
-      if (opts && opts.persist) {
-        try { localStorage.setItem(STORAGE_KEY, activeControlConfig); } catch (_) {}
-      }
-      if (activeNameEl) activeNameEl.textContent = (configs[activeControlConfig] || configs.gamepad).label;
-      if (applyBtn) {
-        const isCurrent = localStorage.getItem(STORAGE_KEY) === activeControlConfig;
-        applyBtn.textContent = isCurrent ? "Active preset" : "Use this preset";
-        applyBtn.disabled = isCurrent;
-      }
-    }
-
-    function syncControlConfig(name, opts) {
-      const cfg = configs[name] || configs.gamepad;
-      activeControlConfig = name in configs ? name : "gamepad";
-      if (navLabel) navLabel.textContent = cfg.label;
-      if (counterEl) counterEl.textContent = `${presetOrder.indexOf(activeControlConfig) + 1} / ${presetOrder.length}`;
-
-      const img = $("#controls-visual-img");
-      if (img) { img.src = cfg.img; img.alt = cfg.alt; }
-      const move = $("#cfg-move"); if (move) move.innerHTML = cfg.move;
-      const buttons = $("#cfg-buttons"); if (buttons) buttons.innerHTML = cfg.buttons;
-      const coin = $("#cfg-coin"); if (coin) coin.innerHTML = cfg.coin;
-      const launcher = $("#cfg-launcher"); if (launcher) launcher.innerHTML = cfg.launcher;
-      const note = $("#controls-note"); if (note) note.innerHTML = cfg.note;
-
-      // Show keyboard visual for keyboard presets, SVG for gamepad.
-      if (keyboardVisual) keyboardVisual.classList.toggle("is-visible", cfg.type === "keyboard");
-      if (img) img.style.display = cfg.type === "gamepad" ? "" : "none";
-      renderKeyboard(cfg);
-      renderLegend(cfg);
-      updateBadges();
-
-      panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
-        const active = btn.dataset.config === activeControlConfig;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-selected", active ? "true" : "false");
-        btn.tabIndex = active ? 0 : -1;
       });
-
-      if (opts && opts.persist) setActivePreset(activeControlConfig, { persist: true });
-      else {
-        // keep apply button state in sync
-        if (activeNameEl) activeNameEl.textContent = (configs[localStorage.getItem(STORAGE_KEY)] || configs.gamepad).label;
-        if (applyBtn) {
-          const isCurrent = localStorage.getItem(STORAGE_KEY) === activeControlConfig;
-          applyBtn.textContent = isCurrent ? "Active preset" : "Use this preset";
-          applyBtn.disabled = isCurrent;
-        }
-      }
     }
 
-    function movePreset(delta) {
-      const idx = Math.max(0, presetOrder.indexOf(activeControlConfig));
-      const next = (idx + delta + presetOrder.length) % presetOrder.length;
-      syncControlConfig(presetOrder[next]);
-    }
-
-    function highlightPressedCodes() {
-      // handled via event listeners; this is a no-op placeholder for clarity
-    }
-
-    function setKeyPressed(code, pressed) {
-      if (!keyboardVisual) return;
-      const elKey = keyboardVisual.querySelector(`.kb-key[data-code="${CSS.escape(code)}"]`);
-      if (elKey) elKey.classList.toggle("is-pressed", !!pressed);
-    }
-
-    function clearPressedKeys() {
-      if (!keyboardVisual) return;
-      keyboardVisual.querySelectorAll(".kb-key.is-pressed").forEach((n) => n.classList.remove("is-pressed"));
-    }
-
-    function onModalKeyDown(e) {
-      if (panel.hidden) return;
-      const tag = (document.activeElement && document.activeElement.tagName) || "";
-      const typing = tag === "INPUT" || tag === "TEXTAREA" || (document.activeElement && document.activeElement.isContentEditable);
-      if (typing) return;
-
-      // Live highlight physical key (including arrows) so users can test the mapping.
-      if (e.code) setKeyPressed(e.code, true);
-
-      // Use [ and ] as optional carousel shortcuts; arrow keys are left for live key testing/highlight.
-      if (e.key === "[" ) { e.preventDefault(); movePreset(-1); return; }
-      if (e.key === "]" ) { e.preventDefault(); movePreset(1); return; }
-    }
-    function onModalKeyUp(e) {
-      if (panel.hidden) return;
-      if (e.code) setKeyPressed(e.code, false);
-    }
-    function onWindowBlur() { clearPressedKeys(); }
-
-    let badgeTimer = null;
-    function startBadgePolling() {
-      updateBadges();
-      if (badgeTimer) return;
-      badgeTimer = window.setInterval(updateBadges, 150);
-    }
-    function stopBadgePolling() {
-      if (badgeTimer) { window.clearInterval(badgeTimer); badgeTimer = null; }
-    }
-
-    const close = () => { panel.hidden = true; clearPressedKeys(); stopBadgePolling(); };
-    const open = async (presetName) => {
-      panel.hidden = false;
-      startBadgePolling();
-      await detectKeyboardLayout();
-      syncControlConfig(presetName || activeControlConfig);
-      // focus close for accessibility
-      const closeBtn = $("#close-help"); if (closeBtn) closeBtn.focus({ preventScroll: true });
-    };
-
-    panel.querySelectorAll(".config-tab[data-config]").forEach((btn) => {
-      btn.addEventListener("click", () => syncControlConfig(btn.dataset.config));
-    });
-    if (prevBtn) prevBtn.addEventListener("click", () => movePreset(-1));
-    if (nextBtn) nextBtn.addEventListener("click", () => movePreset(1));
-    if (applyBtn) applyBtn.addEventListener("click", () => { setActivePreset(activeControlConfig, { persist: true }); syncControlConfig(activeControlConfig); });
-
-    $("#close-help").addEventListener("click", close);
-    panel.addEventListener("click", (e) => { if (e.target.id === "help-panel") close(); });
-    $("#controls-btn").addEventListener("click", () => open(activeControlConfig));
-    const keyPresetsBtn = $("#keypresets-btn");
-    if (keyPresetsBtn) keyPresetsBtn.addEventListener("click", () => {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      const preferred = saved || (activeControlConfig === "gamepad" ? "keyboard-arrows" : activeControlConfig);
-      open(preferred);
-    });
-    const pc = $("#player-controls-btn"); if (pc) pc.addEventListener("click", () => open(activeControlConfig));
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        if (!$("#testpad-panel").hidden) { $("#testpad-panel").hidden = true; return; }
-        if (!panel.hidden) { close(); return; }
+    function pollGamepad() {
+      if (panel.hidden || previewPreset !== "gamepad") {
+        gamepadRaf = null;
         return;
       }
-      onModalKeyDown(e);
-    });
-    document.addEventListener("keyup", onModalKeyUp);
-    window.addEventListener("blur", onWindowBlur);
-    window.addEventListener("gamepadconnected", updateBadges);
-    window.addEventListener("gamepaddisconnected", updateBadges);
+      updateGamepadStatus();
+      gamepadRaf = requestAnimationFrame(pollGamepad);
+    }
 
-    // Expose for other parts (player can read selected preset).
+    function startGamepadPolling() {
+      if (gamepadRaf || panel.hidden || previewPreset !== "gamepad") return;
+      gamepadRaf = requestAnimationFrame(pollGamepad);
+    }
+
+    function stopGamepadPolling() {
+      if (gamepadRaf) {
+        cancelAnimationFrame(gamepadRaf);
+        gamepadRaf = null;
+      }
+      panel.querySelectorAll("[data-pad]").forEach((el) => el.classList.remove("is-pressed"));
+    }
+
+    function clearPressed() {
+      panel.querySelectorAll(".is-pressed").forEach((el) => el.classList.remove("is-pressed"));
+    }
+
+    function highlightFromEvent(event, pressed) {
+      if (panel.hidden) return false;
+      const key = controls.normalizeEventKey(event.key);
+      let matched = false;
+      panel.querySelectorAll(`[data-key="${CSS.escape(key)}"]`).forEach((el) => {
+        if (el.classList.contains("kb-key") && !el.classList.contains("is-mapped")) return;
+        el.classList.toggle("is-pressed", pressed);
+        matched = true;
+      });
+      return matched;
+    }
+
+    function updateStatus() {
+      if (!activeStatusEl) return;
+      const active = controls.readStoredPreset(getStorage());
+      const activeMeta = controls.getPresetMeta(active);
+      const meta = controls.getPresetMeta(previewPreset);
+      const isActive = active === previewPreset;
+      const warning = storageWarning ? ` <span class="muted">· ${escapeHtml(storageWarning)}</span>` : "";
+      if (isActive) {
+        activeStatusEl.innerHTML = `Active preset: <strong>${escapeHtml(meta.label)}</strong> <span class="muted">· press keys to test</span>${warning}`;
+      } else {
+        activeStatusEl.innerHTML = `Previewing <strong>${escapeHtml(meta.label)}</strong> · active: ${escapeHtml(activeMeta.label)} <span class="muted">· applies next launch · press keys to test</span>${warning}`;
+      }
+      activeStatusEl.classList.toggle("is-preview", !isActive);
+      if (applyBtn) {
+        applyBtn.disabled = isActive;
+        applyBtn.textContent = isActive ? "Active preset" : "Use this preset";
+        applyBtn.classList.toggle("is-active", isActive);
+      }
+    }
+
+    function syncUI() {
+      const meta = controls.getPresetMeta(previewPreset);
+      tabs.forEach((tab) => {
+        const active = tab.dataset.config === previewPreset;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.tabIndex = active ? 0 : -1;
+      });
+      const activeTab = tabs.find((tab) => tab.dataset.config === previewPreset);
+      if (activeTab && tabpanel) tabpanel.setAttribute("aria-labelledby", activeTab.id);
+      renderReference();
+      if (noteEl) noteEl.textContent = meta.note;
+      if (meta.type === "keyboard") {
+        if (keyboardVisual) keyboardVisual.classList.add("is-visible");
+        if (visualImg) visualImg.hidden = true;
+        if (gamepadLive) gamepadLive.classList.remove("is-visible");
+        renderKeyboard();
+        stopGamepadPolling();
+      } else {
+        if (keyboardVisual) keyboardVisual.classList.remove("is-visible");
+        if (visualImg) {
+          visualImg.hidden = false;
+          visualImg.src = meta.image;
+          visualImg.alt = meta.imageAlt;
+        }
+        if (gamepadLive) gamepadLive.classList.add("is-visible");
+        renderGamepadStatus();
+        startGamepadPolling();
+      }
+      updateStatus();
+      clearPressed();
+    }
+
+    function activatePreset(name, focusTab) {
+      previewPreset = controls.normalizePresetName(name);
+      syncUI();
+      if (focusTab) {
+        const tab = tabs.find((t) => t.dataset.config === previewPreset);
+        if (tab) tab.focus({ preventScroll: true });
+      }
+    }
+
+    function trapFocus(event) {
+      const nodes = Array.from(panel.querySelectorAll('button:not([disabled]), [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'))
+        .filter((el) => el.offsetParent !== null);
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    function onDocumentKeyDown(event) {
+      if (panel.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key === "Tab") {
+        trapFocus(event);
+        return;
+      }
+      if (tabsEl && tabsEl.contains(document.activeElement) && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+        return;
+      }
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable)) return;
+      const matched = highlightFromEvent(event, true);
+      const scrollRegion = document.activeElement === tabpanel || tag === "SUMMARY";
+      if (matched && !scrollRegion && tag !== "BUTTON" && (event.key.startsWith("Arrow") || event.key === " ")) {
+        event.preventDefault();
+      }
+    }
+
+    function onDocumentKeyUp(event) {
+      if (!panel.hidden) highlightFromEvent(event, false);
+    }
+
+    function open() {
+      if (window.Player && typeof window.Player.pauseForOverlay === "function") {
+        window.Player.pauseForOverlay("controls");
+      }
+      if (!$("#testpad-panel").hidden) $("#close-testpad").click();
+      lastFocused = document.activeElement;
+      previewPreset = controls.readStoredPreset(getStorage());
+      storageWarning = "";
+      panel.hidden = false;
+      syncUI();
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+    }
+
+    function close() {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      stopGamepadPolling();
+      clearPressed();
+      if (window.Player && typeof window.Player.resumeFromOverlay === "function") {
+        window.Player.resumeFromOverlay("controls");
+      }
+      if (lastFocused && typeof lastFocused.focus === "function") {
+        lastFocused.focus({ preventScroll: true });
+      }
+      lastFocused = null;
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => activatePreset(tab.dataset.config));
+    });
+
+    if (tabsEl) {
+      tabsEl.addEventListener("keydown", (event) => {
+        const current = tabs.indexOf(document.activeElement);
+        if (current === -1) return;
+        let next = null;
+        if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        activatePreset(tabs[next].dataset.config, true);
+      });
+    }
+
+    if (applyBtn) {
+      applyBtn.addEventListener("click", () => {
+        const ok = controls.writeStoredPreset(getStorage(), previewPreset);
+        storageWarning = ok ? "" : "session only — browser storage is unavailable";
+        syncUI();
+        const activeTab = tabs.find((tab) => tab.dataset.config === previewPreset);
+        if (activeTab) activeTab.focus({ preventScroll: true });
+      });
+    }
+
+    if (closeBtn) closeBtn.addEventListener("click", close);
+    panel.addEventListener("click", (event) => {
+      if (event.target === panel) close();
+    });
+    const topControlsBtn = $("#controls-btn");
+    if (topControlsBtn) topControlsBtn.addEventListener("click", open);
+    const playerControlsBtn = $("#player-controls-btn");
+    if (playerControlsBtn) playerControlsBtn.addEventListener("click", open);
+
+    document.addEventListener("keydown", onDocumentKeyDown);
+    document.addEventListener("keyup", onDocumentKeyUp);
+    window.addEventListener("blur", clearPressed);
+
     window.ControlPresets = {
-      getActive: () => localStorage.getItem(STORAGE_KEY) || "gamepad",
-      getActiveConfig: () => configs[localStorage.getItem(STORAGE_KEY)] || configs.gamepad,
-      configs,
+      getActive: () => controls.readStoredPreset(getStorage()),
       open,
     };
 
-    // Initial sync (no open)
-    setActivePreset(activeControlConfig, { persist: false });
-    syncControlConfig(activeControlConfig);
+    // Initial sync while hidden so the first open is instant.
+    syncUI();
   }
 
   function getPad() {
@@ -670,22 +745,51 @@
       dpad.textContent = dirs.join("+") || "—";
       raf = requestAnimationFrame(renderPad);
     }
-    function open() { panel.hidden = false; if (!raf) raf = requestAnimationFrame(renderPad); $("#close-testpad").focus(); }
-    function close() { panel.hidden = true; if (raf) { cancelAnimationFrame(raf); raf = null; } }
+    let lastFocused = null;
+    function trapFocus(e) {
+      const nodes = Array.from(panel.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+        .filter((el) => el.offsetParent !== null);
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    function open() {
+      if (window.Player && typeof window.Player.pauseForOverlay === "function") window.Player.pauseForOverlay("testpad");
+      if (!$("#help-panel").hidden) $("#close-help").click();
+      lastFocused = document.activeElement;
+      panel.hidden = false;
+      if (!raf) raf = requestAnimationFrame(renderPad);
+      $("#close-testpad").focus({ preventScroll: true });
+    }
+    function close() {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      if (raf) { cancelAnimationFrame(raf); raf = null; }
+      if (window.Player && typeof window.Player.resumeFromOverlay === "function") window.Player.resumeFromOverlay("testpad");
+      if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus({ preventScroll: true });
+      lastFocused = null;
+    }
     $("#testpad-btn").addEventListener("click", open);
     const pt = $("#player-testpad-btn"); if (pt) pt.addEventListener("click", open);
     $("#close-testpad").addEventListener("click", close);
     panel.addEventListener("click", (e) => { if (e.target === panel) close(); });
+    document.addEventListener("keydown", (e) => {
+      if (panel.hidden) return;
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key === "Tab") trapFocus(e);
+    });
   }
 
   function bindLauncherGamepad() {
     // Allow navigating the game wheel with a gamepad (Steam Deck / Xbox / etc).
     // D-pad up/down or left stick up/down moves selection; A or Start launches.
-    let lastNav = 0;
     let heldDir = 0;
     let nextRepeat = 0;
     let prevA = false;
     let prevStart = false;
+    let suppressLaunch = false;
     const REPEAT_DELAY = 320;
     const REPEAT_RATE = 110;
     const DEADZONE = 0.55;
@@ -696,7 +800,9 @@
       const playerVisible = !$("#player-view").hidden;
       const modalOpen = !$("#help-panel").hidden || !$("#testpad-panel").hidden;
       if (launcherHidden || playerVisible || modalOpen) {
-        heldDir = 0; prevA = false; prevStart = false; return;
+        heldDir = 0; prevA = false; prevStart = false;
+        suppressLaunch = true;
+        return;
       }
       const gp = getPad();
       if (!gp) { heldDir = 0; return; }
@@ -722,6 +828,13 @@
       // A (0) or Start (9) launches the selected game.
       const a = !!(gp.buttons[0] && gp.buttons[0].pressed);
       const start = !!(gp.buttons[9] && gp.buttons[9].pressed);
+      if (suppressLaunch) {
+        // Closing a modal while A/Start is held must not instantly launch a game.
+        if (!a && !start) suppressLaunch = false;
+        prevA = a;
+        prevStart = start;
+        return;
+      }
       if ((a && !prevA) || (start && !prevStart)) {
         // Only trigger when the action is a fresh press.
         const active = document.activeElement;

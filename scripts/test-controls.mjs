@@ -156,4 +156,66 @@ assert.deepEqual(g1944.map(b => b.padLabel), ['A','B']);
 const mame6 = controls.buildActionBindings({ mappingClass: 'mame-classic', presetName: 'keyboard-default', labels: ['B1','B2','B3','B4','B5','B6'], buttons: 6 });
 assert.deepEqual(mame6.map(b => b.ejsIndex), [0,8,1,9,10,11]);
 
+// Every non-empty keyboard binding must be unique per preset/class, not just the
+// short critical-key list above. This catches action/stick collisions.
+for (const name of controls.PRESETS) {
+  for (const cls of controls.MAPPING_CLASSES) {
+    const p = controls.getControlsForPreset(name, cls)[0];
+    const byValue = entriesByValue(p);
+    for (const [key, idxs] of byValue) {
+      assert.ok(idxs.length === 1, `${name}/${cls}: key "${key}" is mapped to multiple controls: ${idxs.join(',')}`);
+    }
+  }
+}
+
+// Fast-forward/rewind/slow-motion controls are intentionally left to EmulatorJS.
+for (const name of controls.PRESETS) {
+  const p = controls.getControlsForPreset(name, 'fbneo-generic')[0];
+  for (const idx of [27, 28, 29]) {
+    assert.ok(!p[idx] || !p[idx].value, `${name}: index ${idx} should be empty`);
+  }
+  assert.equal(String(p[24].value).toLowerCase(), 'f7', `${name}: quick save should be f7`);
+  assert.equal(String(p[25].value).toLowerCase(), 'f8', `${name}: quick load should be f8`);
+  assert.equal(String(p[26].value).toLowerCase(), 'f9', `${name}: state slot should be f9`);
+  for (const idx of [20, 21, 22, 23]) {
+    assert.equal(String(p[idx].value || ''), '', `${name}: right-stick index ${idx} should have no keyboard key`);
+  }
+}
+
+// UI metadata stays aligned with the mapping.
+assert.equal(controls.getPresetMeta('keyboard-default').label, 'Arrows + JKL');
+assert.deepEqual(controls.getActionKeys('keyboard-arrows'), ['z','x','c','a','s','d']);
+assert.deepEqual(controls.getActionKeys('keyboard-wasd'), ['j','k','l','u','i','o']);
+const wasdVisual = controls.getKeyboardVisualMap('keyboard-wasd');
+assert.equal(wasdVisual.KeyW, 'Up');
+assert.equal(wasdVisual.KeyJ, 'B1');
+assert.equal(wasdVisual.Digit5, 'Coin');
+assert.deepEqual(controls.getKeyboardVisualMap('gamepad'), {});
+assert.equal(controls.normalizeEventKey('ArrowUp'), 'up arrow');
+assert.equal(controls.normalizeEventKey(' '), 'space');
+assert.equal(controls.codeToKey('Digit5'), '5');
+assert.equal(controls.codeToKey('KeyW'), 'w');
+
+// Storage must never throw, even in private/quota/disabled contexts.
+assert.equal(controls.readStoredPreset(null), 'gamepad');
+assert.equal(controls.readStoredPreset({ getItem() { throw new Error('blocked'); } }), 'gamepad');
+assert.equal(controls.writeStoredPreset({ setItem() { throw new Error('quota'); } }, 'keyboard-wasd'), false);
+const fakeStorage = {
+  value: null,
+  getItem() { return this.value; },
+  setItem(k, v) { this.value = v; },
+};
+assert.equal(controls.writeStoredPreset(fakeStorage, 'keyboard-arrows'), true);
+assert.equal(fakeStorage.value, 'keyboard-arrows');
+assert.equal(controls.readStoredPreset(fakeStorage), 'keyboard-arrows');
+
+// If persistence fails, the in-memory choice must not be overwritten by the
+// stale value that is still in localStorage.
+const stuckStorage = {
+  getItem() { return 'gamepad'; },
+  setItem() { throw new Error('quota'); },
+};
+assert.equal(controls.writeStoredPreset(stuckStorage, 'keyboard-wasd'), false);
+assert.equal(controls.readStoredPreset(stuckStorage), 'keyboard-wasd');
+
 console.log('ok - controls presets tests passed');

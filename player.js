@@ -4,6 +4,10 @@
   const EJS_CDN = "https://cdn.emulatorjs.org/stable/data/";
   const $ = (s) => document.querySelector(s);
 
+  function getStorage() {
+    try { return window.localStorage; } catch (_) { return null; }
+  }
+
   const el = {
     view: $("#player-view"),
     game: $("#game"),
@@ -32,10 +36,39 @@
   let activeGame = null;
   let loadHintTimer = null;
   let coinTimer = null;
-  let pausedByModal = false;
+  let overlayPauseReasons = new Set();
+  let pausedByOverlay = false;
   let pendingLaunch = null;     // { game, romSource }
   let preflightVisible = false;
   let activeControlsModel = null;
+
+  function pauseForOverlay(reason) {
+    const id = reason || "overlay";
+    overlayPauseReasons.add(id);
+    if (!started) return false;
+    const emu = window.EJS_emulator;
+    if (!emu || typeof emu.pause !== "function") return false;
+    try {
+      if (!emu.paused) {
+        emu.pause();
+        pausedByOverlay = true;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function resumeFromOverlay(reason) {
+    if (reason) overlayPauseReasons.delete(reason);
+    if (overlayPauseReasons.size > 0) return;
+    if (!pausedByOverlay) return;
+    pausedByOverlay = false;
+    const emu = window.EJS_emulator;
+    try {
+      if (emu && typeof emu.play === "function") emu.play();
+    } catch (_) { /* ignore */ }
+  }
 
   function showLoading(title, detail) {
     el.loadingTitle.textContent = title || "Loading game";
@@ -132,10 +165,13 @@
 
   function getActivePresetName() {
     try {
+      if (window.WWWMAMEControls && typeof window.WWWMAMEControls.readStoredPreset === "function") {
+        return window.WWWMAMEControls.readStoredPreset(getStorage());
+      }
       if (window.ControlPresets && typeof window.ControlPresets.getActive === "function") {
         return window.ControlPresets.getActive();
       }
-      return localStorage.getItem("wwwmame.controlPreset") || "gamepad";
+      return "gamepad";
     } catch (_) {
       return "gamepad";
     }
@@ -173,6 +209,7 @@
     preflightVisible = false;
     if (el.controlsOverlay) el.controlsOverlay.hidden = true;
     if (el.controlsDock) el.controlsDock.hidden = true;
+    resumeFromOverlay("game-controls");
   }
 
   function showDock(mode) {
@@ -215,9 +252,11 @@
   function showControlsCard(mode, loadingText) {
     if (!el.controlsOverlay) return;
     if (el.controlsDock) el.controlsDock.hidden = true;
-    renderControlsCard(mode || (pendingLaunch && !started ? "preflight" : "loading"), loadingText);
+    const cardMode = mode || (pendingLaunch && !started ? "preflight" : "loading");
+    renderControlsCard(cardMode, loadingText);
     el.controlsOverlay.hidden = false;
     preflightVisible = true;
+    if (cardMode === "modal") pauseForOverlay("game-controls");
     // focus primary action
     const primary = el.controlsCard && (el.controlsCard.querySelector("#gc-start-btn") || el.controlsCard.querySelector("#gc-close-btn") || el.controlsCard.querySelector("#gc-hide-btn"));
     if (primary) primary.focus({ preventScroll: true });
@@ -332,6 +371,16 @@
       el.hud.hidden = false;
       el.coinHint.hidden = false;
       coinTimer = window.setTimeout(() => el.coinHint.classList.add("is-hidden"), 25000);
+      // A Controls/Test Pad overlay may have been opened while the ROM was loading.
+      if (overlayPauseReasons.size > 0) {
+        const emu = window.EJS_emulator;
+        try {
+          if (emu && typeof emu.pause === "function" && !emu.paused) {
+            emu.pause();
+            pausedByOverlay = true;
+          }
+        } catch (_) { /* ignore */ }
+      }
     };
 
     const existing = document.querySelector('script[data-ejs-loader="1"]');
@@ -353,12 +402,15 @@
 
   function openGameControlsModal() {
     if (!activeGame) return;
-    // Show controls as a modal overlay. (No EmulatorJS pause API integration; safe read-only.)
+    // Show controls as a modal overlay; showControlsCard("modal") pauses the game.
     showControlsCard("modal");
   }
 
-  function getState() { return { started, activeGame, pausedByModal, preflightVisible, hasPendingLaunch: !!pendingLaunch }; }
-  function setPausedByModal(v) { pausedByModal = !!v; }
+  function getState() { return { started, activeGame, pausedByModal: pausedByOverlay, preflightVisible, hasPendingLaunch: !!pendingLaunch }; }
+  function setPausedByModal(v) {
+    if (v) pauseForOverlay("legacy-modal");
+    else resumeFromOverlay("legacy-modal");
+  }
 
-  window.Player = { launch, backToLibrary, getState, setPausedByModal, requestFullscreen, exitFullscreen, isFullscreen, openGameControlsModal, startPendingLaunch };
+  window.Player = { launch, backToLibrary, getState, setPausedByModal, pauseForOverlay, resumeFromOverlay, requestFullscreen, exitFullscreen, isFullscreen, openGameControlsModal, startPendingLaunch };
 })();
