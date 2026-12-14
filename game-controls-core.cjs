@@ -35,6 +35,103 @@
     "keyboard-arrows":  { label: "Arrow keys", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
   };
 
+  const ARROW_KEY_VALUES = { "↑": "up arrow", "↓": "down arrow", "←": "left arrow", "→": "right arrow" };
+  const PAD_LABEL_BY_RAW = {
+    0: "A", 1: "B", 2: "X", 3: "Y", 4: "L1", 5: "R1",
+    6: "L2", 7: "R2", 8: "Select", 9: "Start", 10: "L3", 11: "R3",
+  };
+
+  function normalizeKeyEvent(event, opts) {
+    const e = event || {};
+    const release = !!(opts && opts.release);
+    if (!release && (e.isComposing || e.ctrlKey || e.metaKey || e.altKey)) return null;
+    const code = String(e.code || "");
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (code === "ArrowUp") return "up arrow";
+    if (code === "ArrowDown") return "down arrow";
+    if (code === "ArrowLeft") return "left arrow";
+    if (code === "ArrowRight") return "right arrow";
+    if (code === "Space") return "space";
+    const key = String(e.key || "").toLowerCase();
+    const aliases = {
+      arrowup: "up arrow", arrowdown: "down arrow", arrowleft: "left arrow", arrowright: "right arrow",
+      " ": "space", esc: "escape",
+    };
+    return aliases[key] || key;
+  }
+
+  function directionEventKey(value) {
+    const v = String(value || "");
+    if (ARROW_KEY_VALUES[v]) return ARROW_KEY_VALUES[v];
+    if (v === "ArrowUp") return "up arrow";
+    if (v === "ArrowDown") return "down arrow";
+    if (v === "ArrowLeft") return "left arrow";
+    if (v === "ArrowRight") return "right arrow";
+    return v.toLowerCase();
+  }
+
+  function getInputTargets(model) {
+    const actions = new Map();
+    const actionBindings = (model && model.actionBindings) || [];
+    for (const b of actionBindings) {
+      if (!b || !b.key) continue;
+      actions.set(String(b.key).toLowerCase(), b);
+    }
+    const directions = new Map();
+    const dirs = (model && model.movement && model.movement.directions) || {};
+    for (const name of ["up", "down", "left", "right"]) {
+      if (dirs[name]) directions.set(directionEventKey(dirs[name]), name);
+    }
+    return { actions, directions };
+  }
+
+  function resolveKeyInput(model, event, opts) {
+    const key = normalizeKeyEvent(event, opts);
+    if (!key) return null;
+    const targets = getInputTargets(model);
+    const direction = targets.directions.get(key) || null;
+    const button = targets.actions.get(key) || null;
+    if (!direction && !button) return null;
+    return {
+      key,
+      direction,
+      button,
+      preventDefault: direction === "up" || direction === "down" || direction === "left" || direction === "right"
+        ? key.endsWith(" arrow")
+        : false,
+    };
+  }
+
+  function selectGamepad(pads) {
+    const list = Array.from(pads || []).filter((p) => p && p.connected);
+    return list.find((p) => p.mapping === "standard") || list[0] || null;
+  }
+
+  function getGamepadState(pad) {
+    const buttons = new Set();
+    const directions = new Set();
+    if (!pad) return { buttons, directions };
+    for (const [idx, label] of Object.entries(PAD_LABEL_BY_RAW)) {
+      const b = pad.buttons && pad.buttons[Number(idx)];
+      if (!b) continue;
+      if (b.pressed || Number(b.value) > 0.5) buttons.add(label);
+    }
+    const b = pad.buttons || [];
+    if (b[12] && b[12].pressed) directions.add("up");
+    if (b[13] && b[13].pressed) directions.add("down");
+    if (b[14] && b[14].pressed) directions.add("left");
+    if (b[15] && b[15].pressed) directions.add("right");
+    const axes = pad.axes || [];
+    const x = Number(axes[0] || 0);
+    const y = Number(axes[1] || 0);
+    if (x < -0.5) directions.add("left");
+    if (x > 0.5) directions.add("right");
+    if (y < -0.5) directions.add("up");
+    if (y > 0.5) directions.add("down");
+    return { buttons, directions };
+  }
+
   const PRIMARY_CONTROL_OVERRIDES = {
     centiped: "trackball",
     gtmr: "dial",       // wheel/pedal shown as special; primary dial/wheel
@@ -485,6 +582,12 @@
     deriveMappingClass,
     normalizeAdbResult,
     normalizeMameResult,
+    normalizeKeyEvent,
+    directionEventKey,
+    getInputTargets,
+    resolveKeyInput,
+    selectGamepad,
+    getGamepadState,
     mergeControls,
     getButtonLabels,
     buildActionBindings,

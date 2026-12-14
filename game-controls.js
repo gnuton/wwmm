@@ -77,7 +77,7 @@
       mappingClass: "fbneo-generic",
       mappingConfidence: "unknown",
       primaryControl: (entry && entry.primaryControl) || "unknown",
-      movement: { label: "Controls not verified", note: "Default mapping", keys: ["↑","↓","←","→"], icon: "unknown" },
+      movement: { kind: "unknown", label: "Controls not verified", note: "Default mapping", icon: "unknown", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
       sockets: [1,2,3,4,5,6].map((i) => ({ index:i, active:false, label:"", key:"", padLabel:"", shortLabel:"" })),
       extraBindings: [],
       extraCount: 0,
@@ -112,8 +112,10 @@
     const short = binding.shortLabel || `B${n}`;
     const color = ((n - 1) % 9) + 1;
     const aria = `Button ${n}, ${label}${binding.key ? `, key ${String(binding.key).toUpperCase()}` : ""}${binding.padLabel ? `, pad ${binding.padLabel}` : ""}`;
+    const keyAttr = binding.key ? ` data-key="${esc(String(binding.key).toLowerCase())}"` : "";
+    const padAttr = binding.padLabel ? ` data-pad="${esc(binding.padLabel)}"` : "";
     return `<div class="gc-btn-wrap">
-      <div class="gc-btn gc-btn-${color}" role="img" aria-label="${esc(aria)}">
+      <div class="gc-btn gc-btn-${color}"${keyAttr}${padAttr} role="img" aria-label="${esc(aria)}">
         <span class="gc-btn-gloss" aria-hidden="true"></span>
         <span class="gc-btn-num">${n}</span>
         <span class="gc-btn-short">${esc(short)}</span>
@@ -158,8 +160,8 @@
         <radialGradient id="gcGate" cx="50%" cy="40%" r="70%">
           <stop offset="0" stop-color="#121a26"/><stop offset="1" stop-color="#070b12"/>
         </radialGradient>
-        <linearGradient id="gcShaft" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stop-color="#3b4454"/><stop offset=".45" stop-color="#c8d2df"/><stop offset=".72" stop-color="#6c778b"/><stop offset="1" stop-color="#2a3240"/>
+        <linearGradient id="gcShaft" gradientUnits="userSpaceOnUse" x1="92" x2="108" y1="0" y2="0">
+          <stop offset="0" stop-color="#3b4454"/><stop offset=".45" stop-color="#d6dee8"/><stop offset=".72" stop-color="#707c90"/><stop offset="1" stop-color="#2a3240"/>
         </linearGradient>
         <radialGradient id="gcBall" cx="35%" cy="28%" r="75%">
           <stop offset="0" stop-color="#ffb3c7"/><stop offset=".45" stop-color="#e6396a"/><stop offset="1" stop-color="#8c1238"/>
@@ -171,10 +173,13 @@
       <circle cx="31" cy="169" r="4" fill="#c2cad6"/><circle cx="169" cy="169" r="4" fill="#c2cad6"/>
       <circle cx="100" cy="110" r="52" fill="url(#gcGate)" stroke="#3a465c" stroke-width="3"/>
       <circle cx="100" cy="110" r="42" fill="none" stroke="#26303f" stroke-width="2"/>
+      <g class="gc-stick-motion">
+        <rect x="92" y="48" width="16" height="64" rx="8" fill="url(#gcShaft)" stroke="#1b2230" stroke-width="1.5"/>
+        <path d="M96 57 L96 107" stroke="rgba(255,255,255,.24)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="100" cy="48" r="22" fill="url(#gcBall)" stroke="rgba(0,0,0,.2)" stroke-width="1"/>
+        <ellipse cx="92" cy="40" rx="7" ry="4.5" fill="rgba(255,255,255,.55)" transform="rotate(-20 92 40)"/>
+      </g>
       <ellipse cx="100" cy="110" rx="31" ry="19" fill="#0a0f17" stroke="#3b485e" stroke-width="2"/>
-      <path d="M100 111 L100 70" stroke="url(#gcShaft)" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="100" cy="52" r="26" fill="url(#gcBall)" stroke="rgba(0,0,0,.2)" stroke-width="1"/>
-      <ellipse cx="91" cy="43" rx="8" ry="5" fill="rgba(255,255,255,.55)" transform="rotate(-20 91 43)"/>
     </svg>`;
   }
 
@@ -222,10 +227,10 @@
         return `<kbd>${esc(dirs[dir] || fallback)}</kbd>`;
       };
       scene = `<div class="gc-stick-scene" aria-hidden="true">
-        <span class="gc-dir gc-dir-up">${dirKbd("up")}</span>
-        <span class="gc-dir gc-dir-left">${dirKbd("left")}</span>
-        <span class="gc-dir gc-dir-right">${dirKbd("right")}</span>
-        <span class="gc-dir gc-dir-down">${dirKbd("down")}</span>
+        <span class="gc-dir gc-dir-up" data-dir="up">${dirKbd("up")}</span>
+        <span class="gc-dir gc-dir-left" data-dir="left">${dirKbd("left")}</span>
+        <span class="gc-dir gc-dir-right" data-dir="right">${dirKbd("right")}</span>
+        <span class="gc-dir gc-dir-down" data-dir="down">${dirKbd("down")}</span>
         ${m.kind === "only_buttons" ? buttonsPadSvg() : joystickSvg()}
       </div>`;
     } else {
@@ -244,6 +249,118 @@
     </div>`;
   }
 
+
+  function bindCard(root, model) {
+    const core = window.GameControlsCore;
+    if (!root || !model || !core || typeof core.resolveKeyInput !== "function") return () => {};
+    let disposed = false;
+    let raf = null;
+    const keyDirections = new Set();
+    const padDirections = new Set();
+    const keyButtons = new Set();
+    const padButtons = new Set();
+    const dirEls = new Map();
+    root.querySelectorAll(".gc-dir[data-dir]").forEach((el) => dirEls.set(el.dataset.dir, el));
+    const btnEls = Array.from(root.querySelectorAll(".gc-btn"));
+    const stickScene = root.querySelector(".gc-stick-scene");
+    const overlay = root.closest(".gc-overlay");
+
+    function isVisible() {
+      if (disposed || !root.isConnected) return false;
+      if (overlay && overlay.hidden) return false;
+      return root.offsetParent !== null;
+    }
+    function otherModalOpen() {
+      const help = document.querySelector("#help-panel");
+      const testpad = document.querySelector("#testpad-panel");
+      return !!((help && !help.hidden) || (testpad && !testpad.hidden));
+    }
+    function isTyping() {
+      const el = document.activeElement;
+      return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+    }
+    function apply() {
+      const dirs = new Set([...keyDirections, ...padDirections]);
+      dirEls.forEach((el, dir) => el.classList.toggle("is-pressed", dirs.has(dir)));
+      const x = (dirs.has("right") ? 1 : 0) - (dirs.has("left") ? 1 : 0);
+      const y = (dirs.has("down") ? 1 : 0) - (dirs.has("up") ? 1 : 0);
+      if (stickScene) {
+        stickScene.style.setProperty("--stick-x", `${x * 7}px`);
+        stickScene.style.setProperty("--stick-y", `${y * 7}px`);
+      }
+      btnEls.forEach((el) => {
+        const key = el.dataset.key || "";
+        const pad = el.dataset.pad || "";
+        const pressed = (key && keyButtons.has(key)) || (pad && padButtons.has(pad));
+        el.classList.toggle("is-pressed", !!pressed);
+      });
+    }
+    function clear() {
+      keyDirections.clear();
+      padDirections.clear();
+      keyButtons.clear();
+      padButtons.clear();
+      apply();
+    }
+    function onKeyDown(event) {
+      if (!isVisible() || otherModalOpen() || isTyping()) { clear(); return; }
+      if (event.key === "Escape" || event.key === "Tab" || event.key === "Enter" || event.key === " ") return;
+      const result = core.resolveKeyInput(model, event);
+      if (!result) return;
+      const hasDirections = dirEls.size > 0;
+      if (result.direction && hasDirections) keyDirections.add(result.direction);
+      if (result.button && result.button.key) keyButtons.add(String(result.button.key).toLowerCase());
+      if (result.preventDefault && hasDirections) event.preventDefault();
+      apply();
+    }
+    function onKeyUp(event) {
+      if (disposed) return;
+      const result = core.resolveKeyInput(model, event, { release: true });
+      if (!result) return;
+      if (result.direction) keyDirections.delete(result.direction);
+      if (result.button && result.button.key) keyButtons.delete(String(result.button.key).toLowerCase());
+      apply();
+    }
+    function onBlur() { clear(); }
+    function onVisibility() { if (document.hidden) clear(); }
+    function poll() {
+      raf = null;
+      if (disposed) return;
+      if (!isVisible() || otherModalOpen()) {
+        clear();
+        raf = requestAnimationFrame(poll);
+        return;
+      }
+      let pads = [];
+      try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (_) {}
+      const gp = core.selectGamepad(pads);
+      const state = core.getGamepadState(gp);
+      padDirections.clear();
+      state.directions.forEach((d) => padDirections.add(d));
+      padButtons.clear();
+      state.buttons.forEach((b) => padButtons.add(b));
+      apply();
+      raf = requestAnimationFrame(poll);
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibility);
+    raf = requestAnimationFrame(poll);
+
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+      clear();
+    };
+  }
 
   function renderCard(model, opts) {
     const o = opts || {};
@@ -310,6 +427,7 @@
     getEntry,
     getModel,
     renderCard,
+    bindCard,
     state,
   };
 })();

@@ -194,4 +194,48 @@ test('committed MAME metadata covers the catalog', () => {
   assert.equal(entries.bikkuric.primaryControl, 'joystick');
 });
 
+
+test('input helpers normalize keys and resolve model targets', () => {
+  assert.equal(core.normalizeKeyEvent({ key:'J', code:'KeyJ' }), 'j');
+  assert.equal(core.normalizeKeyEvent({ key:'ArrowUp', code:'ArrowUp' }), 'up arrow');
+  assert.equal(core.normalizeKeyEvent({ key:'w', code:'KeyW', ctrlKey:true }), null);
+  assert.equal(core.normalizeKeyEvent({ key:'j', code:'KeyJ', repeat:true }), 'j');
+  assert.equal(core.normalizeKeyEvent({ key:'j', code:'KeyJ', ctrlKey:true }, { release:true }), 'j');
+
+  const entry = { id:'sf2ce', buttons:6, players:2, controlTypes:[{type:'joystick',detail:'8-way'}], primaryControl:'joystick', ways:8,
+    labels:['Light Punch','Middle Punch','Heavy Punch','Light Kick','Middle Kick','Heavy Kick'], mappingClass:'fbneo-street-fighter', confidence:'high', labelsSource:'curated' };
+  const sf = core.buildDisplayModel({ game:{id:'sf2ce',title:'SF2CE'}, controlsEntry: entry, presetName:'keyboard-default' });
+  const targets = core.getInputTargets(sf);
+  assert.equal(targets.directions.get('up arrow'), 'up');
+  assert.equal(targets.actions.get('j').buttonNum, 1);
+  const arrow = core.resolveKeyInput(sf, { key:'ArrowUp', code:'ArrowUp' });
+  assert.equal(arrow.direction, 'up');
+  assert.equal(arrow.preventDefault, true);
+  const action = core.resolveKeyInput(sf, { key:'j', code:'KeyJ' });
+  assert.equal(action.button.buttonNum, 1);
+  assert.equal(action.preventDefault, false);
+
+  const wasd = core.buildDisplayModel({ game:{id:'sf2ce',title:'SF2CE'}, controlsEntry: entry, presetName:'keyboard-wasd' });
+  assert.equal(core.resolveKeyInput(wasd, { key:'w', code:'KeyW' }).direction, 'up');
+});
+
+test('gamepad helpers use standard raw indices', () => {
+  const pad = {
+    connected: true, mapping: 'standard',
+    buttons: Array.from({ length: 16 }, () => ({ pressed:false, value:0 })),
+    axes: [0, 0],
+  };
+  pad.buttons[0] = { pressed:true, value:1 };
+  pad.buttons[6] = { pressed:false, value:0.8 };
+  pad.buttons[12] = { pressed:true, value:1 };
+  pad.axes = [0.6, -0.6];
+  const state = core.getGamepadState(pad);
+  assert.ok(state.buttons.has('A'));
+  assert.ok(state.buttons.has('L2'));
+  assert.ok(!state.buttons.has('R2'));
+  assert.ok(state.directions.has('up'));
+  assert.ok(state.directions.has('right'));
+  assert.equal(core.selectGamepad([{ connected:true, mapping:'', id:'x' }, pad]), pad);
+});
+
 console.log('ok - game-controls-core tests passed');
