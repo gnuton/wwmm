@@ -41,6 +41,21 @@
   let pendingLaunch = null;     // { game, romSource }
   let preflightVisible = false;
   let activeControlsModel = null;
+  let cardInputCleanup = null;
+
+  function disposeCardInput() {
+    if (typeof cardInputCleanup === "function") {
+      try { cardInputCleanup(); } catch (_) { /* ignore */ }
+    }
+    cardInputCleanup = null;
+  }
+
+  function hideCardToDock(mode) {
+    disposeCardInput();
+    if (el.controlsOverlay) el.controlsOverlay.hidden = true;
+    preflightVisible = false;
+    showDock(mode);
+  }
 
   function pauseForOverlay(reason) {
     const id = reason || "overlay";
@@ -131,13 +146,9 @@
       if (e.target !== el.controlsOverlay) return;
       // Backdrop click: hide to dock during preflight/loading, close during modal.
       if (pendingLaunch && !started) {
-        el.controlsOverlay.hidden = true;
-        preflightVisible = false;
-        showDock("preflight");
+        hideCardToDock("preflight");
       } else if (started && el.hud.hidden) {
-        el.controlsOverlay.hidden = true;
-        preflightVisible = false;
-        showDock("loading");
+        hideCardToDock("loading");
       } else {
         hideControlsUi();
       }
@@ -148,13 +159,9 @@
       if (el.controlsOverlay && !el.controlsOverlay.hidden) {
         // Preflight: hide to dock (keeps start path). Loading: hide to loading dock. Modal during play: close.
         if (pendingLaunch && !started) {
-          el.controlsOverlay.hidden = true;
-          preflightVisible = false;
-          showDock("preflight");
+          hideCardToDock("preflight");
         } else if (started && el.hud.hidden) {
-          el.controlsOverlay.hidden = true;
-          preflightVisible = false;
-          showDock("loading");
+          hideCardToDock("loading");
         } else {
           hideControlsUi();
         }
@@ -206,6 +213,7 @@
   }
 
   function hideControlsUi() {
+    disposeCardInput();
     preflightVisible = false;
     if (el.controlsOverlay) el.controlsOverlay.hidden = true;
     if (el.controlsDock) el.controlsDock.hidden = true;
@@ -232,34 +240,37 @@
     const closeBtn = el.controlsCard.querySelector("#gc-close-btn");
     if (startBtn) startBtn.addEventListener("click", startPendingLaunch);
     if (hideBtn) hideBtn.addEventListener("click", () => {
-      if (el.controlsOverlay) el.controlsOverlay.hidden = true;
-      preflightVisible = false;
-      showDock(started ? "loading" : "preflight");
+      hideCardToDock(started ? "loading" : "preflight");
     });
     if (closeBtn) closeBtn.addEventListener("click", () => hideControlsUi());
     if (backBtn) backBtn.addEventListener("click", backToLibrary);
   }
 
   function renderControlsCard(mode, loadingText) {
-    if (!el.controlsOverlay || !el.controlsCard || !window.GameControls) return;
+    if (!el.controlsOverlay || !el.controlsCard || !window.GameControls) return null;
+    disposeCardInput();
     const presetName = getActivePresetName();
     const model = window.GameControls.getModel(activeGame || pendingLaunch?.game || {}, presetName);
     activeControlsModel = model;
     el.controlsCard.innerHTML = window.GameControls.renderCard(model, { mode, loadingText });
     bindCardButtons(mode);
+    return model;
   }
 
   function showControlsCard(mode, loadingText) {
     if (!el.controlsOverlay) return;
     if (el.controlsDock) el.controlsDock.hidden = true;
     const cardMode = mode || (pendingLaunch && !started ? "preflight" : "loading");
-    renderControlsCard(cardMode, loadingText);
+    const model = renderControlsCard(cardMode, loadingText);
     el.controlsOverlay.hidden = false;
     preflightVisible = true;
     if (cardMode === "modal") pauseForOverlay("game-controls");
     // focus primary action
     const primary = el.controlsCard && (el.controlsCard.querySelector("#gc-start-btn") || el.controlsCard.querySelector("#gc-close-btn") || el.controlsCard.querySelector("#gc-hide-btn"));
     if (primary) primary.focus({ preventScroll: true });
+    if (model && el.controlsCard && cardInputCleanup === null && window.GameControls && typeof window.GameControls.bindCard === "function") {
+      cardInputCleanup = window.GameControls.bindCard(el.controlsCard, model);
+    }
   }
 
   function backToLibrary() {
@@ -339,9 +350,7 @@
       started = false;
       showError("No ROM source provided. Use 'Load local ROM & Play' with a legally obtained ROM file.");
       // Keep preflight state so user can go back; card hidden by error overlay is enough.
-      preflightVisible = false;
-      if (el.controlsOverlay) el.controlsOverlay.hidden = true;
-      showDock("preflight");
+      hideCardToDock("preflight");
       return;
     }
 
