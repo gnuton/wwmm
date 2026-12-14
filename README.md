@@ -96,14 +96,22 @@ The **Controls** view offers four presets: Gamepad, Arrows + ZXC, WASD + JKL, an
 
 When a game is launched, a "How to play" card shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys before the ROM loads. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, and places the direction keys around the joystick or directional pad.
 
-- Control metadata is loaded from `data/game-controls.json` (if present) or `data/game-controls-overrides.json` (hand-authored fallback).
-- No Arcade Database bulk data is committed by default. To generate local metadata for personal use:
+- Control metadata is loaded from `data/game-controls.json` (MAME-derived, committed) and merged with `data/game-controls-overrides.json` (hand-authored labels/layouts).
+- The committed catalog covers all 1,646 current catalog IDs: MAME 0.285 `-listxml` supplies counts/types for 1,644, with curated fallbacks for the two sets MAME does not include (`donight`, `jojobane`). Sixteen hand-authored overrides add labels/layouts and win over the MAME data.
+- Regenerate the MAME metadata locally (requires a MAME binary):
+
+```bash
+mame -listxml > mame.xml
+npm run build:controls -- --mame-xml mame.xml --out data/game-controls.json
+```
+
+- Optional Arcade Database enrichment for labels is local-only:
 
 ```bash
 npm run build:controls -- --fetch-adb --out data/game-controls.json
 ```
 
-`data/game-controls.json` is gitignored. Only commit bulk ADB-derived data if redistribution permission is confirmed.
+Do not commit bulk ADB-derived data without redistribution permission. The committed file contains factual MAME control metadata and curated overrides, not ROMs.
 
 ### Local ROM folder (personal use)
 

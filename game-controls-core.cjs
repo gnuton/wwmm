@@ -197,6 +197,80 @@
     };
   }
 
+  const MAME_CONTROL_TYPES = {
+    joy: "joystick",
+    stick: "joystick",
+    doublejoy: "joystick",
+    paddle: "paddle",
+    dial: "dial",
+    trackball: "trackball",
+    lightgun: "lightgun",
+    positional: "positional",
+    mouse: "mouse",
+    pedal: "pedal",
+    keypad: "keypad",
+    keyboard: "keyboard",
+    button: "only_buttons",
+    only_buttons: "only_buttons",
+    gambling: "gambling",
+  };
+
+  function normalizeMameResult(machine, gameId) {
+    const m = machine || {};
+    const id = String(gameId || m.name || "").toLowerCase();
+    const input = m.input || {};
+    const rawControls = Array.isArray(m.controls) ? m.controls : [];
+    const p1Controls = rawControls.filter((c) => String(c.player || "1") === "1");
+    const sourceControls = p1Controls.length ? p1Controls : rawControls;
+
+    const buttonValues = sourceControls
+      .map((c) => parseButtons(c.buttons))
+      .filter((n) => n !== null);
+    let buttons = buttonValues.length ? Math.max(...buttonValues) : null;
+    if (buttons === null && (rawControls.length || input.players)) buttons = 0;
+
+    const players = parsePlayers(input.players);
+    const controlTypes = [];
+    const seen = new Set();
+    for (const c of rawControls) {
+      const raw = String(c.type || "").trim().toLowerCase();
+      const type = MAME_CONTROL_TYPES[raw] || raw.replace(/\s+/g, "_");
+      if (!type) continue;
+      const ways = parseButtons(c.ways) || parseButtons(c.ways2);
+      const detail = type === "joystick"
+        ? (raw === "doublejoy" ? "twin-stick" : (ways ? `${ways}-way` : ""))
+        : "";
+      const key = `${type}|${detail}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      controlTypes.push({ type, detail });
+    }
+
+    const ways = sourceControls.reduce((best, c) => {
+      const w = parseButtons(c.ways) || parseButtons(c.ways2) || 0;
+      return w > best ? w : best;
+    }, 0) || null;
+
+    const primaryControl = pickPrimaryControl(controlTypes, id);
+    const mapping = deriveMappingClass({ labels: [], controlTypes, gameId: id });
+
+    return {
+      id,
+      buttons,
+      players,
+      controlTypes,
+      primaryControl,
+      ways,
+      labels: [],
+      colors: [],
+      mappingClass: mapping.mappingClass,
+      mappingClassSource: mapping.source,
+      labelsSource: "none",
+      confidence: controlTypes.length ? "high" : "low",
+      source: "mame",
+    };
+  }
+
   function mergeControls(base, override) {
     if (!override) return base;
     const out = Object.assign({}, base || {});
@@ -255,6 +329,7 @@
     const primary = (entry && entry.primaryControl) || "unknown";
     const types = Array.isArray(entry && entry.controlTypes) ? entry.controlTypes : [];
     const joystick = types.find((t) => t.type === "joystick");
+    const twinStick = types.some((t) => /twin-stick/i.test(String(t.detail || "")));
     const ways = (entry && entry.ways) || (joystick && (() => { const m = String(joystick.detail||"").match(/(\d+)\s*-?\s*way/); return m?Number(m[1]):null; })()) || null;
     const diagonal = types.some((t) => /diagonal/.test(String(t.detail||"")));
     let kind = primary;
@@ -262,7 +337,7 @@
     let note = "";
     let icon = "joystick";
     if (primary === "joystick") {
-      label = ways === 4 ? "4-way joystick" : (ways === 8 ? "8-way joystick" : (diagonal ? "Diagonal joystick" : "Joystick"));
+      label = twinStick ? "Twin-stick joystick" : (ways === 4 ? "4-way joystick" : (ways === 8 ? "8-way joystick" : (diagonal ? "Diagonal joystick" : "Joystick")));
       note = move.label;
       icon = "joystick";
     } else if (primary === "dial") {
@@ -284,6 +359,10 @@
     } else if (primary === "only_buttons") {
       label = "Buttons only";
       note = "No directional joystick";
+      icon = "buttons";
+    } else if (primary === "gambling") {
+      label = "Gambling controls";
+      note = "Buttons / keypad";
       icon = "buttons";
     } else if (primary === "unknown") {
       label = "Controls not verified";
@@ -405,6 +484,7 @@
     pickPrimaryControl,
     deriveMappingClass,
     normalizeAdbResult,
+    normalizeMameResult,
     mergeControls,
     getButtonLabels,
     buildActionBindings,

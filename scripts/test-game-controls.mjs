@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const core = require('../game-controls-core.cjs');
+const committed = JSON.parse(readFileSync(new URL('../data/game-controls.json', import.meta.url), 'utf8'));
 
 function test(name, fn) {
   try { fn(); console.log(`ok - ${name}`); }
@@ -125,6 +127,71 @@ test('buildDisplayModel shows extra bindings for 9 buttons', () => {
   assert.equal(model.actionBindings.length, 9);
   assert.equal(model.extraBindings.length, 3);
   assert.equal(model.sockets.length, 6);
+});
+
+
+test('normalizeMameResult maps MAME control metadata', () => {
+  const sf = core.normalizeMameResult({
+    name:'sf2ce',
+    input:{ players:'2' },
+    controls:[
+      { type:'joy', player:'1', buttons:'6', ways:'8' },
+      { type:'joy', player:'2', buttons:'6', ways:'8' },
+    ],
+  }, 'sf2ce');
+  assert.equal(sf.buttons, 6);
+  assert.equal(sf.players, 2);
+  assert.equal(sf.primaryControl, 'joystick');
+  assert.equal(sf.ways, 8);
+  assert.deepEqual(sf.controlTypes, [{ type:'joystick', detail:'8-way' }]);
+  assert.equal(sf.labelsSource, 'none');
+  assert.equal(sf.source, 'mame');
+
+  const pac = core.normalizeMameResult({ input:{ players:'2' }, controls:[{ type:'joy', player:'1', ways:'4' }] }, 'pacman');
+  assert.equal(pac.buttons, 0);
+  assert.equal(pac.ways, 4);
+  assert.equal(pac.primaryControl, 'joystick');
+
+  const only = core.normalizeMameResult({ input:{ players:'4' }, controls:[{ type:'only_buttons', player:'1', buttons:'3' }] }, '88games');
+  assert.equal(only.buttons, 3);
+  assert.equal(only.primaryControl, 'only_buttons');
+
+  const dial = core.normalizeMameResult({ input:{ players:'2' }, controls:[{ type:'dial', player:'1', buttons:'2' }] }, 'tempest');
+  assert.equal(dial.primaryControl, 'dial');
+  assert.equal(dial.buttons, 2);
+
+  const gun = core.normalizeMameResult({ input:{ players:'1' }, controls:[{ type:'lightgun', buttons:'2' }] }, 'opwolf');
+  assert.equal(gun.primaryControl, 'lightgun');
+  assert.equal(gun.buttons, 2);
+
+  const pedal = core.normalizeMameResult({ input:{ players:'1' }, controls:[{ type:'paddle', buttons:'1' }, { type:'pedal' }] }, 'outrun');
+  assert.equal(pedal.primaryControl, 'pedal');
+  assert.equal(pedal.buttons, 1);
+
+  const twin = core.normalizeMameResult({ input:{ players:'1' }, controls:[{ type:'doublejoy', ways:'8', ways2:'8' }] }, 'robotron');
+  assert.equal(twin.primaryControl, 'joystick');
+  assert.deepEqual(twin.controlTypes, [{ type:'joystick', detail:'twin-stick' }]);
+
+  const gamble = core.normalizeMameResult({ input:{ players:'1' }, controls:[{ type:'gambling', buttons:'9' }] }, 'dealer');
+  assert.equal(gamble.primaryControl, 'gambling');
+  assert.equal(gamble.buttons, 9);
+});
+
+test('committed MAME metadata covers the catalog', () => {
+  const entries = committed.entries || {};
+  assert.equal(Object.keys(entries).length, 1646);
+  assert.equal(entries.sf2ce.buttons, 6);
+  assert.deepEqual(entries.sf2ce.labels.slice(0, 6), ['Light Punch','Middle Punch','Heavy Punch','Light Kick','Middle Kick','Heavy Kick']);
+  assert.equal(entries.pacman.buttons, 0);
+  assert.equal(entries['88games'].primaryControl, 'only_buttons');
+  assert.equal(entries.galaga.buttons, 1);
+  assert.equal(entries.sf2.buttons, 6);
+  assert.equal(entries.donight.buttons, 1);
+  assert.equal(entries.jojobane.buttons, 6);
+  assert.equal(entries.robotron.controlTypes[0].detail, 'twin-stick');
+  assert.equal(entries.dealer.primaryControl, 'gambling');
+  assert.equal(entries.diamond.buttons, 24);
+  assert.equal(entries.bikkuric.primaryControl, 'joystick');
 });
 
 console.log('ok - game-controls-core tests passed');

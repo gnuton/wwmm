@@ -212,6 +212,36 @@
       "labelsSource": "curated",
       "confidence": "high",
       "source": "curated"
+    },
+    "donight": {
+      "id": "donight",
+      "buttons": 1,
+      "players": 2,
+      "controlTypes": [{ "type": "joystick", "detail": "2-way" }],
+      "primaryControl": "joystick",
+      "ways": 2,
+      "labels": ["Fire"],
+      "colors": [],
+      "mappingClass": "fbneo-generic",
+      "mappingClassSource": "override",
+      "labelsSource": "curated",
+      "confidence": "medium",
+      "source": "curated"
+    },
+    "jojobane": {
+      "id": "jojobane",
+      "buttons": 6,
+      "players": 2,
+      "controlTypes": [{ "type": "joystick", "detail": "8-way" }],
+      "primaryControl": "joystick",
+      "ways": 8,
+      "labels": [],
+      "colors": [],
+      "mappingClass": "fbneo-generic",
+      "mappingClassSource": "override",
+      "labelsSource": "none",
+      "confidence": "medium",
+      "source": "curated"
     }
   }
 }

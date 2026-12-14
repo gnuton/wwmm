@@ -131,6 +131,10 @@
     const hasPad = bindings.some((b) => !!b.padLabel);
     const badges = `${hasKey ? '<span class="gc-input-badge">KEY</span>' : ""}${hasPad ? '<span class="gc-input-badge">PAD</span>' : ""}`;
     const gridStyle = `--cols:${cols}${cols < 3 ? `;max-width:${cols * 160}px;margin-inline:auto` : ""}`;
+    const totalButtons = Number(model.buttons);
+    const moreHtml = Number.isFinite(totalButtons) && totalButtons > bindings.length
+      ? `<div class="gc-buttons-more">${totalButtons - bindings.length} additional buttons are not shown; keyboard presets map up to 10.</div>`
+      : "";
     return `<div class="gc-buttons-col">
       <div class="gc-panel-head">
         <span class="gc-panel-label">Arcade action buttons</span>
@@ -140,8 +144,58 @@
         <div class="gc-buttons-grid" style="${gridStyle}">
           ${bindings.map(arcadeButtonHtml).join("")}
         </div>
+        ${moreHtml}
       </div>
     </div>`;
+  }
+
+  function joystickSvg() {
+    return `<svg class="gc-stick-svg" viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="gcPlate" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#2b3545"/><stop offset="1" stop-color="#101620"/>
+        </linearGradient>
+        <radialGradient id="gcGate" cx="50%" cy="40%" r="70%">
+          <stop offset="0" stop-color="#121a26"/><stop offset="1" stop-color="#070b12"/>
+        </radialGradient>
+        <linearGradient id="gcShaft" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#3b4454"/><stop offset=".45" stop-color="#c8d2df"/><stop offset=".72" stop-color="#6c778b"/><stop offset="1" stop-color="#2a3240"/>
+        </linearGradient>
+        <radialGradient id="gcBall" cx="35%" cy="28%" r="75%">
+          <stop offset="0" stop-color="#ffb3c7"/><stop offset=".45" stop-color="#e6396a"/><stop offset="1" stop-color="#8c1238"/>
+        </radialGradient>
+      </defs>
+      <rect x="16" y="16" width="168" height="168" rx="28" fill="url(#gcPlate)" stroke="rgba(255,255,255,.15)" stroke-width="2"/>
+      <rect x="26" y="26" width="148" height="148" rx="21" fill="none" stroke="rgba(255,255,255,.05)"/>
+      <circle cx="31" cy="31" r="4" fill="#c2cad6"/><circle cx="169" cy="31" r="4" fill="#c2cad6"/>
+      <circle cx="31" cy="169" r="4" fill="#c2cad6"/><circle cx="169" cy="169" r="4" fill="#c2cad6"/>
+      <circle cx="100" cy="110" r="52" fill="url(#gcGate)" stroke="#3a465c" stroke-width="3"/>
+      <circle cx="100" cy="110" r="42" fill="none" stroke="#26303f" stroke-width="2"/>
+      <ellipse cx="100" cy="110" rx="31" ry="19" fill="#0a0f17" stroke="#3b485e" stroke-width="2"/>
+      <path d="M100 111 L100 70" stroke="url(#gcShaft)" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="100" cy="52" r="26" fill="url(#gcBall)" stroke="rgba(0,0,0,.2)" stroke-width="1"/>
+      <ellipse cx="91" cy="43" rx="8" ry="5" fill="rgba(255,255,255,.55)" transform="rotate(-20 91 43)"/>
+    </svg>`;
+  }
+
+  function buttonsPadSvg() {
+    return `<svg class="gc-stick-svg" viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="gcPadPlate" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#2b3545"/><stop offset="1" stop-color="#101620"/>
+        </linearGradient>
+        <linearGradient id="gcPad" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#3a465c"/><stop offset="1" stop-color="#1a2231"/>
+        </linearGradient>
+      </defs>
+      <rect x="16" y="16" width="168" height="168" rx="28" fill="url(#gcPadPlate)" stroke="rgba(255,255,255,.15)" stroke-width="2"/>
+      <rect x="26" y="26" width="148" height="148" rx="21" fill="none" stroke="rgba(255,255,255,.05)"/>
+      <circle cx="31" cy="31" r="4" fill="#c2cad6"/><circle cx="169" cy="31" r="4" fill="#c2cad6"/>
+      <circle cx="31" cy="169" r="4" fill="#c2cad6"/><circle cx="169" cy="169" r="4" fill="#c2cad6"/>
+      <rect x="84" y="56" width="32" height="88" rx="11" fill="url(#gcPad)" stroke="#52627c" stroke-width="1.5"/>
+      <rect x="56" y="84" width="88" height="32" rx="11" fill="url(#gcPad)" stroke="#52627c" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="12" fill="#0e141e" stroke="rgba(255,255,255,.08)"/>
+    </svg>`;
   }
 
   function movementHtml(model) {
@@ -167,17 +221,12 @@
         const fallback = dir === "up" ? "↑" : dir === "down" ? "↓" : dir === "left" ? "←" : "→";
         return `<kbd>${esc(dirs[dir] || fallback)}</kbd>`;
       };
-      scene = `<div class="gc-stick-scene ${m.kind === "only_buttons" ? "is-buttons" : ""}" aria-hidden="true">
+      scene = `<div class="gc-stick-scene" aria-hidden="true">
         <span class="gc-dir gc-dir-up">${dirKbd("up")}</span>
         <span class="gc-dir gc-dir-left">${dirKbd("left")}</span>
         <span class="gc-dir gc-dir-right">${dirKbd("right")}</span>
         <span class="gc-dir gc-dir-down">${dirKbd("down")}</span>
-        <div class="gc-stick-plate">
-          <span class="gc-screw gc-screw-tl"></span><span class="gc-screw gc-screw-tr"></span>
-          <span class="gc-screw gc-screw-bl"></span><span class="gc-screw gc-screw-br"></span>
-          <div class="gc-stick-gate"><span class="gc-stick-boot"></span><span class="gc-stick-shaft"></span><span class="gc-stick-ball"></span></div>
-          <div class="gc-center-pad"></div>
-        </div>
+        ${m.kind === "only_buttons" ? buttonsPadSvg() : joystickSvg()}
       </div>`;
     } else {
       scene = `<div class="gc-alt-control"><span class="gc-alt-icon" aria-hidden="true">${sym}</span><div class="gc-alt-title">${esc(m.label || "Movement")}</div><div class="gc-move-keys">${keys || '<span class="muted">Default</span>'}</div></div>`;
@@ -194,6 +243,7 @@
       ${scene}
     </div>`;
   }
+
 
   function renderCard(model, opts) {
     const o = opts || {};
