@@ -86,6 +86,7 @@ test('buildDisplayModel generic labels state', () => {
   assert.equal(model.state, 'generic-labels');
   assert.equal(model.actionBindings.length, 3);
   assert.equal(model.actionBindings[0].label, 'Button 1');
+  assert.equal(model.actionBindings[0].shortLabel, 'B1');
 });
 
 test('buildDisplayModel sf2ce exact bindings', () => {
@@ -97,6 +98,9 @@ test('buildDisplayModel sf2ce exact bindings', () => {
   assert.deepEqual(model.actionBindings.map(b=>b.key), ['j','k','l','u','i','o']);
   assert.deepEqual(model.actionBindings.map(b=>b.padLabel), ['A','B','X','Y','L1','R1']);
   assert.deepEqual(model.actionBindings.map(b=>b.ejsIndex), [1,9,10,0,8,11]);
+  assert.deepEqual(model.movement.directions, { up:'↑', down:'↓', left:'←', right:'→' });
+  assert.equal(model.movement.input, 'key');
+  assert.deepEqual(model.actionBindings.map(b => b.shortLabel), ['LP','MP','HP','LK','MK','HK']);
 });
 
 test('buildDisplayModel 1944 generic', () => {
@@ -106,6 +110,12 @@ test('buildDisplayModel 1944 generic', () => {
   assert.deepEqual(model.actionBindings.map(b=>b.key), ['j','k']);
   assert.deepEqual(model.actionBindings.map(b=>b.padLabel), ['A','B']);
   assert.deepEqual(model.actionBindings.map(b=>b.ejsIndex), [0,8]);
+  assert.equal(model.movement.directions.up, '↑');
+  const wasd = core.buildDisplayModel({ game:{id:'1944',title:'1944'}, controlsEntry: entry, presetName:'keyboard-wasd' });
+  assert.deepEqual(wasd.movement.directions, { up:'W', left:'A', down:'S', right:'D' });
+  assert.equal(wasd.movement.input, 'key');
+  const pad = core.buildDisplayModel({ game:{id:'1944',title:'1944'}, controlsEntry: entry, presetName:'gamepad' });
+  assert.equal(pad.movement.input, 'pad');
 });
 
 test('buildDisplayModel shows extra bindings for 9 buttons', () => {
