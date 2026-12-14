@@ -3,13 +3,38 @@
 
   // EmulatorJS defaultControls indices (docs):
   // 0:B,1:Y,2:SELECT,3:START,4:UP,5:DOWN,6:LEFT,7:RIGHT,8:A,9:X,10:L,11:R,12:L2,13:R2,14:L3,15:R3,
-  // 16:R STICK RIGHT,17:R STICK LEFT,18:R STICK DOWN,19:R STICK UP? (see note below)
-  // 19:L STICK UP,18:L STICK DOWN,17:L STICK LEFT,16:L STICK RIGHT,23:R STICK UP,22:R STICK DOWN,21:R STICK LEFT,20:R STICK RIGHT
-  // 24:QUICK SAVE STATE,25:QUICK LOAD STATE,26:CHANGE STATE SLOT,27:FAST FORWARD,28:REWIND,29:SLOW MOTION
+  // 16-19 left stick, 20-23 right stick, 24-26 quick state, 27-29 ff/rewind/slow motion.
   //
-  // IMPORTANT: the example in docs shows 16=h LEFT_STICK_X:+1,17=f LEFT_STICK_X:-1,18=g LEFT_STICK_Y:+1,19=t LEFT_STICK_Y:-1,
-  // 20=l RIGHT_STICK_X:+1,21=j RIGHT_STICK_X:-1,22=k RIGHT_STICK_Y:+1,23=i RIGHT_STICK_Y:-1.
-  // We follow the example's structure exactly.
+  // Logical arcade action buttons 1..10 are mapped to EJS indices by mapping class.
+  // The mapping class is per-game (FBNeo has per-game layouts). The card and the
+  // generated EJS_defaultControls must use the SAME mapping class.
+
+  const MAPPING_CLASSES = {
+    "fbneo-generic":        [0, 8, 1, 9, 11, 10, 13, 12, 15, 14],
+    "fbneo-street-fighter": [1, 9, 10, 0, 8, 11, 13, 12, 15, 14],
+    "mame-classic":         [0, 8, 1, 9, 10, 11, 12, 13, 14, 15],
+  };
+
+  const PAD_BY_LOGICAL = [
+    null,
+    { id: "BUTTON_1", label: "A" },
+    { id: "BUTTON_2", label: "B" },
+    { id: "BUTTON_3", label: "X" },
+    { id: "BUTTON_4", label: "Y" },
+    { id: "LEFT_TOP_SHOULDER", label: "L1" },
+    { id: "RIGHT_TOP_SHOULDER", label: "R1" },
+    { id: "RIGHT_BOTTOM_SHOULDER", label: "R2" },
+    { id: "LEFT_BOTTOM_SHOULDER", label: "L2" },
+    { id: "RIGHT_STICK", label: "R3" },
+    { id: "LEFT_STICK", label: "L3" },
+  ];
+
+  const KEYS_BY_PRESET = {
+    "gamepad":          ["j","k","l","u","i","o","","","",""],
+    "keyboard-default": ["j","k","l","u","i","o","","","",""],
+    "keyboard-wasd":    ["j","k","l","u","i","o","","","",""],
+    "keyboard-arrows":  ["z","x","c","a","s","d","","","",""],
+  };
 
   function cloneDefaults() {
     return {
@@ -154,9 +179,49 @@
     return Object.prototype.hasOwnProperty.call(PRESETS, name) ? name : "gamepad";
   }
 
-  function getControlsForPreset(name) {
+  function normalizeMappingClass(name) {
+    return Object.prototype.hasOwnProperty.call(MAPPING_CLASSES, name) ? name : "fbneo-generic";
+  }
+
+  function getMappingTable(mappingClass) {
+    return MAPPING_CLASSES[normalizeMappingClass(mappingClass)].slice();
+  }
+
+  function clearActionSlots(map) {
+    // Clear all indices that can be used as action buttons so class remapping
+    // never leaves a stale binding behind.
+    const indices = [0, 1, 8, 9, 10, 11, 12, 13, 14, 15];
+    for (const idx of indices) {
+      if (!map[idx]) map[idx] = { value: "" };
+      map[idx].value = "";
+      // Preserve value2 only as a placeholder; will be overwritten for mapped buttons.
+      delete map[idx].value2;
+    }
+  }
+
+  function applyActionMapping(map, presetName, mappingClass) {
+    const preset = normalizePresetName(presetName);
+    const cls = normalizeMappingClass(mappingClass);
+    const table = getMappingTable(cls);
+    const keys = KEYS_BY_PRESET[preset] || KEYS_BY_PRESET["gamepad"];
+    clearActionSlots(map);
+    for (let logical = 1; logical <= 10; logical++) {
+      const ejsIndex = table[logical - 1];
+      const pad = PAD_BY_LOGICAL[logical];
+      if (ejsIndex === undefined || !pad) continue;
+      if (!map[ejsIndex]) map[ejsIndex] = { value: "" };
+      map[ejsIndex].value = keys[logical - 1] || "";
+      map[ejsIndex].value2 = pad.id;
+    }
+    return map;
+  }
+
+  function getControlsForPreset(name, mappingClass) {
     const key = normalizePresetName(name);
     const p1 = PRESETS[key]();
+    // Default to generic for backward compat; callers can pass a per-game class.
+    const cls = normalizeMappingClass(mappingClass || "fbneo-generic");
+    applyActionMapping(p1, key, cls);
     // EJS_defaultControls structure: players 0-3
     return {
       0: p1,
@@ -164,6 +229,30 @@
       2: {},
       3: {},
     };
+  }
+
+  function buildActionBindings({ mappingClass, presetName, labels, buttons }) {
+    const cls = normalizeMappingClass(mappingClass || "fbneo-generic");
+    const preset = normalizePresetName(presetName);
+    const table = getMappingTable(cls);
+    const keys = KEYS_BY_PRESET[preset] || KEYS_BY_PRESET["gamepad"];
+    const count = typeof buttons === "number" && buttons >= 0 ? Math.min(buttons, 10) : 0;
+    const out = [];
+    for (let i = 1; i <= count; i++) {
+      const pad = PAD_BY_LOGICAL[i] || { id: "", label: "?" };
+      const ejsIndex = table[i - 1];
+      const label = (labels && labels[i - 1]) ? String(labels[i - 1]) : "";
+      out.push({
+        buttonNum: i,
+        ejsIndex,
+        key: keys[i - 1] || "",
+        padId: pad.id,
+        padLabel: pad.label,
+        label: label || `Button ${i}`,
+        labelIsGeneric: !(label && String(label).trim()),
+      });
+    }
+    return out;
   }
 
   // Human-readable labels for the UI (kept in sync with actual mapping).
@@ -204,12 +293,17 @@
 
   const api = {
     PRESETS: Object.keys(PRESETS),
+    MAPPING_CLASSES: Object.keys(MAPPING_CLASSES),
     normalizePresetName,
+    normalizeMappingClass,
+    getMappingTable,
     getControlsForPreset,
+    buildActionBindings,
     getPresetUi,
     getCoinStartForPreset,
     // exposed for tests
     _cloneDefaults: cloneDefaults,
+    _applyActionMapping: applyActionMapping,
   };
 
   if (typeof window !== "undefined") window.WWWMAMEControls = api;

@@ -81,7 +81,20 @@ For dev convenience, if `catalog.json` is missing, the app falls back to `source
 3. Click **Play**.
    - If you have placed your own legally obtained ROM at `./roms/<romFileName>` (for example `./roms/sf2ce.zip`), it will be loaded automatically.
    - Otherwise the app will prompt you to pick the ROM file manually.
-4. Use **Test Pad** and **Controls** for input mapping/help. In-game, EmulatorJS menu is available for remapping.
+4. Use **Test Pad** and **Key Presets** for input mapping/help. In-game, EmulatorJS menu is available for remapping.
+
+## Game controls card (loading screen)
+
+When a game is launched, a "How to play" card shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys before the ROM loads.
+
+- Control metadata is loaded from `data/game-controls.json` (if present) or `data/game-controls-overrides.json` (hand-authored fallback).
+- No Arcade Database bulk data is committed by default. To generate local metadata for personal use:
+
+```bash
+npm run build:controls -- --fetch-adb --out data/game-controls.json
+```
+
+`data/game-controls.json` is gitignored. Only commit bulk ADB-derived data if redistribution permission is confirmed.
 
 ### Local ROM folder (personal use)
 

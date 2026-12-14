@@ -5,6 +5,7 @@
 # Local ROMs (user-supplied; never commit ROM binaries)
 /roms/
 
-
-# Local metadata cache
+# Local caches / generated control metadata (may contain ADB-derived data)
 /.cache/
+/data/game-controls.json
+
