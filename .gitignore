@@ -5,7 +5,9 @@
 # Local ROMs (user-supplied; never commit ROM binaries)
 /roms/
 
-# Local caches / generated control metadata (may contain ADB-derived data)
+# Local caches (may contain ADB-derived data)
 /.cache/
-/data/game-controls.json
 
+
+# Generated MAME listxml dumps (large; fetch/build locally)
+/mame.xml
