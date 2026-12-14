@@ -94,7 +94,7 @@ The **Controls** view offers four presets: Gamepad, Arrows + ZXC, WASD + JKL, an
 
 ## Game controls card (loading screen)
 
-When a game is launched, a "How to play" card shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys before the ROM loads.
+When a game is launched, a "How to play" card shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys before the ROM loads. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, and places the direction keys around the joystick or directional pad.
 
 - Control metadata is loaded from `data/game-controls.json` (if present) or `data/game-controls-overrides.json` (hand-authored fallback).
 - No Arcade Database bulk data is committed by default. To generate local metadata for personal use:

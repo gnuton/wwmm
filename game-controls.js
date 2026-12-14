@@ -96,53 +96,58 @@
     return (badges || []).map((b) => `<span class="gc-badge gc-badge-${esc(b.tone||"muted")}">${esc(b.text)}</span>`).join("");
   }
 
-  function socketHtml(socket, state) {
-    if (state === "unknown") {
-      return `
-        <div class="gc-socket-wrap is-unknown" aria-label="Button ${socket.index} unknown">
-          <div class="gc-callout">
-            <div class="gc-key">KEY ?</div>
-            <div class="gc-pad">PAD ?</div>
-            <div class="gc-action">Not verified</div>
-          </div>
-          <div class="gc-arrow" aria-hidden="true"></div>
-          <div class="gc-socket is-empty"><span class="gc-socket-num">${socket.index}</span><span class="gc-socket-label">?</span></div>
-        </div>`;
-    }
-    if (!socket.active) {
-      return `
-        <div class="gc-socket-wrap is-empty" aria-hidden="true">
-          <div class="gc-callout gc-callout-empty">
-            <div class="gc-key muted">—</div>
-            <div class="gc-pad muted">—</div>
-            <div class="gc-action muted">Empty</div>
-          </div>
-          <div class="gc-arrow" aria-hidden="true"></div>
-          <div class="gc-socket is-empty"><span class="gc-socket-num">${socket.index}</span><span class="gc-socket-label">Empty</span></div>
-        </div>`;
-    }
-    const action = socket.label || `Button ${socket.index}`;
-    const key = socket.key ? String(socket.key).toUpperCase() : "—";
-    const pad = socket.padLabel || "—";
-    const short = socket.shortLabel || `B${socket.index}`;
-    return `
-      <div class="gc-socket-wrap is-active">
-        <div class="gc-callout">
-          <div class="gc-key"><span class="gc-k">KEY</span> <kbd>${esc(key)}</kbd></div>
-          <div class="gc-pad"><span class="gc-k">PAD</span> <span class="gc-padpill">${esc(pad)}</span></div>
-          <div class="gc-action" title="${esc(action)}">${esc(action)}</div>
+  function bindingHtml(binding) {
+    const hasKey = !!binding.key;
+    const hasPad = !!binding.padLabel;
+    if (!hasKey && !hasPad) return "";
+    return `<div class="gc-btn-bindings">
+      ${hasKey ? `<span class="gc-binding"><span class="gc-k">KEY</span><kbd>${esc(String(binding.key).toUpperCase())}</kbd></span>` : ""}
+      ${hasPad ? `<span class="gc-binding"><span class="gc-k">PAD</span><span class="gc-padpill">${esc(binding.padLabel)}</span></span>` : ""}
+    </div>`;
+  }
+
+  function arcadeButtonHtml(binding) {
+    const n = binding.buttonNum;
+    const label = binding.label || `Button ${n}`;
+    const short = binding.shortLabel || `B${n}`;
+    const color = ((n - 1) % 9) + 1;
+    const aria = `Button ${n}, ${label}${binding.key ? `, key ${String(binding.key).toUpperCase()}` : ""}${binding.padLabel ? `, pad ${binding.padLabel}` : ""}`;
+    return `<div class="gc-btn-wrap">
+      <div class="gc-btn gc-btn-${color}" role="img" aria-label="${esc(aria)}">
+        <span class="gc-btn-gloss" aria-hidden="true"></span>
+        <span class="gc-btn-num">${n}</span>
+        <span class="gc-btn-short">${esc(short)}</span>
+      </div>
+      <div class="gc-btn-label" title="${esc(label)}">${esc(label)}</div>
+      ${bindingHtml(binding)}
+    </div>`;
+  }
+
+  function buttonsPanelHtml(model) {
+    const bindings = model.actionBindings || [];
+    if (!bindings.length) return "";
+    const cols = Math.min(3, bindings.length);
+    const hasKey = bindings.some((b) => !!b.key);
+    const hasPad = bindings.some((b) => !!b.padLabel);
+    const badges = `${hasKey ? '<span class="gc-input-badge">KEY</span>' : ""}${hasPad ? '<span class="gc-input-badge">PAD</span>' : ""}`;
+    const gridStyle = `--cols:${cols}${cols < 3 ? `;max-width:${cols * 160}px;margin-inline:auto` : ""}`;
+    return `<div class="gc-buttons-col">
+      <div class="gc-panel-head">
+        <span class="gc-panel-label">Arcade action buttons</span>
+        <span class="gc-input-badges">${badges}</span>
+      </div>
+      <div class="gc-buttons-panel">
+        <div class="gc-buttons-grid" style="${gridStyle}">
+          ${bindings.map(arcadeButtonHtml).join("")}
         </div>
-        <div class="gc-arrow" aria-hidden="true"><span class="gc-arrow-stem"></span><span class="gc-arrow-head"></span></div>
-        <div class="gc-socket is-active" aria-label="Button ${socket.index}, key ${esc(key)}, pad ${esc(pad)}, ${esc(action)}">
-          <span class="gc-socket-num">${socket.index}</span>
-          <span class="gc-socket-label">${esc(short)}</span>
-        </div>
-      </div>`;
+      </div>
+    </div>`;
   }
 
   function movementHtml(model) {
     const m = model.movement || {};
-    const keys = (m.keys || []).map(k => `<kbd>${esc(k)}</kbd>`).join("");
+    const dirs = m.directions || {};
+    const keys = (m.keys || []).map((k) => `<kbd>${esc(k)}</kbd>`).join("");
     const icon = m.icon || "joystick";
     const icons = {
       joystick: "🕹️",
@@ -154,15 +159,40 @@
       unknown: "❔",
     };
     const sym = icons[icon] || "🕹️";
-    return `
-      <div class="gc-move">
-        <div class="gc-move-icon" aria-hidden="true">${sym}</div>
-        <div class="gc-move-body">
-          <div class="gc-move-title">${esc(m.label || "Movement")}</div>
-          <div class="gc-move-keys">${keys || '<span class="muted">Default</span>'}</div>
-          <div class="gc-move-note">${esc(m.note || "")}</div>
+    const input = m.input === "pad" ? "PAD" : "KEY";
+    const isStick = m.kind === "joystick" || m.kind === "only_buttons" || m.kind === "unknown";
+    let scene;
+    if (isStick) {
+      const dirKbd = (dir) => {
+        const fallback = dir === "up" ? "↑" : dir === "down" ? "↓" : dir === "left" ? "←" : "→";
+        return `<kbd>${esc(dirs[dir] || fallback)}</kbd>`;
+      };
+      scene = `<div class="gc-stick-scene ${m.kind === "only_buttons" ? "is-buttons" : ""}" aria-hidden="true">
+        <span class="gc-dir gc-dir-up">${dirKbd("up")}</span>
+        <span class="gc-dir gc-dir-left">${dirKbd("left")}</span>
+        <span class="gc-dir gc-dir-right">${dirKbd("right")}</span>
+        <span class="gc-dir gc-dir-down">${dirKbd("down")}</span>
+        <div class="gc-stick-plate">
+          <span class="gc-screw gc-screw-tl"></span><span class="gc-screw gc-screw-tr"></span>
+          <span class="gc-screw gc-screw-bl"></span><span class="gc-screw gc-screw-br"></span>
+          <div class="gc-stick-gate"><span class="gc-stick-boot"></span><span class="gc-stick-shaft"></span><span class="gc-stick-ball"></span></div>
+          <div class="gc-center-pad"></div>
         </div>
       </div>`;
+    } else {
+      scene = `<div class="gc-alt-control"><span class="gc-alt-icon" aria-hidden="true">${sym}</span><div class="gc-alt-title">${esc(m.label || "Movement")}</div><div class="gc-move-keys">${keys || '<span class="muted">Default</span>'}</div></div>`;
+    }
+    return `<div class="gc-move-panel">
+      <div class="gc-move-head">
+        <span class="gc-move-icon" aria-hidden="true">${sym}</span>
+        <div class="gc-move-text">
+          <div class="gc-move-title">${esc(m.label || "Movement")}</div>
+          <div class="gc-move-note">${esc(m.note || "")}</div>
+        </div>
+        <span class="gc-input-badge">${input}</span>
+      </div>
+      ${scene}
+    </div>`;
   }
 
   function renderCard(model, opts) {
@@ -171,15 +201,19 @@
     const showStart = mode === "preflight";
     const showLoading = mode === "loading";
     const title = model.title || "Game";
+    const hasButtons = (model.actionBindings || []).length > 0;
     const statusLine = model.state === "unknown"
-      ? "Action button count unavailable. Showing default movement and coin/start."
+      ? "Control metadata unavailable. Showing default movement and coin/start."
       : (model.state === "zero" ? "This game uses no action buttons." : `Action buttons for this game (P1).`);
-    const extra = (model.extraBindings || []).length > 0
-      ? `<div class="gc-extra">+${model.extraBindings.length} more: ${model.extraBindings.map(b => `<span class="gc-extra-item"><kbd>${esc((b.key||"?").toUpperCase())}</kbd> ${esc(b.label||("Button "+b.buttonNum))}</span>`).join("")}</div>`
-      : "";
-
-    const sockets = (model.sockets || []).map(s => socketHtml(s, model.state)).join("");
-    const notes = (model.notes || []).filter(Boolean).map(n => `<li>${esc(n)}</li>`).join("");
+    const coinStart = model.coinStart || { coinKey: "5", startKey: "1" };
+    const isPad = model.preset === "gamepad";
+    const coinRow = (label, padLabel, key) => `<div class="gc-coinstart-row">
+      <span class="gc-k">${esc(label)}</span>
+      ${isPad ? `<span class="gc-k">PAD</span><span class="gc-padpill">${esc(padLabel)}</span>` : ""}
+      <span class="gc-k">KEY</span><kbd>${esc(key)}</kbd>
+    </div>`;
+    const buttons = buttonsPanelHtml(model);
+    const notes = (model.notes || []).filter(Boolean).map((n) => `<li>${esc(n)}</li>`).join("");
 
     return `
       <div class="gc-card" data-mode="${esc(mode)}">
@@ -190,31 +224,20 @@
             <div class="gc-badges">${badgeHtml(model.badges)}</div>
           </div>
           <div class="gc-head-right">
-            <div class="gc-coinstart"><span class="gc-k">Coin</span> <kbd>5</kbd> <span class="muted">·</span> <span class="gc-k">Start</span> <kbd>1</kbd></div>
+            <div class="gc-coinstart">
+              ${coinRow("Coin", "Select", coinStart.coinKey || "5")}
+              ${coinRow("Start", "Start", coinStart.startKey || "1")}
+            </div>
           </div>
         </div>
 
         <p class="gc-status-line">${esc(statusLine)}</p>
 
-        <div class="gc-layout">
+        <div class="gc-layout${hasButtons ? "" : " is-solo"}">
           <div class="gc-stick-col">
             ${movementHtml(model)}
-            <div class="gc-stick-figure" aria-hidden="true">
-              <div class="gc-stick-base">
-                <div class="gc-stick-shaft"></div>
-                <div class="gc-stick-ball"></div>
-              </div>
-              <div class="gc-stick-label">Arcade stick</div>
-            </div>
           </div>
-
-          <div class="gc-buttons-col">
-            <div class="gc-panel-label">Action buttons (fixed layout)</div>
-            <div class="gc-sockets" role="list" aria-label="Action buttons">
-              ${sockets}
-            </div>
-            ${extra}
-          </div>
+          ${buttons}
         </div>
 
         ${notes ? `<ul class="gc-notes">${notes}</ul>` : ""}

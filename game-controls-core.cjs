@@ -29,10 +29,10 @@
   };
 
   const MOVEMENT_BY_PRESET = {
-    "gamepad":          { label: "D-Pad / Left Stick", keys: ["↑","↓","←","→"] },
-    "keyboard-default": { label: "Arrow keys", keys: ["↑","↓","←","→"] },
-    "keyboard-wasd":    { label: "WASD", keys: ["W","A","S","D"] },
-    "keyboard-arrows":  { label: "Arrow keys", keys: ["↑","↓","←","→"] },
+    "gamepad":          { label: "D-Pad / Left Stick", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "pad" },
+    "keyboard-default": { label: "Arrow keys", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
+    "keyboard-wasd":    { label: "WASD", keys: ["W","A","S","D"], directions: { up: "W", left: "A", down: "S", right: "D" }, input: "key" },
+    "keyboard-arrows":  { label: "Arrow keys", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
   };
 
   const PRIMARY_CONTROL_OVERRIDES = {
@@ -233,14 +233,17 @@
       const pad = PAD_BY_LOGICAL[i] || { id: "", label: "?" };
       const ejsIndex = table[i - 1];
       const label = (labels && labels[i - 1]) ? String(labels[i - 1]) : "";
+      const labelText = label || `Button ${i}`;
+      const generic = !(label && String(label).trim()) || /^button\s+\d+$/i.test(labelText);
       out.push({
         buttonNum: i,
         ejsIndex,
         key: keys[i - 1] || "",
         padId: pad.id,
         padLabel: pad.label,
-        label: label || `Button ${i}`,
-        labelIsGeneric: !(label && String(label).trim()),
+        label: labelText,
+        shortLabel: generic ? `B${i}` : shortActionLabel(labelText, i),
+        labelIsGeneric: generic,
       });
     }
     return out;
@@ -291,7 +294,7 @@
       note = move.label;
       icon = "joystick";
     }
-    return { kind, label, note, icon, keys: move.keys, moveLabel: move.label, ways, diagonal };
+    return { kind, label, note, icon, keys: move.keys, directions: move.directions, input: move.input, moveLabel: move.label, ways, diagonal };
   }
 
   function buildDisplayModel({ game, controlsEntry, presetName }) {
@@ -353,11 +356,11 @@
     const words = cleaned.split(" ").filter(Boolean);
     if (!words.length) return `B${n}`;
     // Prefer initials for long multi-word labels.
-    if (cleaned.length > 10 && words.length > 1) {
+    if (cleaned.length > 8 && words.length > 1) {
       const initials = words.slice(0, 3).map((w) => w[0]).join("").toUpperCase();
       if (initials.length >= 2) return initials;
     }
-    return cleaned.length > 10 ? cleaned.slice(0, 10) : cleaned;
+    return cleaned.length > 8 ? cleaned.slice(0, 8) : cleaned;
   }
 
   function buildBadges({ state, buttons, entry, movement, mappingConfidence, mappingClass }) {
