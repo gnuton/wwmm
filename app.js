@@ -6,13 +6,11 @@
     try { return window.localStorage; } catch (_) { return null; }
   }
 
-  const wheelEl = $("#wheel");
-  const wheelEyebrowEl = $("#wheel-eyebrow");
-  const breadcrumbEl = $("#menu-breadcrumb");
   const wheelLiveEl = $("#wheel-live");
   const searchInput = $("#search-input");
   const countEl = $("#result-count");
   const statusEl = $("#catalog-status");
+  const previewNoteEl = $("#preview-note");
   const playBtn = $("#play-btn");
   const playInput = $("#play-rom-input");
   const pickLabel = $("#pick-rom-label");
@@ -20,44 +18,26 @@
     ? (pickLabel.getAttribute("title") || "Pick a local ROM file manually")
     : "Pick a local ROM file manually";
 
-  const preview = {
-    title: $("#preview-title"),
-    system: $("#preview-system"),
-    meta: $("#preview-meta"),
-    desc: $("#preview-desc"),
-    maker: $("#preview-maker"),
-    year: $("#preview-year"),
-    rom: $("#preview-rom"),
-    status: $("#preview-status"),
-    logo: $("#preview-logo"),
-    sub: $("#preview-sub"),
-    bg: $("#preview-bg"),
-    note: $("#preview-note"),
-    img: $("#preview-image"),
-    shot: $("#preview-shot"),
-    artFallback: $("#preview-art-fallback"),
-  };
+  const APPEARANCE_STORAGE_KEY = "wwwmame.appearance.v1";
 
   let currentSnapshot = null;
   let controller = null;
-  let wheelView = null;
+  let stageView = null;
   let menuInput = null;
   let registry = null;
   let pendingPickerGame = null;
   let launchAttemptToken = 0;
+
+  function setStatus(text) {
+    if (statusEl) statusEl.textContent = text;
+  }
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
   }
 
   function initials(title) {
-    return title.split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 3).map(w => w[0]).join("").toUpperCase().slice(0, 4) || "ARC";
-  }
-
-  function colorFor(id) {
-    let h = 0;
-    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
-    return `radial-gradient(circle at 70% 25%, hsla(${h}, 90%, 65%, .28), transparent 38%), radial-gradient(circle at 20% 80%, hsla(${(h+60)%360}, 90%, 65%, .20), transparent 35%)`;
+    return String(title || "").split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 3).map(w => w[0]).join("").toUpperCase().slice(0, 4) || "ARC";
   }
 
   function getSelectedGame() {
@@ -106,7 +86,7 @@
   function launchAttemptIsCurrent(attempt, prepared) {
     if (attempt !== launchAttemptToken) return false;
     if (!selectionMatchesPrepared(prepared)) {
-      statusEl.textContent = "Selection changed. Launch cancelled.";
+      setStatus("Selection changed. Launch cancelled.");
       return false;
     }
     return true;
@@ -212,67 +192,29 @@
     return g.developer || g.manufacturer || "—";
   }
 
-  function formatButtonsControl(g) {
-    if (!g) return "—";
-    const control = typeof g.control === "string" ? g.control.trim() : "";
-    const raw = g.buttons;
-    let buttons = "";
-    if (raw !== null && raw !== undefined && raw !== "") {
-      if (typeof raw === "number" && Number.isFinite(raw)) {
-        buttons = raw === 1 ? "1 button" : `${raw} buttons`;
-      } else {
-        const s = String(raw).trim();
-        if (s) {
-          const n = Number(s);
-          if (Number.isFinite(n) && String(n) === s) buttons = n === 1 ? "1 button" : `${n} buttons`;
-          else buttons = s;
-        }
-      }
-    }
-    if (buttons && control) {
-      if (control.toLowerCase().includes(buttons.toLowerCase())) return control;
-      return `${buttons} · ${control}`;
-    }
-    return buttons || control || "—";
+  function isSearchSnapshot(snapshot) {
+    if (!snapshot) return false;
+    const wheel = snapshot.wheel || {};
+    return !!(snapshot.level === "search" || snapshot.isSearch || snapshot.searching || wheel.level === "search");
   }
 
-  function renderBreadcrumb(snapshot) {
-    if (!breadcrumbEl) return;
-    const crumbs = snapshot && Array.isArray(snapshot.breadcrumb) ? snapshot.breadcrumb : [];
-    while (breadcrumbEl.firstChild) breadcrumbEl.removeChild(breadcrumbEl.firstChild);
-    if (crumbs.length === 0) {
-      breadcrumbEl.hidden = true;
-      return;
+  function resolvePlatformLabel(snapshot, item) {
+    const wheel = snapshot && snapshot.wheel ? snapshot.wheel : {};
+    const raw = (item && ((typeof item.platformLabel === "string" && item.platformLabel)
+      || (typeof item.label === "string" && item.label)))
+      || (typeof wheel.platformLabel === "string" && wheel.platformLabel)
+      || (typeof wheel.eyebrow === "string" && wheel.eyebrow)
+      || "";
+    let label = String(raw).trim();
+    if (window.StageView && typeof window.StageView.platformDisplayLabel === "function") {
+      try {
+        const display = window.StageView.platformDisplayLabel(label);
+        if (typeof display === "string" && display.trim() !== "") return display.trim();
+      } catch (_) { /* fall through */ }
     }
-    breadcrumbEl.hidden = false;
-    crumbs.forEach((crumb, index) => {
-      if (index > 0) {
-        const sep = document.createElement("span");
-        sep.className = "crumb-sep";
-        sep.setAttribute("aria-hidden", "true");
-        sep.textContent = "›";
-        breadcrumbEl.appendChild(sep);
-      }
-      const label = crumb && crumb.label !== undefined && crumb.label !== null ? String(crumb.label) : "";
-      const path = crumb && typeof crumb.path === "string" ? crumb.path : null;
-      const isCurrent = index === crumbs.length - 1 || path === null;
-      if (isCurrent) {
-        const span = document.createElement("span");
-        span.className = "is-current";
-        span.setAttribute("aria-current", "page");
-        span.textContent = label;
-        breadcrumbEl.appendChild(span);
-      } else {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = label;
-        btn.addEventListener("click", () => {
-          if (controller) controller.goTo(path);
-          if (wheelView) wheelView.focus();
-        });
-        breadcrumbEl.appendChild(btn);
-      }
-    });
+    if (!label) return "Arcade";
+    const last = label.split(" / ").pop().trim() || label;
+    return last.toLowerCase() === "mame" ? "MAME" : last;
   }
 
   function updateLiveAnnouncement(snapshot) {
@@ -281,190 +223,74 @@
     if (transition === "init") return;
     const items = snapshot && Array.isArray(snapshot.items) ? snapshot.items : [];
     const count = items.length;
-    const wheel = snapshot && snapshot.wheel ? snapshot.wheel : {};
-    const eyebrow = typeof wheel.eyebrow === "string" && wheel.eyebrow.trim() !== "" ? wheel.eyebrow.trim() : "Library";
-    const title = typeof wheel.title === "string" ? wheel.title.trim() : "";
     const selectedItem = snapshot && snapshot.selectedItem ? snapshot.selectedItem : null;
-    const isSearch = !!(snapshot && (snapshot.isSearch || snapshot.searching || snapshot.level === "search" || wheel.level === "search"));
-    const totalCount = snapshot && Number.isFinite(snapshot.searchTotal)
-      ? Math.max(0, Math.floor(snapshot.searchTotal))
-      : count;
-    const searchTruncated = isSearch && ((snapshot && snapshot.searchTruncated === true) || totalCount > count);
+    const selectedIndex = snapshot && Number.isInteger(snapshot.selectedIndex) && snapshot.selectedIndex >= 0
+      ? snapshot.selectedIndex
+      : 0;
+    const searchMode = isSearchSnapshot(snapshot);
     let text = "";
     if (count === 0) {
-      if (isSearch) {
+      if (searchMode) {
         const query = snapshot && typeof snapshot.query === "string" ? snapshot.query.trim() : "";
         text = `No games match "${query}".`;
       } else {
         text = "No items.";
       }
+    } else if (searchMode) {
+      const query = snapshot && typeof snapshot.query === "string" ? snapshot.query.trim() : "";
+      const totalCount = snapshot && Number.isFinite(snapshot.searchTotal)
+        ? Math.max(0, Math.floor(snapshot.searchTotal))
+        : count;
+      const truncated = !!(snapshot && snapshot.searchTruncated === true) || totalCount > count;
+      const title = selectedItem
+        ? String(selectedItem.label !== undefined && selectedItem.label !== null
+          ? selectedItem.label
+          : (selectedItem.title || selectedItem.key || ""))
+        : "";
+      const suffix = truncated ? ` of ${totalCount}` : "";
+      text = `Search "${query}". ${title}. ${selectedIndex + 1} of ${count} results${suffix}.`;
     } else {
-      const selectedIndex = snapshot && Number.isInteger(snapshot.selectedIndex) && snapshot.selectedIndex >= 0
-        ? snapshot.selectedIndex
-        : 0;
+      const wheel = snapshot && snapshot.wheel ? snapshot.wheel : {};
+      const level = snapshot && typeof snapshot.level === "string" && snapshot.level
+        ? snapshot.level
+        : (typeof wheel.level === "string" ? wheel.level : "");
+      const platform = resolvePlatformLabel(snapshot, selectedItem);
       const label = selectedItem
-        ? (selectedItem.label !== undefined && selectedItem.label !== null
-          ? String(selectedItem.label)
-          : String(selectedItem.title || selectedItem.key || ""))
+        ? String(selectedItem.label !== undefined && selectedItem.label !== null
+          ? selectedItem.label
+          : (selectedItem.title || selectedItem.key || ""))
         : "";
-      const meta = selectedItem && selectedItem.kind === "category" && selectedItem.meta
-        ? String(selectedItem.meta)
-        : "";
-      const truncationNote = searchTruncated ? ` ${count} of ${totalCount} results.` : "";
-      if (transition === "move" || transition === "hop") {
-        text = `${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.${truncationNote}`;
+      if (level === "platform") {
+        const meta = selectedItem && selectedItem.meta ? String(selectedItem.meta) : "";
+        text = `Let's play ${platform}.${meta ? " " + meta + "." : ""} Press Enter to choose a letter.`;
+      } else if (level === "letter") {
+        const gameCount = selectedItem && Number.isFinite(selectedItem.gameCount)
+          ? selectedItem.gameCount
+          : 0;
+        text = `Let's play ${platform}, ${label}. ${pluralize(gameCount, "game", "games")}. Press Enter to choose a game.`;
       } else {
-        const head = eyebrow && title ? `${eyebrow} — ${title}` : (title || eyebrow);
-        text = `${head}. ${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.${truncationNote}`;
+        const letter = (selectedItem && typeof selectedItem.bucket === "string" && selectedItem.bucket)
+          || (typeof wheel.bucket === "string" && wheel.bucket)
+          || "";
+        const parts = [`Let's play ${platform}`];
+        if (letter) parts.push(letter);
+        parts.push(label);
+        text = `${parts.join(", ")}. ${selectedIndex + 1} of ${pluralize(count, "game", "games")}. Press Enter to play.`;
       }
     }
     if (!text) return;
     if (wheelLiveEl.textContent !== text) wheelLiveEl.textContent = text;
   }
 
-  function renderGamePreview(item) {
-    const g = item && item.game ? item.game : {};
-    let launchInfo = null;
-    try {
-      launchInfo = prepareGameLaunch(g).info;
-    } catch (_) {
-      launchInfo = null;
-    }
-    const platformId = launchInfo ? launchInfo.platform.id : canonicalPlatformId(item, g);
-    const resolvedCore = launchInfo
-      ? launchInfo.core
-      : (typeof g.core === "string" && g.core.trim() ? g.core.trim().toLowerCase() : "");
-    const resolvedRomFileName = launchInfo
-      ? launchInfo.romFileName
-      : (typeof g.romFileName === "string" ? g.romFileName.trim() : "");
-    preview.title.textContent = g.title;
-    preview.system.textContent = `${(platformId || "mame").toUpperCase()} / ${(resolvedCore || "—").toUpperCase()}`;
-    const dev = displayDeveloper(g);
-    const buttonsControl = formatButtonsControl(g);
-    const metaBits = [dev !== "—" ? dev : g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", buttonsControl !== "—" ? buttonsControl : null, resolvedRomFileName].filter(Boolean);
-    preview.meta.textContent = metaBits.join("  •  ");
-    preview.desc.textContent = g.description || "Load your own legally obtained ROM file to play.";
-    preview.maker.textContent = dev;
-    preview.year.textContent = g.year ? String(g.year) : "—";
-    preview.rom.textContent = [resolvedRomFileName, resolvedCore].filter(Boolean).join(" / ") || "—";
-    preview.status.textContent = [g.genre || null, g.players ? `${g.players} players` : null, buttonsControl !== "—" ? buttonsControl : null].filter(Boolean).join(" • ") || g.status || "—";
-    preview.logo.textContent = initials(g.title);
-    preview.sub.textContent = dev !== "—" ? dev : "Arcade";
-    preview.bg.style.background = colorFor(g.id || g.title);
-    const img = g.image || (platformId === "mame" && g.id
-      ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(g.id)}/ingame`
-      : "");
-    setPreviewImage(img, g.title);
-    let sourceHint;
-    if (g.romUrl) {
-      sourceHint = "configured web source";
-    } else if (launchInfo && launchInfo.localUrls.length > 0) {
-      sourceHint = launchInfo.localUrls.join(" or ");
-    } else {
-      sourceHint = `./roms/${resolvedRomFileName || "<rom>.zip"}`;
-    }
-    preview.note.textContent = g.romUrl
-      ? `Selected: ${g.title}. Play will try the ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`
-      : `Selected: ${g.title}. Play will try ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`;
-    setGameActionsEnabled(true);
-    setPickerAcceptForGame(item, g);
-  }
-
-  function renderCategoryPreview(item, snapshot) {
-    const levelKey = snapshot && snapshot.level === "platform"
-      ? "platform"
-      : (snapshot && snapshot.level === "letter" ? "letter" : "category");
-    const levelLabel = levelKey === "platform" ? "Platform" : (levelKey === "letter" ? "Letter" : "Category");
-    const gameCount = Number.isFinite(item.gameCount) ? Math.max(0, Math.floor(item.gameCount)) : 0;
-    const countLabel = pluralize(gameCount, "game", "games");
-    const label = item.label !== undefined && item.label !== null ? String(item.label) : "";
-    const isHash = item.key === "#" || item.bucket === "#" || item.label === "#";
-    const platformLabel = (snapshot && snapshot.wheel && (snapshot.wheel.platformLabel || snapshot.wheel.eyebrow))
-      || item.platformLabel
-      || "";
-    const categoryMeta = item.meta || countLabel;
-    const metaParts = [];
-    if (levelKey === "letter" && platformLabel) metaParts.push(platformLabel);
-    if (categoryMeta) metaParts.push(categoryMeta);
-
-    preview.system.textContent = `${levelLabel.toUpperCase()} / ${gameCount} ${gameCount === 1 ? "GAME" : "GAMES"}`;
-    preview.title.textContent = label;
-    preview.meta.textContent = metaParts.join("  •  ");
-    if (isHash) {
-      preview.desc.textContent = `Browse ${countLabel} under # — titles under # begin with a number or symbol.`;
-    } else if (levelKey === "platform") {
-      preview.desc.textContent = `Browse ${countLabel} in ${label}.`;
-    } else if (platformLabel) {
-      preview.desc.textContent = `Browse ${countLabel} under ${label} in ${platformLabel}.`;
-    } else {
-      preview.desc.textContent = `Browse ${countLabel} under ${label}.`;
-    }
-    preview.maker.textContent = "—";
-    preview.year.textContent = "—";
-    preview.rom.textContent = "—";
-    preview.status.textContent = "—";
-    preview.logo.textContent = isHash ? "#" : initials(label);
-    preview.sub.textContent = levelLabel;
-    preview.bg.style.background = colorFor(`${item.key || ""}${(snapshot && snapshot.wheelPath) || ""}`);
-    setPreviewImage("", "");
-    preview.note.textContent = `Press Enter or gamepad A to open ${label} and browse its ${countLabel}.`;
-    setGameActionsEnabled(false);
-    setPickerAcceptForGame(null, null);
-  }
-
-  function renderEmptyPreview(snapshot) {
-    const wheel = snapshot && snapshot.wheel ? snapshot.wheel : {};
-    const query = snapshot && typeof snapshot.query === "string" ? snapshot.query.trim() : "";
-    const isSearchEmpty = !!(snapshot && (snapshot.isSearch || snapshot.searching || snapshot.level === "search" || wheel.level === "search"));
-    preview.maker.textContent = "—";
-    preview.year.textContent = "—";
-    preview.rom.textContent = "—";
-    preview.status.textContent = "—";
-    if (isSearchEmpty) {
-      preview.system.textContent = "SEARCH / 0 RESULTS";
-      preview.title.textContent = "No games found";
-      preview.meta.textContent = query ? `Search: "${query}"` : "Search";
-      preview.desc.textContent = query
-        ? `No games match "${query}". Try a different title, developer, platform, or year.`
-        : "No games match your search. Try a different title, developer, platform, or year.";
-      preview.logo.textContent = "0";
-      preview.sub.textContent = "Search";
-      preview.bg.style.background = colorFor(`search${(snapshot && snapshot.wheelPath) || ""}`);
-      preview.note.textContent = "Clear or change the search to see games again.";
-    } else {
-      preview.system.textContent = "LIBRARY";
-      preview.title.textContent = "Library is empty";
-      preview.meta.textContent = "";
-      preview.desc.textContent = "No catalog entries are available. Check that the catalog loaded and reload the page.";
-      preview.logo.textContent = "ARC";
-      preview.sub.textContent = "Library";
-      preview.bg.style.background = colorFor(`library${(snapshot && snapshot.wheelPath) || ""}`);
-      preview.note.textContent = "No games are available to play.";
-    }
-    setPreviewImage("", "");
-    setGameActionsEnabled(false);
-    setPickerAcceptForGame(null, null);
-  }
-
   function renderMenu(snapshot) {
     if (!snapshot) return;
-    if (wheelView) wheelView.render(snapshot);
-
-    const wheel = snapshot.wheel || {};
-    if (wheelEyebrowEl) {
-      wheelEyebrowEl.textContent = typeof wheel.eyebrow === "string" && wheel.eyebrow.trim() !== ""
-        ? wheel.eyebrow
-        : "Library";
-    }
-
-    renderBreadcrumb(snapshot);
+    if (stageView && typeof stageView.render === "function") stageView.render(snapshot);
 
     const items = Array.isArray(snapshot.items) ? snapshot.items : [];
     if (countEl) {
-      if (snapshot.level === "search" || snapshot.isSearch || snapshot.searching) {
+      if (isSearchSnapshot(snapshot)) {
         const total = Number.isFinite(snapshot.searchTotal) ? snapshot.searchTotal : items.length;
-        const truncated = snapshot.searchTruncated === true
-          || (Number.isFinite(total) && total > items.length);
+        const truncated = snapshot.searchTruncated === true || (Number.isFinite(total) && total > items.length);
         countEl.textContent = formatResultCount("search", items.length, total, truncated);
       } else {
         countEl.textContent = formatResultCount(snapshot.level, items.length);
@@ -474,38 +300,20 @@
     updateLiveAnnouncement(snapshot);
 
     const item = snapshot.selectedItem || null;
-    if (!item) {
-      renderEmptyPreview(snapshot);
-    } else if (item.kind === "game") {
-      renderGamePreview(item);
-    } else if (item.kind === "category") {
-      renderCategoryPreview(item, snapshot);
-    } else {
-      renderEmptyPreview(snapshot);
+    const isGame = !!(item && item.kind === "game");
+    setGameActionsEnabled(isGame);
+    if (isGame) setPickerAcceptForGame(item, item.game);
+    else setPickerAcceptForGame(null, null);
+    if (previewNoteEl) {
+      if (isGame) {
+        const g = item.game || {};
+        previewNoteEl.textContent = g.romUrl
+          ? "No ROMs bundled — Play uses the configured web source, or pick your own ROM file."
+          : "No ROMs bundled — Play checks the local ROM folder, or pick your own ROM file.";
+      } else {
+        previewNoteEl.textContent = "No ROMs bundled. Use files you own.";
+      }
     }
-  }
-
-  function setPreviewImage(url, alt) {
-    const img = preview.img;
-    const shot = preview.shot;
-    const fallback = preview.artFallback;
-    if (!url) {
-      img.hidden = true;
-      img.removeAttribute("src");
-      shot.hidden = true;
-      shot.removeAttribute("src");
-      fallback.hidden = false;
-      return;
-    }
-    fallback.hidden = true;
-    img.hidden = false;
-    img.alt = alt || "";
-    img.src = url;
-    img.onerror = () => { img.hidden = true; img.removeAttribute("src"); fallback.hidden = false; };
-    shot.hidden = false;
-    shot.alt = alt || "";
-    shot.src = url;
-    shot.onerror = () => { shot.hidden = true; shot.removeAttribute("src"); };
   }
 
   function launchPreparedGame(preparedGame, file) {
@@ -514,7 +322,7 @@
     try {
       Player.launch(preparedGame, file);
     } catch (error) {
-      statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
+      setStatus(`Cannot launch ${title}: ${launchErrorMessage(error)}`);
       console.error(error);
     }
   }
@@ -535,7 +343,7 @@
     try {
       prepared = prepareGameLaunch(g);
     } catch (error) {
-      statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
+      setStatus(`Cannot launch ${title}: ${launchErrorMessage(error)}`);
       console.error(error);
       return;
     }
@@ -545,21 +353,21 @@
 
     // Web ROM source (same pattern as the original SF2 page): pass URL directly to EmulatorJS.
     if (g.romUrl) {
-      statusEl.textContent = `Loading ${title}…`;
+      setStatus(`Loading ${title}…`);
       Player.launch(launchGame, g.romUrl);
       return;
     }
 
     // Local ROM file (user-supplied, served from the platform's configured ROM dirs): check then load.
     if (!launchAttemptIsCurrent(attempt, prepared)) return;
-    statusEl.textContent = `Looking for local ROM (${info.romFileName})…`;
+    setStatus(`Looking for local ROM (${info.romFileName})…`);
     for (const localUrl of info.localUrls) {
       if (!launchAttemptIsCurrent(attempt, prepared)) return;
       try {
         const res = await fetch(localUrl, { method: "HEAD", cache: "no-store" });
         if (!launchAttemptIsCurrent(attempt, prepared)) return;
         if (res.ok) {
-          statusEl.textContent = `Loading ROM: ${localUrl}`;
+          setStatus(`Loading ROM: ${localUrl}`);
           Player.launch(launchGame, localUrl);
           return;
         }
@@ -567,7 +375,7 @@
           const res2 = await fetch(localUrl, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
           if (!launchAttemptIsCurrent(attempt, prepared)) return;
           if (res2.ok || res2.status === 206) {
-            statusEl.textContent = `Loading ROM: ${localUrl}`;
+            setStatus(`Loading ROM: ${localUrl}`);
             Player.launch(launchGame, localUrl);
             return;
           }
@@ -579,7 +387,7 @@
     }
 
     if (!launchAttemptIsCurrent(attempt, prepared)) return;
-    statusEl.textContent = `No local ROM found at ${info.localUrls.join(" or ")}. Choose your own ${info.romFileName} file.`;
+    setStatus(`No local ROM found at ${info.localUrls.join(" or ")}. Choose your own ${info.romFileName} file.`);
     if (playInput && !playInput.disabled) {
       pendingPickerGame = launchGame;
       playInput.click();
@@ -594,27 +402,33 @@
   }
 
   function bindInput() {
-    searchInput.addEventListener("input", () => {
-      if (controller) controller.setSearch(searchInput.value);
-    });
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        if (controller) controller.setSearch(searchInput.value);
+      });
+    }
 
-    playBtn.addEventListener("click", () => { tryAutoPlay(); });
+    if (playBtn) {
+      playBtn.addEventListener("click", () => { tryAutoPlay(); });
+    }
 
-    playInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      const preparedGame = pendingPickerGame;
-      pendingPickerGame = null;
-      if (file && preparedGame) {
-        launchAttemptToken += 1;
-        launchPreparedGame(preparedGame, file);
-      }
-      playInput.value = "";
-    });
+    if (playInput) {
+      playInput.addEventListener("change", (e) => {
+        const file = e.target && e.target.files && e.target.files[0];
+        const preparedGame = pendingPickerGame;
+        pendingPickerGame = null;
+        if (file && preparedGame) {
+          launchAttemptToken += 1;
+          launchPreparedGame(preparedGame, file);
+        }
+        playInput.value = "";
+      });
 
-    playInput.addEventListener("cancel", () => {
-      pendingPickerGame = null;
-      playInput.value = "";
-    });
+      playInput.addEventListener("cancel", () => {
+        pendingPickerGame = null;
+        playInput.value = "";
+      });
+    }
 
     if (pickLabel) {
       pickLabel.addEventListener("click", (event) => {
@@ -643,7 +457,7 @@
         } catch (error) {
           event.preventDefault();
           event.stopPropagation();
-          statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
+          setStatus(`Cannot launch ${title}: ${launchErrorMessage(error)}`);
           console.error(error);
           return;
         }
@@ -654,28 +468,44 @@
   }
 
   function bindHelp() {
-    const panel = $("#help-panel");
-    if (!panel) return;
+    const settingsView = $("#settings-view");
+    const controlsRoot = $("#settings-controls") || settingsView;
     const controls = window.WWWMAMEControls;
-    if (!controls) {
-      console.error("Control presets unavailable");
-      return;
+    const noopHandle = { refresh() {}, start() {}, stop() {} };
+    if (!controlsRoot || !controls) {
+      if (!controls) console.error("Control presets unavailable");
+      window.ControlPresets = {
+        getActive: () => {
+          try {
+            if (controls && typeof controls.readStoredPreset === "function") {
+              return controls.readStoredPreset(getStorage());
+            }
+          } catch (_) { /* ignore */ }
+          return "gamepad";
+        },
+        refresh: noopHandle.refresh,
+        start: noopHandle.start,
+        stop: noopHandle.stop,
+      };
+      return noopHandle;
     }
 
-    const tabsEl = $("#control-config-tabs");
-    const tabpanel = $("#controls-tabpanel");
-    const keyboardVisual = $("#keyboard-visual");
-    const visualImg = $("#controls-visual-img");
-    const gamepadLive = $("#gamepad-live-status");
-    const referenceEl = $("#controls-reference");
-    const noteEl = $("#controls-note");
-    const activeStatusEl = $("#preset-active-status");
-    const applyBtn = $("#preset-apply-btn");
-    const closeBtn = $("#close-help");
-    const tabs = Array.from(panel.querySelectorAll(".config-tab[data-config]"));
+    function isOpen() {
+      return !!(settingsView && !settingsView.hidden);
+    }
+
+    const tabsEl = controlsRoot.querySelector("#control-config-tabs");
+    const tabpanel = controlsRoot.querySelector("#controls-tabpanel");
+    const keyboardVisual = controlsRoot.querySelector("#keyboard-visual");
+    const visualImg = controlsRoot.querySelector("#controls-visual-img");
+    const gamepadLive = controlsRoot.querySelector("#gamepad-live-status");
+    const referenceEl = controlsRoot.querySelector("#controls-reference");
+    const noteEl = controlsRoot.querySelector("#controls-note");
+    const activeStatusEl = controlsRoot.querySelector("#preset-active-status");
+    const applyBtn = controlsRoot.querySelector("#preset-apply-btn");
+    const tabs = Array.from(controlsRoot.querySelectorAll(".config-tab[data-config]"));
 
     let previewPreset = controls.readStoredPreset(getStorage());
-    let lastFocused = null;
     let gamepadRaf = null;
     let storageWarning = "";
 
@@ -845,9 +675,9 @@
     }
 
     function updateGamepadStatus() {
-      if (panel.hidden || previewPreset !== "gamepad") return;
+      if (!isOpen() || previewPreset !== "gamepad") return;
       const gp = getPad();
-      const line = $("#pad-status-line");
+      const line = controlsRoot.querySelector("#pad-status-line");
       if (line) {
         const text = gp
           ? `Gamepad: <strong>${escapeHtml(gp.id || "connected")}</strong>`
@@ -866,7 +696,7 @@
         const axes = gp.axes || [];
         if (Math.abs(axes[0] || 0) > 0.5 || Math.abs(axes[1] || 0) > 0.5) pressed.add("stick");
       }
-      panel.querySelectorAll("[data-pad]").forEach((el) => {
+      controlsRoot.querySelectorAll("[data-pad]").forEach((el) => {
         if (el.classList.contains("pad-chip") || el.tagName === "KBD") {
           el.classList.toggle("is-pressed", pressed.has(el.dataset.pad));
         }
@@ -874,7 +704,7 @@
     }
 
     function pollGamepad() {
-      if (panel.hidden || previewPreset !== "gamepad") {
+      if (!isOpen() || previewPreset !== "gamepad") {
         gamepadRaf = null;
         return;
       }
@@ -883,7 +713,7 @@
     }
 
     function startGamepadPolling() {
-      if (gamepadRaf || panel.hidden || previewPreset !== "gamepad") return;
+      if (gamepadRaf || !isOpen() || previewPreset !== "gamepad") return;
       gamepadRaf = requestAnimationFrame(pollGamepad);
     }
 
@@ -892,18 +722,19 @@
         cancelAnimationFrame(gamepadRaf);
         gamepadRaf = null;
       }
-      panel.querySelectorAll("[data-pad]").forEach((el) => el.classList.remove("is-pressed"));
+      controlsRoot.querySelectorAll("[data-pad]").forEach((el) => el.classList.remove("is-pressed"));
     }
 
     function clearPressed() {
-      panel.querySelectorAll(".is-pressed").forEach((el) => el.classList.remove("is-pressed"));
+      controlsRoot.querySelectorAll(".is-pressed").forEach((el) => el.classList.remove("is-pressed"));
     }
 
     function highlightFromEvent(event, pressed) {
-      if (panel.hidden) return false;
+      if (!isOpen()) return false;
       const key = controls.normalizeEventKey(event.key);
       let matched = false;
-      panel.querySelectorAll(`[data-key="${CSS.escape(key)}"]`).forEach((el) => {
+      const selector = `[data-key="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(key) : String(key).replace(/["\\]/g, "\\$&")}"]`;
+      controlsRoot.querySelectorAll(selector).forEach((el) => {
         if (el.classList.contains("kb-key") && !el.classList.contains("is-mapped")) return;
         el.classList.toggle("is-pressed", pressed);
         matched = true;
@@ -973,73 +804,43 @@
       }
     }
 
-    function trapFocus(event) {
-      const nodes = Array.from(panel.querySelectorAll('button:not([disabled]), [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'))
-        .filter((el) => el.offsetParent !== null);
-      if (!nodes.length) return;
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
     function onDocumentKeyDown(event) {
-      if (panel.hidden) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-        return;
-      }
-      if (event.key === "Tab") {
-        trapFocus(event);
-        return;
-      }
+      if (!isOpen()) return;
+      if (event.key === "Escape") return;
+      if (event.key === "Tab") return;
       if (tabsEl && tabsEl.contains(document.activeElement) && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
         return;
       }
-      const tag = document.activeElement && document.activeElement.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable)) return;
+      const active = document.activeElement;
+      const tag = active && active.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (active && active.isContentEditable)) return;
       const matched = highlightFromEvent(event, true);
-      const scrollRegion = document.activeElement === tabpanel || tag === "SUMMARY";
+      const scrollRegion = active === tabpanel || tag === "SUMMARY";
       if (matched && !scrollRegion && tag !== "BUTTON" && (event.key.startsWith("Arrow") || event.key === " ")) {
         event.preventDefault();
       }
     }
 
     function onDocumentKeyUp(event) {
-      if (!panel.hidden) highlightFromEvent(event, false);
+      if (isOpen()) highlightFromEvent(event, false);
     }
 
-    function open() {
-      if (window.Player && typeof window.Player.pauseForOverlay === "function") {
-        window.Player.pauseForOverlay("controls");
-      }
-      if (!$("#testpad-panel").hidden) $("#close-testpad").click();
-      lastFocused = document.activeElement;
+    function refresh() {
       previewPreset = controls.readStoredPreset(getStorage());
       storageWarning = "";
-      panel.hidden = false;
       syncUI();
-      if (closeBtn) closeBtn.focus({ preventScroll: true });
     }
 
-    function close() {
-      if (panel.hidden) return;
-      panel.hidden = true;
+    function start() {
+      previewPreset = controls.readStoredPreset(getStorage());
+      storageWarning = "";
+      syncUI();
+      if (previewPreset === "gamepad") startGamepadPolling();
+    }
+
+    function stop() {
       stopGamepadPolling();
       clearPressed();
-      if (window.Player && typeof window.Player.resumeFromOverlay === "function") {
-        window.Player.resumeFromOverlay("controls");
-      }
-      if (lastFocused && typeof lastFocused.focus === "function") {
-        lastFocused.focus({ preventScroll: true });
-      }
-      lastFocused = null;
     }
 
     tabs.forEach((tab) => {
@@ -1071,26 +872,21 @@
       });
     }
 
-    if (closeBtn) closeBtn.addEventListener("click", close);
-    panel.addEventListener("click", (event) => {
-      if (event.target === panel) close();
-    });
-    const topControlsBtn = $("#controls-btn");
-    if (topControlsBtn) topControlsBtn.addEventListener("click", open);
-    const playerControlsBtn = $("#player-controls-btn");
-    if (playerControlsBtn) playerControlsBtn.addEventListener("click", open);
-
     document.addEventListener("keydown", onDocumentKeyDown);
     document.addEventListener("keyup", onDocumentKeyUp);
     window.addEventListener("blur", clearPressed);
 
     window.ControlPresets = {
       getActive: () => controls.readStoredPreset(getStorage()),
-      open,
+      refresh,
+      start,
+      stop,
     };
 
     // Initial sync while hidden so the first open is instant.
     syncUI();
+
+    return { refresh, start, stop };
   }
 
   function getPad() {
@@ -1100,102 +896,524 @@
   }
 
   function bindTestpad() {
-    const panel = $("#testpad-panel");
-    const status = $("#testpad-status");
-    const dot = $("#testpad-stick-dot");
-    const ax0 = $("#testpad-ax0"), ax1 = $("#testpad-ax1"), dpad = $("#testpad-dpad");
+    const settingsView = $("#settings-view");
+    const section = $("#settings-testpad") || settingsView;
+    const status = section ? section.querySelector("#testpad-status") : null;
+    const dot = section ? section.querySelector("#testpad-stick-dot") : null;
+    const ax0 = section ? section.querySelector("#testpad-ax0") : null;
+    const ax1 = section ? section.querySelector("#testpad-ax1") : null;
+    const dpad = section ? section.querySelector("#testpad-dpad") : null;
     let raf = null;
+    let active = false;
+
+    function isOpen() {
+      return !!(active && section && settingsView && !settingsView.hidden);
+    }
+
     function renderPad() {
-      if (panel.hidden) { raf = null; return; }
+      raf = null;
+      if (!isOpen()) return;
       const gp = getPad();
-      status.textContent = gp ? `Connected: ${gp.id}` : "No gamepad detected. Press any button.";
-      status.style.color = gp ? "#d8d2c7" : "#ffcc66";
-      panel.querySelectorAll(".testpad-btn[data-idx]").forEach((b) => {
-        const i = Number(b.dataset.idx); b.classList.toggle("is-pressed", !!(gp && gp.buttons[i] && gp.buttons[i].pressed));
-      });
-      const x = gp?.axes?.[0] || 0, y = gp?.axes?.[1] || 0;
-      ax0.textContent = x.toFixed(2); ax1.textContent = y.toFixed(2);
-      dot.style.left = (50 + Math.max(-1,Math.min(1,x))*35) + "%";
-      dot.style.top = (50 + Math.max(-1,Math.min(1,y))*35) + "%";
-      const dirs = []; if (gp?.buttons?.[12]?.pressed) dirs.push("Up"); if (gp?.buttons?.[13]?.pressed) dirs.push("Down"); if (gp?.buttons?.[14]?.pressed) dirs.push("Left"); if (gp?.buttons?.[15]?.pressed) dirs.push("Right");
-      dpad.textContent = dirs.join("+") || "—";
+      if (status) {
+        status.textContent = gp ? `Connected: ${gp.id}` : "No gamepad detected. Press any button.";
+        status.style.color = gp ? "#d8d2c7" : "#ffcc66";
+      }
+      if (section) {
+        section.querySelectorAll(".testpad-btn[data-idx]").forEach((b) => {
+          const i = Number(b.dataset.idx);
+          b.classList.toggle("is-pressed", !!(gp && gp.buttons && gp.buttons[i] && gp.buttons[i].pressed));
+        });
+      }
+      const x = (gp && gp.axes && gp.axes[0]) || 0;
+      const y = (gp && gp.axes && gp.axes[1]) || 0;
+      if (ax0) ax0.textContent = x.toFixed(2);
+      if (ax1) ax1.textContent = y.toFixed(2);
+      if (dot) {
+        dot.style.left = (50 + Math.max(-1, Math.min(1, x)) * 35) + "%";
+        dot.style.top = (50 + Math.max(-1, Math.min(1, y)) * 35) + "%";
+      }
+      const dirs = [];
+      if (gp && gp.buttons) {
+        if (gp.buttons[12] && gp.buttons[12].pressed) dirs.push("Up");
+        if (gp.buttons[13] && gp.buttons[13].pressed) dirs.push("Down");
+        if (gp.buttons[14] && gp.buttons[14].pressed) dirs.push("Left");
+        if (gp.buttons[15] && gp.buttons[15].pressed) dirs.push("Right");
+      }
+      if (dpad) dpad.textContent = dirs.join("+") || "—";
       raf = requestAnimationFrame(renderPad);
     }
+
+    function start() {
+      active = true;
+      if (!isOpen() || raf) return;
+      raf = requestAnimationFrame(renderPad);
+    }
+
+    function stop() {
+      active = false;
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = null;
+      }
+    }
+
+    return { start, stop };
+  }
+
+  function defaultAppearance() {
+    let reduceMotion = false;
+    try {
+      reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (_) {
+      reduceMotion = false;
+    }
+    return {
+      version: 1,
+      reduceMotion,
+      sceneMotion: true,
+      scanlines: true,
+    };
+  }
+
+  function normalizeAppearancePrefs(raw, defaults) {
+    const base = defaults || defaultAppearance();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.version !== 1) return null;
+    return {
+      version: 1,
+      reduceMotion: typeof raw.reduceMotion === "boolean" ? raw.reduceMotion : base.reduceMotion,
+      sceneMotion: typeof raw.sceneMotion === "boolean" ? raw.sceneMotion : base.sceneMotion,
+      scanlines: typeof raw.scanlines === "boolean" ? raw.scanlines : base.scanlines,
+    };
+  }
+
+  function readStoredAppearance() {
+    const defaults = defaultAppearance();
+    let parsed = null;
+    try {
+      const storage = getStorage();
+      const raw = storage && typeof storage.getItem === "function"
+        ? storage.getItem(APPEARANCE_STORAGE_KEY)
+        : null;
+      if (typeof raw === "string" && raw !== "") parsed = JSON.parse(raw);
+    } catch (_) {
+      parsed = null;
+    }
+    const prefs = normalizeAppearancePrefs(parsed, defaults);
+    if (prefs) return { prefs, saved: true };
+    return { prefs: defaults, saved: false };
+  }
+
+  function writeStoredAppearance(prefs) {
+    try {
+      const storage = getStorage();
+      if (!storage || typeof storage.setItem !== "function") return false;
+      storage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({
+        version: 1,
+        reduceMotion: !!prefs.reduceMotion,
+        sceneMotion: !!prefs.sceneMotion,
+        scanlines: !!prefs.scanlines,
+      }));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyAppearance(prefs) {
+    const root = document.documentElement;
+    if (!root) return;
+    if (root.dataset) {
+      root.dataset.motion = prefs.reduceMotion ? "reduce" : "full";
+      root.dataset.sceneMotion = prefs.sceneMotion ? "on" : "off";
+      root.dataset.scanlines = prefs.scanlines ? "on" : "off";
+    } else if (typeof root.setAttribute === "function") {
+      root.setAttribute("data-motion", prefs.reduceMotion ? "reduce" : "full");
+      root.setAttribute("data-scene-motion", prefs.sceneMotion ? "on" : "off");
+      root.setAttribute("data-scanlines", prefs.scanlines ? "on" : "off");
+    }
+  }
+
+  function bindSettings(handles) {
+    const opts = handles && typeof handles === "object" ? handles : {};
+    const helpHandle = opts.helpHandle || null;
+    const testpadHandle = opts.testpadHandle || null;
+
+    const settingsView = $("#settings-view");
+    const settingsBackBtn = $("#settings-back-btn");
+    const settingsBtn = $("#settings-btn");
+    const launcher = $("#launcher");
+    const playerView = $("#player-view");
+    const playerControlsBtn = $("#player-controls-btn");
+    const playerTestpadBtn = $("#player-testpad-btn");
+    const motionCheckbox = $("#setting-motion");
+    const sceneMotionCheckbox = $("#setting-scene-motion");
+    const scanlinesCheckbox = $("#setting-scanlines");
+
+    const loadedAppearance = readStoredAppearance();
+    const appearance = loadedAppearance.prefs;
+    let appearanceSaved = loadedAppearance.saved;
     let lastFocused = null;
-    function trapFocus(e) {
-      const nodes = Array.from(panel.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
-        .filter((el) => el.offsetParent !== null);
-      if (!nodes.length) return;
+
+    function syncAppearanceControls() {
+      if (motionCheckbox) motionCheckbox.checked = !!appearance.reduceMotion;
+      if (sceneMotionCheckbox) sceneMotionCheckbox.checked = !!appearance.sceneMotion;
+      if (scanlinesCheckbox) scanlinesCheckbox.checked = !!appearance.scanlines;
+    }
+
+    function updateAppearance() {
+      appearanceSaved = true;
+      applyAppearance(appearance);
+      syncAppearanceControls();
+      writeStoredAppearance(appearance);
+    }
+
+    applyAppearance(appearance);
+    syncAppearanceControls();
+
+    if (motionCheckbox) {
+      motionCheckbox.addEventListener("change", () => {
+        appearance.reduceMotion = !!motionCheckbox.checked;
+        updateAppearance();
+      });
+    }
+    if (sceneMotionCheckbox) {
+      sceneMotionCheckbox.addEventListener("change", () => {
+        appearance.sceneMotion = !!sceneMotionCheckbox.checked;
+        updateAppearance();
+      });
+    }
+    if (scanlinesCheckbox) {
+      scanlinesCheckbox.addEventListener("change", () => {
+        appearance.scanlines = !!scanlinesCheckbox.checked;
+        updateAppearance();
+      });
+    }
+
+    try {
+      if (window.matchMedia) {
+        const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (mq) {
+          const onMotionChange = (event) => {
+            if (appearanceSaved) return;
+            appearance.reduceMotion = !!(event && typeof event.matches === "boolean" ? event.matches : mq.matches);
+            applyAppearance(appearance);
+            syncAppearanceControls();
+          };
+          if (typeof mq.addEventListener === "function") mq.addEventListener("change", onMotionChange);
+          else if (typeof mq.addListener === "function") mq.addListener(onMotionChange);
+        }
+      }
+    } catch (_) { /* ignore */ }
+
+    function isSettingsOpen() {
+      return !!(settingsView && !settingsView.hidden);
+    }
+
+    function normalizeSectionId(value) {
+      let s = typeof value === "string" ? value.trim() : "";
+      if (!s) return "";
+      if (s.charAt(0) === "#") s = s.slice(1);
+      if (!s) return "";
+      if (s.indexOf("settings-") !== 0) s = "settings-" + s;
+      return s;
+    }
+
+    function getSectionElement(target) {
+      if (!settingsView) return null;
+      const id = normalizeSectionId(target);
+      if (!id) return null;
+      const el = document.getElementById(id);
+      if (el && settingsView.contains(el)) return el;
+      return null;
+    }
+
+    function navButtons() {
+      if (!settingsView) return [];
+      return Array.from(settingsView.querySelectorAll("[data-settings-target]"));
+    }
+
+    function navTargetId(btn) {
+      if (!btn) return "";
+      const raw = btn.dataset
+        ? btn.dataset.settingsTarget
+        : (typeof btn.getAttribute === "function" ? btn.getAttribute("data-settings-target") : "");
+      return normalizeSectionId(raw);
+    }
+
+    function setActiveNav(sectionId) {
+      navButtons().forEach((btn) => {
+        const match = !!sectionId && navTargetId(btn) === sectionId;
+        if (match) btn.setAttribute("aria-current", "true");
+        else btn.removeAttribute("aria-current");
+      });
+    }
+
+    function scrollToSection(sectionEl) {
+      if (!settingsView || !sectionEl) return;
+      const behavior = appearance.reduceMotion ? "auto" : "smooth";
+      const isTop = sectionEl.id === "settings-controls" || !sectionEl.previousElementSibling;
+      if (isTop) {
+        try { settingsView.scrollTop = 0; } catch (_) { /* ignore */ }
+        return;
+      }
+      try {
+        sectionEl.scrollIntoView({ behavior, block: "start" });
+      } catch (_) {
+        try { sectionEl.scrollIntoView(); } catch (_) { /* ignore */ }
+      }
+    }
+
+    function activateSection(name, shouldScroll) {
+      if (!settingsView) return null;
+      let sectionEl = getSectionElement(name);
+      if (!sectionEl) sectionEl = getSectionElement("controls");
+      const id = sectionEl ? sectionEl.id : "";
+      setActiveNav(id);
+      if (sectionEl && shouldScroll) scrollToSection(sectionEl);
+      return sectionEl;
+    }
+
+    function openSettings(options) {
+      if (!settingsView) return;
+      const o = options && typeof options === "object" ? options : {};
+      const fromPlayer = !!o.fromPlayer;
+      const section = typeof o.section === "string" && o.section.trim() ? o.section.trim() : "controls";
+      if (!settingsView.hidden) {
+        activateSection(section, true);
+        return;
+      }
+
+      lastFocused = document.activeElement;
+      settingsView.hidden = false;
+
+      if (launcher) {
+        try { if ("inert" in launcher) launcher.inert = true; } catch (_) { /* ignore */ }
+      }
+      const playerVisible = !!(playerView && !playerView.hidden);
+      if (playerVisible && playerView) {
+        try { if ("inert" in playerView) playerView.inert = true; } catch (_) { /* ignore */ }
+      }
+      if (window.Player && typeof window.Player.pauseForOverlay === "function" && (playerVisible || fromPlayer)) {
+        try { window.Player.pauseForOverlay("settings"); } catch (_) { /* ignore */ }
+      }
+
+      if (settingsView.dataset) settingsView.dataset.origin = fromPlayer ? "player" : "launcher";
+      if (settingsBackBtn) {
+        settingsBackBtn.textContent = (fromPlayer || playerVisible) ? "← Back to game" : "← Back";
+      }
+
+      if (helpHandle) {
+        if (typeof helpHandle.refresh === "function") helpHandle.refresh();
+        if (typeof helpHandle.start === "function") helpHandle.start();
+      }
+      if (testpadHandle && typeof testpadHandle.start === "function") testpadHandle.start();
+
+      activateSection(section, true);
+
+      if (settingsBackBtn) {
+        try { settingsBackBtn.focus({ preventScroll: true }); } catch (_) {
+          try { settingsBackBtn.focus(); } catch (_) { /* ignore */ }
+        }
+      }
+    }
+
+    function closeSettings() {
+      if (!settingsView || settingsView.hidden) return;
+      if (helpHandle && typeof helpHandle.stop === "function") helpHandle.stop();
+      if (testpadHandle && typeof testpadHandle.stop === "function") testpadHandle.stop();
+
+      const origin = settingsView.dataset ? settingsView.dataset.origin : "";
+      settingsView.hidden = true;
+
+      if (launcher) {
+        try { launcher.inert = false; } catch (_) { /* ignore */ }
+      }
+      if (playerView) {
+        try { playerView.inert = false; } catch (_) { /* ignore */ }
+      }
+      const playerVisible = !!(playerView && !playerView.hidden);
+      if (playerVisible || origin === "player") {
+        if (window.Player && typeof window.Player.resumeFromOverlay === "function") {
+          try { window.Player.resumeFromOverlay("settings"); } catch (_) { /* ignore */ }
+        }
+      }
+
+      const target = lastFocused;
+      lastFocused = null;
+      if (target && (target.isConnected === undefined || target.isConnected) && typeof target.focus === "function") {
+        try { target.focus({ preventScroll: true }); } catch (_) {
+          try { target.focus(); } catch (_) { /* ignore */ }
+        }
+      }
+    }
+
+    function focusableInSettings() {
+      if (!settingsView) return [];
+      const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+      return Array.from(settingsView.querySelectorAll(selector)).filter((el) => {
+        if (!el || el.hidden) return false;
+        if (el.closest && el.closest("[hidden]")) return false;
+        if (el.getAttribute && el.getAttribute("aria-hidden") === "true") return false;
+        if (typeof el.getClientRects === "function") {
+          try {
+            if (el.getClientRects().length === 0) return false;
+          } catch (_) { /* ignore */ }
+        }
+        return true;
+      });
+    }
+
+    function onSettingsKeyDown(event) {
+      if (!isSettingsOpen()) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (typeof event.stopPropagation === "function") event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+        closeSettings();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const nodes = focusableInSettings();
+      if (!nodes.length) {
+        event.preventDefault();
+        return;
+      }
       const first = nodes[0];
       const last = nodes[nodes.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      const active = document.activeElement;
+      const inside = !!(active && settingsView.contains(active));
+      if (event.shiftKey) {
+        if (!inside || active === first) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-    function open() {
-      if (window.Player && typeof window.Player.pauseForOverlay === "function") window.Player.pauseForOverlay("testpad");
-      if (!$("#help-panel").hidden) $("#close-help").click();
-      lastFocused = document.activeElement;
-      panel.hidden = false;
-      if (!raf) raf = requestAnimationFrame(renderPad);
-      $("#close-testpad").focus({ preventScroll: true });
+
+    if (settingsView) {
+      navButtons().forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset
+            ? btn.dataset.settingsTarget
+            : (typeof btn.getAttribute === "function" ? btn.getAttribute("data-settings-target") : "");
+          activateSection(target, true);
+        });
+      });
+      document.addEventListener("keydown", onSettingsKeyDown);
     }
-    function close() {
-      if (panel.hidden) return;
-      panel.hidden = true;
-      if (raf) { cancelAnimationFrame(raf); raf = null; }
-      if (window.Player && typeof window.Player.resumeFromOverlay === "function") window.Player.resumeFromOverlay("testpad");
-      if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus({ preventScroll: true });
-      lastFocused = null;
+
+    if (settingsBtn) settingsBtn.addEventListener("click", () => openSettings({}));
+    if (settingsBackBtn) settingsBackBtn.addEventListener("click", closeSettings);
+    if (playerControlsBtn) {
+      playerControlsBtn.addEventListener("click", () => openSettings({ section: "controls", fromPlayer: true }));
     }
-    $("#testpad-btn").addEventListener("click", open);
-    const pt = $("#player-testpad-btn"); if (pt) pt.addEventListener("click", open);
-    $("#close-testpad").addEventListener("click", close);
-    panel.addEventListener("click", (e) => { if (e.target === panel) close(); });
-    document.addEventListener("keydown", (e) => {
-      if (panel.hidden) return;
-      if (e.key === "Escape") { e.preventDefault(); close(); return; }
-      if (e.key === "Tab") trapFocus(e);
-    });
+    if (playerTestpadBtn) {
+      playerTestpadBtn.addEventListener("click", () => openSettings({ section: "testpad", fromPlayer: true }));
+    }
   }
 
   function bindPWA() {
     let deferred = null;
     const btn = $("#install-btn");
-    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
-    btn.addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; btn.hidden = true; });
-    if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferred = e;
+      if (btn) btn.hidden = false;
+    });
+    if (btn) {
+      btn.addEventListener("click", async () => {
+        if (!deferred) return;
+        const event = deferred;
+        deferred = null;
+        try { event.prompt(); } catch (_) { /* ignore */ }
+        try { await event.userChoice; } catch (_) { /* ignore */ }
+        btn.hidden = true;
+      });
+    }
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
   }
 
   function isMenuBlocked() {
     const playerView = $("#player-view");
     const launcher = $("#launcher");
-    const helpPanel = $("#help-panel");
-    const testpadPanel = $("#testpad-panel");
+    const settingsView = $("#settings-view");
+    const gameControlsOverlay = $("#game-controls-overlay");
     if (playerView && !playerView.hidden) return true;
     if (launcher && launcher.hidden) return true;
-    if (helpPanel && !helpPanel.hidden) return true;
-    if (testpadPanel && !testpadPanel.hidden) return true;
+    if (settingsView && !settingsView.hidden) return true;
+    if (gameControlsOverlay && !gameControlsOverlay.hidden) return true;
     return false;
+  }
+
+  function createStageView() {
+    const api = window.StageView;
+    if (!api || typeof api.createStageView !== "function") return null;
+    const launcher = $("#launcher");
+    const stage = $("#stage");
+    const root = launcher || stage;
+    if (!root) return null;
+    try {
+      return api.createStageView({
+        root,
+        stage,
+        heroImage: "assets/arcade-hero.webp",
+        onSelect: (key) => {
+          if (controller) controller.selectKey(key);
+        },
+        onActivate: () => {
+          if (controller) controller.activate();
+        },
+        onStep: (delta) => {
+          if (controller) controller.moveBy(delta);
+        },
+        onGoTo: (path) => {
+          if (!controller) return;
+          const result = controller.goTo(path);
+          if (result && stageView && typeof stageView.focus === "function") stageView.focus();
+        },
+      });
+    } catch (error) {
+      console.error("Stage view unavailable", error);
+      return null;
+    }
+  }
+
+  function updateCatalogMeta(entries) {
+    const metaEl = $("#settings-catalog-meta");
+    if (!metaEl) return;
+    const count = Array.isArray(entries) ? entries.length : 0;
+    let platformCount = 0;
+    try {
+      if (registry && typeof registry.list === "function") {
+        const list = registry.list();
+        platformCount = Array.isArray(list) ? list.length : 0;
+      }
+    } catch (_) { /* ignore */ }
+    metaEl.textContent = `${count.toLocaleString()} ${count === 1 ? "game" : "games"} · ${platformCount.toLocaleString()} ${platformCount === 1 ? "platform" : "platforms"} · catalog loaded`;
   }
 
   async function init() {
     setGameActionsEnabled(false);
     bindInput();
-    bindHelp();
-    bindTestpad();
+    const helpHandle = bindHelp();
+    const testpadHandle = bindTestpad();
+    bindSettings({ helpHandle, testpadHandle });
     bindPWA();
     try {
       await Catalog.load();
       registry = window.PlatformRegistry.getCurrent();
       if (!registry) throw new Error("Platform registry is unavailable");
-      const model = MenuModel.buildMenu({ entries: Catalog.getAll(), registry });
+      const entries = typeof Catalog.getAll === "function" ? Catalog.getAll() : [];
+      const model = MenuModel.buildMenu({ entries, registry });
       const store = MenuStore.createStore(MenuStore.getDefaultStorage());
-      wheelView = WheelView.createWheelView({
-        stage: wheelEl,
-        onSelect: (key) => controller.selectKey(key),
-        onActivate: () => controller.activate(),
-        onStep: (delta) => controller.moveBy(delta),
-      });
+      stageView = createStageView();
       controller = MenuController.createMenuController({
         model,
         store,
@@ -1205,7 +1423,7 @@
         },
         onLaunch: (game) => tryAutoPlay(game),
         onSearchChange: (value) => {
-          if (searchInput.value !== value) searchInput.value = value;
+          if (searchInput && searchInput.value !== value) searchInput.value = value;
         },
       });
       currentSnapshot = controller.getSnapshot();
@@ -1213,12 +1431,15 @@
       menuInput = MenuInput.createMenuInput({
         controller,
         searchInput,
-        focusTarget: () => wheelView.focus(),
+        focusTarget: () => {
+          if (stageView && typeof stageView.focus === "function") stageView.focus();
+        },
         isBlocked: isMenuBlocked,
       });
-      statusEl.textContent = "Catalog loaded. ↑/↓ move · ←/→ hop · Enter open/play · Esc back · F1 search. Play tries a configured remote ROM first, otherwise the platform's local ROM dirs — or use Pick ROM file.";
+      updateCatalogMeta(entries);
+      setStatus("");
     } catch (e) {
-      statusEl.textContent = `Catalog load failed: ${e.message || e}`;
+      setStatus(`Catalog load failed: ${e.message || e}`);
       console.error(e);
     }
   }
