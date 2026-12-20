@@ -1,6 +1,6 @@
 # Arcade Launcher (Web)
 
-A static single-page **MAME/arcade web launcher** built around EmulatorJS. It uses a HyperSpin-style circular multi-level wheel: Platform (Arcade/MAME, plus future platforms) → Letter (`#`, A–Z; only non-empty buckets) → Game. It supports cross-platform search, category/game previews, breadcrumb navigation, remembered selections, and reload/return restoration.
+A static single-page **MAME/arcade web launcher** built around EmulatorJS. The main screen is a full-bleed cinematic stage built around one live sentence: `Let's play MAME` → `Let's play MAME, S` → `Let's play MAME, S, Street Fighter II' Champion Edition`. Platforms, letters, and neighbouring games are bare typography rather than boxed lists. Selecting a game crossfades the background to its arcade artwork and shows an in-game monitor. A separate **Settings** page holds control presets, emulator options, controller testing, appearance toggles, install, and credits. Cross-platform search, remembered selections, and reload/return restoration are preserved.
 
 ## Legal / data policy
 
@@ -13,24 +13,27 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. It us
 
 ## What’s in the repo
 
-- `index.html` - app shell (launcher + player views)
-- `styles.css` - UI styles
-- `app.js` - menu glue: previews, breadcrumbs, game actions, and Controls/Test Pad modal wiring
+- `index.html` - app shell (launcher stage, settings page, player view)
+- `styles.css` - self-hosted fonts, visual tokens, stage scene, settings, player and controls styling
+- `app.js` - launcher glue: stage rendering, live announcements, game actions, Settings page wiring, and Controls/Test Pad integration
+- `stage-view.js` - typographic sentence stage, text rails/neighbours, scene crossfades, monitor artwork, and pointer/wheel gestures
 - `player.js` - platform-aware EmulatorJS bootstrap/player lifecycle (core and ROM URL resolution, preflight/how-to-play card)
 - `catalog.js` - loads `platforms.json` and `catalog.json` (dev fallback to `sources.allowlist.json`), normalizes entries, registry lookup/filter
 - `platforms.json` - platform registry data (currently Arcade/MAME; extend for future platforms)
 - `platform-registry.cjs` - validates platform definitions, aliases, allowed cores, ROM extensions, and local ROM directories
-- `menu-model.js` - builds Platform → Letter → Game wheels and the cross-platform search index
+- `menu-model.js` - builds Platform → Letter → Game menus and the cross-platform search index
 - `menu-store.js` - persists menu path/selection in `localStorage`
-- `menu-controller.js` - wheel navigation state (move/hop/open/back/search/restore)
+- `menu-controller.js` - menu navigation state (move/hop/open/back/search/restore)
 - `menu-input.js` - keyboard/gamepad input router (held-key repeat, deadzone, edge detection)
-- `wheel-view.js` - circular wheel rendering and pointer/touch/mouse-wheel interaction
+- `assets/fonts/` - self-hosted **Anybody Variable** and **JetBrains Mono Variable** Latin subsets with their SIL Open Font License files
+- `assets/arcade-hero.webp`, `assets/arcade-hero-960.webp` - landing-stage arcade photograph (Moo Lens on Pexels; see credits below)
+- `scripts/test-stage-view.mjs` - unit tests for sentence/platform/meta helpers and artwork selection
 - `controls.cjs`, `game-controls-core.cjs`, `game-controls.js` - in-game control presets and MAME how-to-play metadata/card
 - `sources.allowlist.json` - small, auditable legal allowlist/config used by build script
 - `scripts/build-catalog.mjs` - validates platforms/allowlist, optionally traces HF metadata, emits `catalog.json` + `catalog.trace.json`
 - `catalog.json` / `catalog.trace.json` - generated catalog metadata (publishable; no ROMs)
 - `data/game-controls.json`, `data/game-controls-overrides.json` - MAME control metadata and curated overrides
-- `scripts/test-*.mjs` - Node test suites for controls, platform registry, catalog build/loader, menu model/store/controller/input, and wheel view (run with `npm test`)
+- `scripts/test-*.mjs` - Node test suites for controls, platform registry, catalog build/loader, menu model/store/controller/input, and the sentence stage view (run with `npm test`)
 - `.github/workflows/catalog.yml` - catalog rebuild Action (push triggers + manual dispatch)
 - `sw.js`, `manifest.webmanifest` - PWA/service-worker assets
 
@@ -90,28 +93,31 @@ For dev convenience, if `catalog.json` is missing, the app falls back to `source
 
 ### Browsing and controls
 
-The wheel has three levels: Platform → Letter (`#` plus A–Z, only non-empty) → Game. A breadcrumb shows the current path and lets you jump back to an ancestor; the preview pane shows counts for platform/letter categories or metadata/actions for games. Category selections disable **Play** and **Pick ROM file…**; selecting a game enables them.
+The stage has three levels: Platform → Letter (`#` plus A–Z, only non-empty) → Game. The sentence grows with each choice; completed tokens remain clickable as breadcrumbs, and the active token is the hero. Letters appear as a plain-text alphabet rail and games show previous/next ghost titles. There are no boxed wheel items or preview cards. Selecting a game crossfades the background to its title artwork and shows an in-game monitor, metadata, **Play**, and **Pick ROM file…**. Category selections hide the game actions.
+
+The **Settings** view (top-right `Settings`) contains the controls preset reference, appearance switches (reduce motion, background motion, CRT texture), the live controller test pad, install-app action, and credits/legal notes. Settings open as a full page from the launcher and as an overlay above a running game from the player HUD.
 
 Launcher controls (mouse, touch, keyboard, and gamepad):
 
 | Action | Keyboard | Gamepad | Pointer / touch |
 | --- | --- | --- | --- |
 | Move circularly | Up/Down or W/S (hold repeats) | D-pad / left stick vertical | Mouse wheel, drag/swipe vertically |
-| Hop | Left/Right or A/D (hold repeats) | D-pad / left stick horizontal | — |
-| Open / play | Enter or Space | A or Start | Click item to select; click selected item again to open/play |
-| Back | Esc or Backspace | B | Click breadcrumb |
-| Focus search | F1 or `/` | RB (right bumper) | Click search box |
+| Hop | Left/Right or A/D (hold repeats) | D-pad / left stick horizontal | Swipe horizontally |
+| Open / play | Enter or Space | A or Start | Click the active token, a rail/neighbour item, or **Play** |
+| Back | Esc or Backspace | B | Click a completed token in the sentence |
+| Focus search | F1 or `/` | RB (right bumper) | Click the search field |
 
-- On a game wheel, hop jumps to the first game in the previous/next non-empty letter and syncs the parent letter (no-op if the platform has only one letter). On platform, letter, and search wheels, hop pages through items.
+- On a game, hop jumps to the first game in the previous/next non-empty letter and syncs the parent letter (no-op if the platform has only one letter). On platform, letter, and search levels, hop pages through items.
+- Selecting a game crossfades the background and shows its in-game screenshot in the monitor. Game data is read from the catalog; missing optional metadata is omitted cleanly.
 - Launching a game shows the preflight "How to play" card; choose **Start playing** to load EmulatorJS and the ROM.
 - The current path and per-level selections are saved in `localStorage`. Reloading, or returning after a launched game, restores the last selected path/game.
-- Opening the **Controls** or **Test Pad** modal blocks wheel keyboard/gamepad input until closed.
+- Opening Settings blocks launcher keyboard/gamepad input until it is closed. **Esc** or the back control closes Settings and restores focus.
 
 ### Search
 
 Typing in the search box searches across all platforms (title, developer/manufacturer, year, ID/gameKey, tags, and platform names), ranked by title match. Search returns up to the first 250 ranked matches; when more match, the UI reports `N of total results` (for example `250 of 1646 results`) in the result count and live announcement. Use Up/Down (or gamepad) to move through results and Enter/A to launch the selected game.
 
-- **Esc** (or gamepad B) clears the query and returns focus to the wheel, restoring the prior wheel and its selection. The next Esc backs out of the restored wheel.
+- **Esc** (or gamepad B) clears the query and returns focus to the stage, restoring the prior menu and its selection. The next Esc backs out of the restored menu.
 - Launching from search — Enter/A, or **Play** / **Pick ROM file…** — also clears the search and navigates the menu to that game's real Platform → Letter → Game path, so returning to the library restores that path rather than the search view.
 
 ### Local ROMs and launch order
@@ -134,10 +140,11 @@ roms/
 
 ## Control presets
 
-The **Controls** view offers four presets: Gamepad, Arrows + ZXC, WASD + JKL, and Arrows + JKL.
+The **Controls** section of Settings offers four presets: Gamepad, Arrows + ZXC, WASD + JKL, and Arrows + JKL.
 
 - Tabs preview a preset; **Use this preset** saves it. The choice is applied when the next game launches.
-- Keyboard labels assume US QWERTY. Press keys or gamepad buttons in the view to test them; mapped keys light up.
+- Keyboard labels assume US QWERTY. Press keys or gamepad buttons in the view to test them; mapped keys light up. The in-game player HUD **Controls** button opens the same Settings Controls section as an overlay above the game and pauses play while it is open.
+- **Test Pad** moved from the launcher header into Settings as an inline live readout.
 - Gamepad bindings stay active in every preset.
 - In-game EmulatorJS remaps are stored per game and override the selected preset for that game. Use **Reset** in the EmulatorJS controls menu to return to the preset.
 - These in-game presets (and the MAME how-to-play metadata below) are arcade/MAME-oriented. Launcher navigation controls are listed in **Using the app** above. Future non-arcade platforms resolve and launch through their configured EmulatorJS core and ROMs, but platform-specific in-game controller UX and control metadata are a separate follow-up.
@@ -217,9 +224,9 @@ Do not commit bulk ADB-derived data without redistribution permission. The commi
 
 Platform fields:
 
-- `id` - lowercase slug (`a-z`, `0-9`, hyphens); canonical platform ID used in `gameKey` and wheel paths.
-- `label` / `shortLabel` - full display name and compact label (preview/meta fallback).
-- `order` - numeric platform-wheel sort order (ties sort by `label`).
+- `id` - lowercase slug (`a-z`, `0-9`, hyphens); canonical platform ID used in `gameKey` and menu paths.
+- `label` / `shortLabel` - full display name and compact label (stage/meta fallback).
+- `order` - numeric platform-menu sort order (ties sort by `label`).
 - `aliases` - optional legacy `system`/`platform` names; must not collide with platform IDs or other aliases.
 - `romExtensions` - non-empty allowed ROM file extensions (normalized with a leading dot; used for validation and the file picker).
 - `defaultCore` - EmulatorJS core used when an entry omits `core`; must be listed in `allowedCores`.
@@ -228,7 +235,7 @@ Platform fields:
 
 ## Adding a platform
 
-1. Add a verified platform definition to `platforms.json`: slug `id`, `label`/`shortLabel`, `order`, `aliases`, `allowedCores`/`defaultCore` (EmulatorJS cores), `romExtensions`, and ordered `localDirs`. Unverified or empty platforms do not appear in the wheel until catalog entries exist; only add entries whose core/ROM behavior you can verify.
+1. Add a verified platform definition to `platforms.json`: slug `id`, `label`/`shortLabel`, `order`, `aliases`, `allowedCores`/`defaultCore` (EmulatorJS cores), `romExtensions`, and ordered `localDirs`. Unverified or empty platforms do not appear on the stage until catalog entries exist; only add entries whose core/ROM behavior you can verify.
 2. Add `sources.allowlist.json` entries with `platform` (or legacy `system`) and `core`; keep the legal/status fields intact. IDs must be unique per platform, and `romFileName` extensions must match the platform's `romExtensions`.
 3. Run `npm run build:catalog` and `npm test`. The builder validates the registry, platform, core, extensions, and duplicate `gameKey`; the tests cover catalog/registry/menu behavior.
 4. Supply legally obtained local ROMs under the configured `localDirs` (e.g. `roms/nes/`) or configure an approved remote `romUrl`.
@@ -242,6 +249,13 @@ Platform fields:
 - **Control metadata**: the Controls presets and how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
 - **Verification scope**: `npm test` runs the Node unit/logic suites (including fake-gamepad input tests); browser QA was run separately and is not a committed CI browser suite. Physical gamepad/controller hardware still needs manual testing.
 - **Scanning initial sites**: browser-side scraping of retrogames.cc is not reliable/legal-friendly. The supported model is build-time tracing from configured legal sources + auditable allowlist.
+
+## Credits & licenses
+
+- **Typography**: [Anybody](https://fonts.google.com/specimen/Anybody) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono), self-hosted Latin variable WOFF2 subsets, licensed under the SIL Open Font License 1.1. License texts are in `assets/fonts/OFL-Anybody.txt` and `assets/fonts/OFL-JetBrainsMono.txt`.
+- **Landing photograph**: [Moo Lens on Pexels](https://www.pexels.com/photo/36484265/), used under the Pexels license.
+- **Game artwork**: metadata image URLs point at the [Arcade Database](https://adb.arcadeitalia.net/) (`image` in-game and `imageTitle` title screen); artwork remains the property of its respective owners.
+- **Icons/control diagrams**: local SVG assets in `assets/` and project inline SVG.
 
 ## License
 

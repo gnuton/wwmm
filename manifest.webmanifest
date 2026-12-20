@@ -1,12 +1,12 @@
 {
-  "name": "Arcade Launcher",
-  "short_name": "Arcade",
-  "description": "Legal MAME/arcade web launcher. No ROMs bundled; build/trace catalog and load legal ROMs on demand.",
+  "name": "wwwmame — Let's play",
+  "short_name": "wwwmame",
+  "description": "A typographic web arcade launcher. Legal MAME/arcade catalog, no ROMs bundled; load legal ROMs you own.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070707",
-  "theme_color": "#070707",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
   "icons": [
     {
       "src": "icon.svg",

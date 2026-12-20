@@ -242,7 +242,7 @@
   /**
    * Create the single semantic input router for the launcher menu.
    * Keyboard and gamepad events become controller.move/hop/activate/back calls;
-   * pointer/touch events remain owned by wheel-view.
+   * pointer/touch events remain owned by stage-view.
    */
   function createMenuInput(options) {
     const opts = options && typeof options === "object" ? options : {};

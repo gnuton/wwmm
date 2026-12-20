@@ -271,9 +271,8 @@
       return root.offsetParent !== null;
     }
     function otherModalOpen() {
-      const help = document.querySelector("#help-panel");
-      const testpad = document.querySelector("#testpad-panel");
-      return !!((help && !help.hidden) || (testpad && !testpad.hidden));
+      const settings = document.querySelector("#settings-view");
+      return !!(settings && !settings.hidden);
     }
     function isTyping() {
       const el = document.activeElement;
