@@ -504,6 +504,69 @@
     const activeStatusEl = controlsRoot.querySelector("#preset-active-status");
     const applyBtn = controlsRoot.querySelector("#preset-apply-btn");
     const tabs = Array.from(controlsRoot.querySelectorAll(".config-tab[data-config]"));
+    const deviceSummaryEl = controlsRoot.querySelector("#device-summary");
+    const deviceBadgeEl = controlsRoot.querySelector("#device-badge");
+    const deviceHintsEl = controlsRoot.querySelector("#device-hints");
+    const trackballSelect = controlsRoot.querySelector("#trackball-pref-select");
+    const trackballStatusEl = controlsRoot.querySelector("#trackball-pref-status");
+
+    function platformLabel(info) {
+      switch (info && info.platform) {
+        case "steamdeck": return "Steam Deck";
+        case "webos": return "LG webOS TV";
+        case "tizen": return "Samsung Tizen TV";
+        case "firetv": return "Fire TV";
+        case "androidtv": return "Android TV";
+        case "phone": return "Phone";
+        case "tablet": return "Tablet";
+        default: return "PC / Desktop";
+      }
+    }
+
+    function updateDevicePanel() {
+      const dev = getDeviceApi();
+      if (!dev || !deviceSummaryEl) return;
+      const info = dev.detectBrowser();
+      const pad = getPad();
+      let summary = platformLabel(info);
+      if (info.isTouchPrimary) summary += " · touch controls";
+      if (pad) {
+        const fam = dev.padFamilyLabel(pad);
+        const mapNote = pad.mapping === "standard" ? "" : ", non-standard mapping";
+        summary += ` · Gamepad: ${pad.id || "connected"} (${fam.family === "generic" ? "generic" : fam.family} layout${mapNote})`;
+      } else {
+        summary += " · No gamepad detected — press any button to wake one.";
+      }
+      deviceSummaryEl.textContent = summary;
+      if (deviceBadgeEl) deviceBadgeEl.textContent = platformLabel(info);
+      if (deviceHintsEl) {
+        deviceHintsEl.innerHTML = dev.hints(info).map((h) => `<li>${escapeHtml(h)}</li>`).join("");
+      }
+      if (trackballSelect) {
+        const pref = dev.getTrackballPreference(getStorage());
+        trackballSelect.value = pref;
+        if (trackballStatusEl) {
+          if (pref === "auto") {
+            trackballStatusEl.textContent = info.hasFinePointer
+              ? "Auto: mouse trackball turns on for trackball, spinner, paddle and dial games only."
+              : "Auto: no fine pointer (mouse/trackpad) detected; trackball stays off unless set to On.";
+          } else if (pref === "on") {
+            trackballStatusEl.textContent = "Mouse trackball is on for every arcade game (next launch).";
+          } else {
+            trackballStatusEl.textContent = "Mouse trackball is off.";
+          }
+        }
+      }
+    }
+
+    if (trackballSelect) {
+      trackballSelect.addEventListener("change", () => {
+        const dev = getDeviceApi();
+        if (!dev) return;
+        dev.setTrackballPreference(getStorage(), trackballSelect.value);
+        updateDevicePanel();
+      });
+    }
 
     let previewPreset = controls.readStoredPreset(getStorage());
     let gamepadRaf = null;
@@ -679,8 +742,12 @@
       const gp = getPad();
       const line = controlsRoot.querySelector("#pad-status-line");
       if (line) {
+        const dev = getDeviceApi();
+        const mapNote = gp && gp.mapping !== "standard"
+          ? ` <span class="device-warn">non-standard mapping — remap in EmulatorJS</span>`
+          : "";
         const text = gp
-          ? `Gamepad: <strong>${escapeHtml(gp.id || "connected")}</strong>`
+          ? `Gamepad: <strong>${escapeHtml(gp.id || "connected")}</strong>${mapNote}`
           : "Gamepad: not detected. Press any button.";
         if (line.dataset.text !== text) {
           line.innerHTML = text;
@@ -829,12 +896,14 @@
       previewPreset = controls.readStoredPreset(getStorage());
       storageWarning = "";
       syncUI();
+      updateDevicePanel();
     }
 
     function start() {
       previewPreset = controls.readStoredPreset(getStorage());
       storageWarning = "";
       syncUI();
+      updateDevicePanel();
       if (previewPreset === "gamepad") startGamepadPolling();
     }
 
@@ -879,29 +948,45 @@
     window.ControlPresets = {
       getActive: () => controls.readStoredPreset(getStorage()),
       refresh,
+      refreshDevice: updateDevicePanel,
       start,
       stop,
     };
 
     // Initial sync while hidden so the first open is instant.
     syncUI();
+    updateDevicePanel();
 
     return { refresh, start, stop };
   }
 
   function getPad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const dev = getDeviceApi();
+    if (dev && typeof dev.selectPad === "function") {
+      try { return dev.selectPad(pads); } catch (_) { /* fall through */ }
+    }
     for (const p of pads) if (p && p.connected) return p;
     return null;
+  }
+
+  function getDeviceApi() {
+    try { return window.WWWMAMEDevice || null; } catch (_) { return null; }
   }
 
   function bindTestpad() {
     const settingsView = $("#settings-view");
     const section = $("#settings-testpad") || settingsView;
     const status = section ? section.querySelector("#testpad-status") : null;
-    const dot = section ? section.querySelector("#testpad-stick-dot") : null;
-    const ax0 = section ? section.querySelector("#testpad-ax0") : null;
-    const ax1 = section ? section.querySelector("#testpad-ax1") : null;
+    const padInfo = section ? section.querySelector("#testpad-pad-info") : null;
+    const warning = section ? section.querySelector("#testpad-warning") : null;
+    const hintsEl = section ? section.querySelector("#testpad-hints") : null;
+    const actionStatus = section ? section.querySelector("#testpad-action-status") : null;
+    const rumbleBtn = section ? section.querySelector("#testpad-rumble-btn") : null;
+    const resetBtn = section ? section.querySelector("#testpad-reset-btn") : null;
+    const dotLeft = section ? section.querySelector("#testpad-stick-dot") : null;
+    const dotRight = section ? section.querySelector("#testpad-stick-dot-r") : null;
+    const axEls = [0, 1, 2, 3].map((i) => (section ? section.querySelector(`#testpad-ax${i}`) : null));
     const dpad = section ? section.querySelector("#testpad-dpad") : null;
     let raf = null;
     let active = false;
@@ -910,27 +995,87 @@
       return !!(active && section && settingsView && !settingsView.hidden);
     }
 
+    function setActionStatus(text) {
+      if (actionStatus) actionStatus.textContent = text == null ? "" : String(text);
+    }
+
+    function renderHints() {
+      if (!hintsEl) return;
+      const dev = getDeviceApi();
+      if (!dev) { hintsEl.innerHTML = ""; return; }
+      const info = dev.detectBrowser();
+      const items = dev.hints(info).slice();
+      const pad = getPad();
+      if (pad) {
+        const issue = dev.padIssue(pad);
+        if (issue) items.unshift(dev.padIssueText(issue));
+      }
+      hintsEl.innerHTML = items.map((h) => `<li>${escapeHtml(h)}</li>`).join("");
+    }
+
     function renderPad() {
       raf = null;
       if (!isOpen()) return;
       const gp = getPad();
+      const dev = getDeviceApi();
       if (status) {
-        status.textContent = gp ? `Connected: ${gp.id}` : "No gamepad detected. Press any button.";
+        status.textContent = gp ? `Connected: ${gp.id || "gamepad"}` : "No gamepad detected. Press any button.";
         status.style.color = gp ? "#d8d2c7" : "#ffcc66";
+      }
+      if (padInfo) {
+        if (gp) {
+          const fam = dev ? dev.padFamilyLabel(gp) : { family: "generic" };
+          const famName = fam.family === "generic" ? "generic" : fam.family;
+          const mapName = gp.mapping === "standard" ? "standard mapping" : "non-standard mapping";
+          const buttonCount = gp.buttons ? gp.buttons.length : 0;
+          const axisCount = gp.axes ? gp.axes.length : 0;
+          padInfo.textContent = `Mapping: ${mapName} · Layout: ${famName} · Buttons: ${buttonCount} · Axes: ${axisCount}`;
+        } else {
+          padInfo.textContent = "Waiting for a controller — browsers hide idle gamepads until a button is pressed.";
+        }
+      }
+      if (warning) {
+        const issue = gp
+          ? (dev ? dev.padIssue(gp) : (gp.mapping === "standard" ? null : "non-standard"))
+          : "no-pad";
+        const text = dev ? dev.padIssueText(issue) : (issue ? "Press any button or check mapping." : "");
+        if (issue && issue !== "no-pad") {
+          warning.hidden = false;
+          warning.textContent = text;
+          warning.dataset.issue = issue;
+        } else {
+          warning.hidden = true;
+          warning.textContent = "";
+          delete warning.dataset.issue;
+        }
       }
       if (section) {
         section.querySelectorAll(".testpad-btn[data-idx]").forEach((b) => {
           const i = Number(b.dataset.idx);
-          b.classList.toggle("is-pressed", !!(gp && gp.buttons && gp.buttons[i] && gp.buttons[i].pressed));
+          const btn = gp && gp.buttons ? gp.buttons[i] : null;
+          const value = btn ? (typeof btn === "number" ? btn : Number(btn.value) || 0) : 0;
+          const pressed = !!(btn && (btn.pressed || value > 0.5));
+          b.classList.toggle("is-pressed", pressed);
+          const meter = b.querySelector(".testpad-meter > span");
+          if (meter) meter.style.width = `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
         });
       }
-      const x = (gp && gp.axes && gp.axes[0]) || 0;
-      const y = (gp && gp.axes && gp.axes[1]) || 0;
-      if (ax0) ax0.textContent = x.toFixed(2);
-      if (ax1) ax1.textContent = y.toFixed(2);
-      if (dot) {
-        dot.style.left = (50 + Math.max(-1, Math.min(1, x)) * 35) + "%";
-        dot.style.top = (50 + Math.max(-1, Math.min(1, y)) * 35) + "%";
+      const axes = gp && gp.axes ? gp.axes : [];
+      for (let i = 0; i < 4; i += 1) {
+        const v = Number(axes[i] || 0);
+        if (axEls[i]) axEls[i].textContent = v.toFixed(2);
+      }
+      const lx = Number(axes[0] || 0);
+      const ly = Number(axes[1] || 0);
+      const rx = Number(axes[2] || 0);
+      const ry = Number(axes[3] || 0);
+      if (dotLeft) {
+        dotLeft.style.left = (50 + Math.max(-1, Math.min(1, lx)) * 35) + "%";
+        dotLeft.style.top = (50 + Math.max(-1, Math.min(1, ly)) * 35) + "%";
+      }
+      if (dotRight) {
+        dotRight.style.left = (50 + Math.max(-1, Math.min(1, rx)) * 35) + "%";
+        dotRight.style.top = (50 + Math.max(-1, Math.min(1, ry)) * 35) + "%";
       }
       const dirs = [];
       if (gp && gp.buttons) {
@@ -945,6 +1090,10 @@
 
     function start() {
       active = true;
+      renderHints();
+      if (window.ControlPresets && typeof window.ControlPresets.refreshDevice === "function") {
+        try { window.ControlPresets.refreshDevice(); } catch (_) { /* ignore */ }
+      }
       if (!isOpen() || raf) return;
       raf = requestAnimationFrame(renderPad);
     }
@@ -955,6 +1104,62 @@
         cancelAnimationFrame(raf);
         raf = null;
       }
+    }
+
+    if (rumbleBtn) {
+      rumbleBtn.addEventListener("click", async () => {
+        const gp = getPad();
+        const actuator = gp && gp.vibrationActuator;
+        if (!actuator || typeof actuator.playEffect !== "function") {
+          setActionStatus("Rumble is not supported by this browser/controller (Chrome/Edge and Safari 16.4+ only).");
+          return;
+        }
+        try {
+          await actuator.playEffect("dual-rumble", {
+            startDelay: 0,
+            duration: 400,
+            weakMagnitude: 0.6,
+            strongMagnitude: 0.8,
+          });
+          setActionStatus("Rumble sent to the controller.");
+        } catch (e) {
+          setActionStatus("Rumble failed: " + (e && e.message ? e.message : String(e)));
+        }
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        let gameKey = "";
+        try {
+          const state = window.Player && typeof window.Player.getState === "function" ? window.Player.getState() : null;
+          const activeGame = state && state.activeGame ? state.activeGame : null;
+          gameKey = (activeGame && (activeGame.gameKey || activeGame.id)) || "";
+        } catch (_) { /* ignore */ }
+        if (!gameKey) {
+          const g = getSelectedGame();
+          gameKey = g ? (g.gameKey || g.id || "") : "";
+        }
+        if (!gameKey) {
+          setActionStatus("Select a game first to reset its in-game remaps.");
+          return;
+        }
+        let removed = 0;
+        try {
+          const storage = getStorage();
+          if (storage && typeof storage.length === "number" && typeof storage.key === "function") {
+            const keys = [];
+            for (let i = 0; i < storage.length; i += 1) {
+              const k = storage.key(i);
+              if (k && k.startsWith("ejs-") && k.endsWith("-settings") && k.includes(`-${gameKey}-`)) keys.push(k);
+            }
+            keys.forEach((k) => { storage.removeItem(k); removed += 1; });
+          }
+        } catch (_) { /* ignore */ }
+        setActionStatus(removed > 0
+          ? `Cleared ${removed} saved EmulatorJS setting${removed === 1 ? "" : "s"} for ${gameKey}. Reload the game to use preset defaults.`
+          : `No saved in-game remaps found for ${gameKey}.`);
+      });
     }
 
     return { start, stop };

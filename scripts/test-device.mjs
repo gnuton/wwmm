@@ -61,8 +61,10 @@ function pad(overrides = {}) {
 
 // ---- TV remote key normalization ----
 {
-  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 38 }), { key: 'ArrowDown', code: 'ArrowDown' });
-  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 37 }), { key: 'ArrowUp', code: 'ArrowUp' });
+  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 40 }), { key: 'ArrowDown', code: 'ArrowDown' });
+  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 38 }), { key: 'ArrowUp', code: 'ArrowUp' });
+  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 37 }), { key: 'ArrowLeft', code: 'ArrowLeft' });
+  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 39 }), { key: 'ArrowRight', code: 'ArrowRight' });
   assert.deepEqual(device.normalizeRemoteKey({ keyCode: 13 }), { key: 'Enter', code: 'Enter' });
   assert.deepEqual(device.normalizeRemoteKey({ keyCode: 461 }), { key: 'Escape', code: 'Escape' });
   assert.deepEqual(device.normalizeRemoteKey({ keyCode: 10009 }), { key: 'Escape', code: 'Escape' });

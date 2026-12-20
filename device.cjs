@@ -13,10 +13,10 @@
 
   const REMOTE_KEYCODES = Object.freeze({
     13: "Enter",
-    37: "ArrowUp",
-    38: "ArrowDown",
+    37: "ArrowLeft",
+    38: "ArrowUp",
     39: "ArrowRight",
-    40: "ArrowLeft",
+    40: "ArrowDown",
     461: "Escape",   // LG webOS Back
     10009: "Escape", // Samsung Tizen Back
     29443: "Enter",  // legacy Samsung Orsay OK
