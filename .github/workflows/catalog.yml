@@ -14,6 +14,8 @@ on:
   push:
     paths:
       - "sources.allowlist.json"
+      - "platforms.json"
+      - "platform-registry.cjs"
       - "scripts/build-catalog.mjs"
       - ".github/workflows/catalog.yml"
 
