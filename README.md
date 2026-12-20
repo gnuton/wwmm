@@ -24,7 +24,9 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `menu-model.js` - builds Platform → Letter → Game menus and the cross-platform search index
 - `menu-store.js` - persists menu path/selection in `localStorage`
 - `menu-controller.js` - menu navigation state (move/hop/open/back/search/restore)
-- `menu-input.js` - keyboard/gamepad input router (held-key repeat, deadzone, edge detection)
+- `menu-input.js` - keyboard/gamepad input router (held-key repeat, deadzone, edge detection, TV remote keycodes)
+- `device.cjs` - platform/capability detection (PC, phone/tablet, Steam Deck, webOS/Tizen/Fire TV/Android TV), gamepad family/mapping checks, safe pad selection, trackball auto-enable rule, and device hints
+- `touch-controls.cjs` - per-game EmulatorJS virtual gamepad (touch) layouts
 - `assets/fonts/` - self-hosted **Anybody Variable** and **JetBrains Mono Variable** Latin subsets with their SIL Open Font License files
 - `assets/arcade-hero.webp`, `assets/arcade-hero-960.webp` - landing-stage arcade photograph (Moo Lens on Pexels; see credits below)
 - `scripts/test-stage-view.mjs` - unit tests for sentence/platform/meta helpers and artwork selection
@@ -33,7 +35,7 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `scripts/build-catalog.mjs` - validates platforms/allowlist, optionally traces HF metadata, emits `catalog.json` + `catalog.trace.json`
 - `catalog.json` / `catalog.trace.json` - generated catalog metadata (publishable; no ROMs)
 - `data/game-controls.json`, `data/game-controls-overrides.json` - MAME control metadata and curated overrides
-- `scripts/test-*.mjs` - Node test suites for controls, platform registry, catalog build/loader, menu model/store/controller/input, and the sentence stage view (run with `npm test`)
+- `scripts/test-*.mjs` - Node test suites for controls, device detection, touch controls, platform registry, catalog build/loader, menu model/store/controller/input, and the sentence stage view (run with `npm test`)
 - `.github/workflows/catalog.yml` - catalog rebuild Action (push triggers + manual dispatch)
 - `sw.js`, `manifest.webmanifest` - PWA/service-worker assets
 
@@ -149,6 +151,56 @@ The **Controls** section of Settings offers four presets: Gamepad, Arrows + ZXC,
 - In-game EmulatorJS remaps are stored per game and override the selected preset for that game. Use **Reset** in the EmulatorJS controls menu to return to the preset.
 - These in-game presets (and the MAME how-to-play metadata below) are arcade/MAME-oriented. Launcher navigation controls are listed in **Using the app** above. Future non-arcade platforms resolve and launch through their configured EmulatorJS core and ROMs, but platform-specific in-game controller UX and control metadata are a separate follow-up.
 
+## Devices, controllers & touch
+
+wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet, Steam Deck, webOS/Tizen/Fire TV/Android TV) and adapts hints, controller labels, touch controls, and trackball defaults. The **This device** panel in Settings → Controls shows the detected platform, the connected gamepad, and device-specific tips.
+
+### PC (Chrome, Edge, Firefox, Safari)
+
+- **Press any button on a gamepad to activate it.** Browsers hide idle controllers from `navigator.getGamepads()` until a button or stick is used; this is a browser privacy rule, not a bug.
+- Controllers should report the W3C **standard** button layout. View/Select (button 8) is **Coin**, Menu/Start (button 9) is **Start**, face/shoulder buttons are arcade actions, and the D-pad/left stick move.
+- **Insert a coin first, then press Start.** Most arcade games ignore Start until a coin is in; the How-to-play card and coin hint show this order.
+- **Non-standard pads** (8BitDo in Switch/D-input mode, generic USB HID pads, Switch Pro) are flagged in Settings → Controller test. Switch the pad to X-input mode or remap in the EmulatorJS in-game controls menu.
+- In-game remaps are saved per game by EmulatorJS. **Reset in-game remaps** in Controller test clears the saved EmulatorJS settings for the selected/active game; the EmulatorJS controls menu also has a Reset action.
+- Chrome/Edge have the strongest gamepad support (events + rumble). Firefox works but has no rumble. Safari supports gamepad events from 16+ and rumble from 16.4+; older Safari is poll-only.
+
+### Steam Deck
+
+- The built-in controls appear to browsers as a virtual Xbox 360 pad (`28de:11ff`, standard mapping), so the default mapping is already correct: View = Coin, Menu = Start.
+- **Desktop mode "lizard mode"**: hold **Menu (≡) for ~2 seconds** to switch the built-in controls to gamepad mode; otherwise the D-pad sends arrow keys and the browser sees no gamepad.
+- **Flatpak browsers** need udev access to see controllers:
+  `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome` (same for Edge; Firefox fixed this in v158).
+- **Trackpads**: the right trackpad acts as the mouse/trackball (enable Steam Input's Trackball Mode for spin physics); the left trackpad scrolls the launcher.
+- **Gaming Mode**: add your browser as a non-Steam game with kiosk flags (the EmulatorJS docs suggest `--kiosk --window-size=1024,640 --force-device-scale-factor=1.25`) and use the **Gamepad with Mouse Trackpad** Steam Input template. Launch from the Steam shortcut so the template applies; disabling the Steam overlay for that shortcut avoids input interception. STEAM+X opens the on-screen keyboard.
+- The Steam/QAM and grip buttons are not exposed to browsers; use the in-app Back/Library button to exit a game.
+
+### Phone & tablet (touch)
+
+- On touch-primary devices (coarse pointer, no mouse), touch controls are enabled automatically and a per-game layout is chosen from the game's control metadata: D-pad + 0–4 buttons (e.g. Pac-Man, 1942), a 6-button fighter layout (Street Fighter), or an analog stick layout for trackball/spinner/paddle games. On-screen **Coin** and **Start** are always included.
+- Pairing a gamepad still works; the controller is preferred for in-game mapping while the touch layout stays available.
+- The How-to-play card names the active touch layout before the ROM loads. The EmulatorJS menu bar button is hidden on touch to avoid the empty-zone menu bug.
+
+### TV browsers
+
+- **LG webOS 5+** (Chromium 68+) and **Samsung Tizen 5.5+** (Chromium 69+) support WebAssembly and the Gamepad API; earlier webOS 4 lacks WASM. TV SoCs are slow, so loading takes longer and heavy titles may struggle.
+- **TV remote**: D-pad navigates the launcher, OK/Enter selects, Back returns. webOS/Tizen back key codes (461 / 10009) and legacy Orsay Enter (29443) are handled.
+- **Fire TV**: use Firefox for Fire TV for gamepad support (Silk has limited gamepad support).
+- **Android TV / Google TV**: WebView-based TV browsers do not expose gamepads; install/sideload Chrome for gamepad support.
+- webOS can expose a "Virtual Smart Remote" as a gamepad; wwwmame ignores it and prefers a real standard-mapped controller. If the wrong device is used in-game, pick the controller in EmulatorJS Settings → Control Settings → Connected Gamepad.
+
+### Mouse / trackball (arcade)
+
+- Settings → Controls has a **Mouse / Trackball** preference: **Auto** (default), **On**, or **Off**.
+- **Auto** enables the mouse/trackpad as a trackball, spinner, or paddle only when the game's control metadata says it uses one (trackball, dial, paddle, pedal, or mouse class) **and** a fine pointer (mouse/trackpad) is present. On touch-only devices it stays off unless set to On.
+- When enabled, wwwmame configures FBNeo's mouse device (`controller-port-device-p1 = 773`, `lockMouse = enabled`) and loads EmulatorJS from its nightly CDN, which has the mouse pipeline. Click the game screen to capture the mouse; press **Esc** to release.
+- Changes apply on the next game launch. The How-to-play/loading card shows a capture hint when trackball mode is active.
+
+### Controller test (Settings → Controller test)
+
+- Shows the connected gamepad's id, mapping type, family layout, button/axis counts, all 17 standard buttons (with analog value meters), both sticks (4 axes), D-pad, and Coin/Start.
+- Flags non-standard mappings and virtual-remote devices with actionable advice, and lists device-specific tips (Steam Deck gamepad-mode toggle, Flatpak udev override, TV remote behavior).
+- Includes a guarded **Test rumble** action (Chrome/Edge, Safari 16.4+) and **Reset in-game remaps** for the selected/active game.
+
 ## Game controls card
 
 When a game is launched, a "How to play" card (shown as preflight before **Start playing**, and during loading) shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys before the ROM loads. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, and places the direction keys around the joystick or directional pad. Press a mapped key or gamepad button to see the arcade button press and the joystick move.
@@ -247,7 +299,7 @@ Platform fields:
 - **Compatibility**: not every MAME ROM set works with the web arcade core or without parent/bios dependencies; errors are shown in-player. Future platforms depend on their configured EmulatorJS core and matching ROM files.
 - **CORS/remote ROM URLs**: remote `romUrl` is only kept by the builder for verified/legal entries whose playable mode resolves to `remote` (`playable: "remote"`, or omitted with a `romUrl`); otherwise the builder strips `romUrl` and marks the entry local. Entries with `romUrl` are attempted remote-first (no automatic local fallback); local-only entries probe configured `localDirs`. Remote hosts must allow browser CORS.
 - **Control metadata**: the Controls presets and how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
-- **Verification scope**: `npm test` runs the Node unit/logic suites (including fake-gamepad input tests); browser QA was run separately and is not a committed CI browser suite. Physical gamepad/controller hardware still needs manual testing.
+- **Verification scope**: `npm test` runs the Node unit/logic suites (including fake-gamepad input, device detection, and touch-preset tests); browser QA was run separately and is not a committed CI browser suite. Physical gamepad/controller hardware, real TV browsers, and touch devices still need manual testing.
 - **Scanning initial sites**: browser-side scraping of retrogames.cc is not reliable/legal-friendly. The supported model is build-time tracing from configured legal sources + auditable allowlist.
 
 ## Credits & licenses
