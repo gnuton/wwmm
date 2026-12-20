@@ -353,6 +353,8 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.equal(snap.isSearch, false);
   assert.equal(snap.searching, false);
   assert.equal(snap.query, "");
+  assert.equal(snap.searchTotal, 0);
+  assert.equal(snap.searchTruncated, false);
   assert.deepEqual(snap.breadcrumb, [{ path: "/", label: "Platforms" }]);
   assert.equal(snap.canGoBack, false);
   assert.equal(snap.stackDepth, 1);
@@ -692,6 +694,10 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.ok(typeof snap.wheel.title === "string" && snap.wheel.title.length > 0);
   assert.equal(snap.wheel.query, "contra");
   assert.equal(snap.wheel.gameCount, 2);
+  assert.equal(snap.wheel.total, 2);
+  assert.equal(snap.wheel.truncated, false);
+  assert.equal(snap.searchTotal, 2);
+  assert.equal(snap.searchTruncated, false);
   assert.deepEqual(snap.items.map((item) => item.key), expectedKeys);
   assert.equal(snap.count, 2);
   assert.equal(snap.selectedIndex, 0);
@@ -747,6 +753,10 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.equal(snap.selectedItem, null);
   assert.equal(snap.wheel.path, "search");
   assert.equal(snap.wheel.gameCount, 0);
+  assert.equal(snap.wheel.total, 0);
+  assert.equal(snap.wheel.truncated, false);
+  assert.equal(snap.searchTotal, 0);
+  assert.equal(snap.searchTruncated, false);
   assert.equal(snap.breadcrumb.at(-1).label, 'Search: "zzzz"');
   const emptyChangesBefore = h.changes.length;
   assert.equal(h.controller.move(1), false);
@@ -892,6 +902,144 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   const searchesBeforeWhitespace = h.searches.length;
   assert.equal(h.controller.activate().kind, "game");
   assert.deepEqual(h.searches.slice(searchesBeforeWhitespace), [""], "whitespace-only query is also cleared on launch");
+}
+
+// 7d. commitSelectedGame commits without launching, clears search, and persists canonical location.
+{
+  const h = makeController();
+  navigateToGame(h.controller, "sega", "S", "sega:sonic-b");
+  assert.equal(h.controller.commitSelectedGame().gameKey, "sega:sonic-b");
+  assert.equal(h.launches.length, 0, "non-search commit does not launch");
+
+  h.controller.setSearch("contra");
+  h.controller.selectKey("nes:contra");
+  const searchesBefore = h.searches.length;
+  const changesBefore = h.changes.length;
+  const writesBefore = h.storage.writes.length;
+  const launchesBefore = h.launches.length;
+  const committed = h.controller.commitSelectedGame();
+  assert.equal(committed, entries.find((entry) => entry.gameKey === "nes:contra"));
+  assert.equal(h.launches.length, launchesBefore, "search commit does not call onLaunch");
+  assert.deepEqual(h.searches.slice(searchesBefore), [""], "commit clears the active search input");
+  assert.equal(h.changes.length, changesBefore + 1, "search commit emits once");
+  assert.ok(h.storage.writes.length > writesBefore);
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.transition, "launch");
+  assert.equal(snap.isSearch, false);
+  assert.equal(snap.query, "");
+  assert.equal(snap.wheelPath, "/nes/C");
+  assert.equal(snap.level, "game");
+  assert.equal(snap.selectedKey, "nes:contra");
+  assert.equal(snap.stackDepth, 3);
+  assert.equal(snap.searchTotal, 0);
+  assert.equal(snap.searchTruncated, false);
+  const committedRecord = h.store.read();
+  assert.deepEqual(committedRecord.stack, [
+    { path: "/", key: "nes" },
+    { path: "/nes", key: "C" },
+    { path: "/nes/C", key: "nes:contra" },
+  ]);
+  assert.equal(JSON.stringify(committedRecord).includes('"search"'), false);
+  const restored = makeController({ storage: h.storage, store: h.store });
+  snap = restored.controller.getSnapshot();
+  assert.equal(snap.wheelPath, "/nes/C");
+  assert.equal(snap.selectedKey, "nes:contra");
+
+  // Non-search commit persists the current selection without emitting when unchanged.
+  const plainChangesBefore = h.changes.length;
+  const plainWritesBefore = h.storage.writes.length;
+  const plainSearchesBefore = h.searches.length;
+  const plainLaunchesBefore = h.launches.length;
+  assert.equal(h.controller.commitSelectedGame().gameKey, "nes:contra");
+  assert.equal(h.changes.length, plainChangesBefore, "unchanged non-search commit emits nothing");
+  assert.ok(h.storage.writes.length > plainWritesBefore, "non-search commit still persists");
+  assert.equal(h.launches.length, plainLaunchesBefore);
+  assert.equal(h.searches.length, plainSearchesBefore);
+  assert.equal(h.controller.getSnapshot().selectedKey, "nes:contra");
+
+  // Category and empty-result selections commit nothing.
+  const hCategory = makeController();
+  const categoryChangesBefore = hCategory.changes.length;
+  const categoryWritesBefore = hCategory.storage.writes.length;
+  assert.equal(hCategory.controller.commitSelectedGame(), null);
+  assert.equal(hCategory.changes.length, categoryChangesBefore);
+  assert.equal(hCategory.storage.writes.length, categoryWritesBefore);
+  assert.equal(hCategory.launches.length, 0);
+  assert.equal(hCategory.searches.length, 0);
+
+  hCategory.controller.setSearch("zzzz");
+  const emptyChangesBefore = hCategory.changes.length;
+  const emptyWritesBefore = hCategory.storage.writes.length;
+  const emptySearchesBefore = hCategory.searches.length;
+  assert.equal(hCategory.controller.commitSelectedGame(), null);
+  assert.equal(hCategory.changes.length, emptyChangesBefore);
+  assert.equal(hCategory.storage.writes.length, emptyWritesBefore);
+  assert.equal(hCategory.searches.length, emptySearchesBefore);
+}
+
+// 7e. activate() commits once (no double emit/onLaunch) and search totals expose truncation.
+{
+  const h = makeController();
+  h.controller.setSearch("contra");
+  const writesBefore = h.storage.writes.length;
+  const changesBefore = h.changes.length;
+  const searchesBefore = h.searches.length;
+  const launchesBefore = h.launches.length;
+  const result = h.controller.activate();
+  assert.equal(result.activated, true);
+  assert.equal(result.kind, "game");
+  assert.equal(h.launches.length, launchesBefore + 1);
+  assert.equal(h.changes.length, changesBefore + 1, "activation from search emits one transition");
+  assert.deepEqual(h.searches.slice(searchesBefore), [""]);
+  assert.equal(h.storage.writes.length, writesBefore + 1, "activation commits exactly once");
+  assert.equal(h.changes.at(-1).transition, "launch");
+  assert.equal(h.changes.at(-1).selectedKey, result.game.gameKey);
+}
+{
+  const h = makeController({ searchLimit: 2 });
+  assert.equal(h.controller.setSearch("run"), true);
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.count, 2);
+  assert.equal(snap.items.length, 2);
+  assert.deepEqual(snap.items.map((item) => item.key), ["gb:run-boy", "gb:super-run"]);
+  assert.equal(snap.wheel.gameCount, 5);
+  assert.equal(snap.wheel.total, 5);
+  assert.equal(snap.wheel.truncated, true);
+  assert.equal(snap.searchTotal, 5);
+  assert.equal(snap.searchTruncated, true);
+
+  assert.equal(h.controller.setSearch("contra"), true);
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.count, 2);
+  assert.equal(snap.searchTotal, 2);
+  assert.equal(snap.searchTruncated, false);
+  assert.equal(snap.wheel.total, 2);
+  assert.equal(snap.wheel.truncated, false);
+
+  assert.equal(h.controller.setSearch("zzzz"), true);
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.searchTotal, 0);
+  assert.equal(snap.searchTruncated, false);
+  assert.equal(snap.wheel.truncated, false);
+  assert.equal(h.controller.back(), "search");
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.searchTotal, 0);
+  assert.equal(snap.searchTruncated, false);
+
+  const legacyModel = {
+    getRoot: model.getRoot,
+    getWheel: model.getWheel,
+    search: model.search,
+    getGameLocation: model.getGameLocation,
+  };
+  const legacy = makeController({ model: legacyModel, searchLimit: 2 });
+  legacy.controller.setSearch("run");
+  snap = legacy.controller.getSnapshot();
+  assert.equal(snap.items.length, 2);
+  assert.equal(snap.searchTotal, 2, "fallback uses items.length when searchWithTotal is absent");
+  assert.equal(snap.searchTruncated, false);
+  assert.equal(snap.wheel.total, 2);
+  assert.equal(snap.wheel.truncated, false);
 }
 
 // 8. Restore from saved record, stale keys/paths, repair, corrupted stores, duplicate keys.

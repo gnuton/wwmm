@@ -73,6 +73,32 @@ assert.deepEqual(sortRegistry.get('gamma').localDirs, ['roms']);
 assert.deepEqual(rawForSort, rawSnapshot, 'create() and list() must not mutate the raw input');
 assert.deepEqual(sortRegistry.list().map((platform) => platform.id), ['gamma', 'alpha', 'beta', 'zeta']);
 
+// matchRomExtension() helper: case-insensitive longest suffix match on the basename.
+assert.equal(typeof PlatformRegistry.matchRomExtension, 'function');
+assert.equal(PlatformRegistry.matchRomExtension('game.tar.gz', ['.tar.gz', '.zip']), '.tar.gz');
+assert.equal(PlatformRegistry.matchRomExtension('GAME.TAR.GZ', ['tar.gz', '.ZIP']), '.tar.gz');
+assert.equal(PlatformRegistry.matchRomExtension('game.zip', ['tar.gz', '.zip']), '.zip');
+assert.equal(PlatformRegistry.matchRomExtension('game.7z', ['tar.gz', '.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension('mygame.gz', ['.tar.gz']), '');
+assert.equal(PlatformRegistry.matchRomExtension('.tar.gz', ['.tar.gz']), '');
+assert.equal(PlatformRegistry.matchRomExtension('.tar.gz', ['.tar.gz', '.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game.tar.gz', ['.gz', '.tar.gz']), '.tar.gz');
+assert.equal(PlatformRegistry.matchRomExtension('game.tar.gz', ['.tar.gz', '.gz']), '.tar.gz');
+assert.equal(PlatformRegistry.matchRomExtension('game.gz', ['.gz', '.tar.gz']), '.gz');
+assert.equal(PlatformRegistry.matchRomExtension('dir/sub/game.tar.gz', ['.tar.gz']), '.tar.gz');
+assert.equal(PlatformRegistry.matchRomExtension('dir\\sub\\game.tar.gz', ['.tar.gz']), '.tar.gz');
+assert.equal(PlatformRegistry.matchRomExtension('dir.zip/game', ['.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game', ['.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game.', ['.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game.ZIP', ['.zip']), '.zip');
+assert.equal(PlatformRegistry.matchRomExtension('game.zip.7z', ['.zip.7z']), '.zip.7z');
+assert.equal(PlatformRegistry.matchRomExtension('.zip.7z', ['.zip.7z']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game.7z', ['zip.7z']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game.zip', []), '');
+assert.equal(PlatformRegistry.matchRomExtension('', ['.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension(null, ['.zip']), '');
+assert.equal(PlatformRegistry.matchRomExtension('game.zip', null), '');
+
 // resolveCore()
 assert.equal(committed.resolveCore('mame'), 'arcade');
 assert.equal(committed.resolveCore('arcade', ''), 'arcade');
@@ -124,6 +150,14 @@ const gameRegistry = PlatformRegistry.create({
     makePlatform('mixed', 'Mixed Extensions', 30, {
       romExtensions: ['.rom', '.zip'],
       localDirs: ['roms/mixed'],
+    }),
+    makePlatform('multidot', 'Multi-dot Extensions', 40, {
+      romExtensions: ['tar.gz', '.zip'],
+      localDirs: ['roms/multidot'],
+    }),
+    makePlatform('multisuffix', 'Multi-suffix Preference', 50, {
+      romExtensions: ['.gz', '.tar.gz'],
+      localDirs: ['roms/multisuffix'],
     }),
   ],
 });
@@ -195,6 +229,71 @@ assert.deepEqual(nesDefault.localUrls, ['./roms/nes/mario.nes', './roms/mario.ne
 // Inferred extension prefers .zip when allowed, otherwise the first allowed extension.
 assert.equal(gameRegistry.resolveGame({ id: 'weird', platform: 'mixed' }).romFileName, 'weird.zip');
 assert.equal(gameRegistry.resolveGame({ id: 'mario', platform: 'fc' }).romFileName, 'mario.nes');
+
+// Multi-dot extensions are normalized, matched case-insensitively, and require a non-empty basename.
+assert.deepEqual(gameRegistry.get('multidot').romExtensions, ['.tar.gz', '.zip']);
+const tarGame = gameRegistry.resolveGame({
+  id: 'archive',
+  platform: 'multidot',
+  romFileName: 'game.tar.gz',
+});
+assert.equal(tarGame.romFileName, 'game.tar.gz');
+assert.deepEqual(tarGame.localUrls, ['./roms/multidot/game.tar.gz']);
+assert.equal(tarGame.accept, '.tar.gz,.zip');
+assert.equal(gameRegistry.resolveGame({
+  id: 'archive',
+  platform: 'multidot',
+  romFileName: 'GAME.TAR.GZ',
+}).romFileName, 'GAME.TAR.GZ');
+assert.equal(gameRegistry.resolveGame({
+  id: 'zipgame',
+  platform: 'multidot',
+  romFileName: 'game.zip',
+}).romFileName, 'game.zip');
+assert.equal(gameRegistry.resolveGame({
+  id: 'zipgame',
+  platform: 'multidot',
+  romFileName: 'game.ZIP',
+}).romFileName, 'game.ZIP');
+assert.throws(() => gameRegistry.resolveGame({
+  id: 'archive',
+  platform: 'multidot',
+  romFileName: 'game.gz',
+}), /romFileName extension "\.gz" is not allowed/i);
+assert.throws(() => gameRegistry.resolveGame({
+  id: 'archive',
+  platform: 'multidot',
+  romFileName: '.tar.gz',
+}), /not allowed/i);
+assert.throws(() => gameRegistry.resolveGame({
+  id: 'archive',
+  platform: 'multidot',
+  romFileName: 'game.7z',
+}), /romFileName extension "\.7z" is not allowed/i);
+assert.throws(() => gameRegistry.resolveGame({
+  id: 'archive',
+  platform: 'multidot',
+  romFileName: 'game',
+}), /romFileName extension "\(none\)" is not allowed/i);
+
+// Longest allowed suffix wins when both .gz and .tar.gz are permitted.
+assert.deepEqual(gameRegistry.get('multisuffix').romExtensions, ['.gz', '.tar.gz']);
+assert.equal(PlatformRegistry.matchRomExtension(
+  'game.tar.gz',
+  gameRegistry.get('multisuffix').romExtensions,
+), '.tar.gz');
+const longestSuffix = gameRegistry.resolveGame({
+  id: 'longest',
+  platform: 'multisuffix',
+  romFileName: 'game.tar.gz',
+});
+assert.equal(longestSuffix.romFileName, 'game.tar.gz');
+assert.equal(longestSuffix.accept, '.gz,.tar.gz');
+assert.equal(gameRegistry.resolveGame({
+  id: 'gzgame',
+  platform: 'multisuffix',
+  romFileName: 'game.gz',
+}).romFileName, 'game.gz');
 
 // Duplicate bare ids across platforms stay distinct by gameKey/core/URLs/accept.
 const mameContra = gameRegistry.resolveGame({ id: 'contra', platform: 'mame' });

@@ -186,6 +186,31 @@
     return base.slice(dot).toLowerCase();
   }
 
+  function matchRomExtension(fileName, allowedExtensions) {
+    if (typeof fileName !== "string" || !Array.isArray(allowedExtensions)) return "";
+    const base = fileName
+      .slice(Math.max(fileName.lastIndexOf("/"), fileName.lastIndexOf("\\")) + 1)
+      .toLowerCase();
+    if (!base) return "";
+
+    let best = "";
+    for (const rawExtension of allowedExtensions) {
+      if (typeof rawExtension !== "string") continue;
+      let extension = rawExtension.trim().toLowerCase();
+      if (!extension) continue;
+      if (!extension.startsWith(".")) extension = `.${extension}`;
+      if (extension === ".") continue;
+      if (
+        extension.length > best.length
+        && base.length > extension.length
+        && base.endsWith(extension)
+      ) {
+        best = extension;
+      }
+    }
+    return best;
+  }
+
   function create(rawRegistry) {
     if (!isObject(rawRegistry)) {
       fail("Platform registry must be an object");
@@ -335,9 +360,10 @@
           fail(`Cannot resolve game "${id}": romFileName must be a string`);
         } else {
           romFileName = rawRomFileName.trim();
-          const ext = fileNameExtension(romFileName);
-          if (!platform.romExtensions.includes(ext)) {
-            fail(`Cannot resolve game "${id}": romFileName extension "${ext || "(none)"}" is not allowed for platform "${platform.id}" (allowed: ${platform.romExtensions.join(", ")})`);
+          const ext = matchRomExtension(romFileName, platform.romExtensions);
+          if (!ext) {
+            const actualExtension = fileNameExtension(romFileName);
+            fail(`Cannot resolve game "${id}": romFileName extension "${actualExtension || "(none)"}" is not allowed for platform "${platform.id}" (allowed: ${platform.romExtensions.join(", ")})`);
           }
         }
 
@@ -403,6 +429,7 @@
     create,
     load,
     getCurrent,
+    matchRomExtension,
     list() {
       return requireCurrent().list();
     },

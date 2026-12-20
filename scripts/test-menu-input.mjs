@@ -663,22 +663,30 @@ function createHarness(options = {}) {
   assert.equal(event.prevented, 0);
   assert.deepEqual(h.controller.calls, [["activate"]]);
 
-  // Escape returns focus to the wheel unless back reports it cleared search.
+  // Escape always clears/backs out and returns focus to the wheel.
   h.controller.calls.length = 0;
   h.controller.backResult = "search";
   event = onSearch("Escape");
   assert.equal(event.prevented, 1);
   assert.deepEqual(h.controller.calls, [["back"]]);
-  assert.equal(h.searchInput.blurCalls, 0);
-  assert.equal(h.focus.calls, 0);
+  assert.equal(h.searchInput.blurCalls, 1, "cleared search blurs the search input");
+  assert.equal(h.focus.calls, 1, "cleared search returns focus to the wheel");
 
   h.controller.calls.length = 0;
   h.controller.backResult = "pop";
   event = onSearch("Escape");
   assert.equal(event.prevented, 1);
   assert.deepEqual(h.controller.calls, [["back"]]);
-  assert.equal(h.searchInput.blurCalls, 1);
-  assert.equal(h.focus.calls, 1);
+  assert.equal(h.searchInput.blurCalls, 2);
+  assert.equal(h.focus.calls, 2);
+
+  h.controller.calls.length = 0;
+  h.controller.backResult = "root";
+  event = onSearch("Escape");
+  assert.equal(event.prevented, 1);
+  assert.deepEqual(h.controller.calls, [["back"]]);
+  assert.equal(h.searchInput.blurCalls, 3);
+  assert.equal(h.focus.calls, 3);
 
   h.controller.calls.length = 0;
   event = onSearch("Escape", { repeat: true });
@@ -691,6 +699,75 @@ function createHarness(options = {}) {
   assert.equal(event.prevented, 0);
   assert.deepEqual(h.controller.calls, []);
   h.setBlocked(false);
+
+  h.input.destroy();
+}
+
+// 5b. Esc clears search, focus lands on wheel: next Enter activates restored wheel, second Esc pops.
+{
+  const state = { searching: true, query: "mario", stackDepth: 2, activated: 0, pops: 0 };
+  const controller = {
+    calls: [],
+    move(dir) { controller.calls.push(["move", dir]); },
+    hop(dir) { controller.calls.push(["hop", dir]); },
+    activate() {
+      controller.calls.push(["activate"]);
+      state.activated += 1;
+      return { activated: true, kind: "category", item: { key: "mame" } };
+    },
+    back() {
+      controller.calls.push(["back"]);
+      if (state.searching) {
+        state.searching = false;
+        state.query = "";
+        return "search";
+      }
+      if (state.stackDepth > 1) {
+        state.stackDepth -= 1;
+        state.pops += 1;
+        return "pop";
+      }
+      return "root";
+    },
+    getSnapshot() {
+      return {
+        isSearch: state.searching,
+        searching: state.searching,
+        query: state.query,
+        items: state.searching ? [{ key: "m1" }] : [{ key: "mame", kind: "category" }],
+        count: state.searching ? 1 : 1,
+      };
+    },
+  };
+  const h = createHarness({ controller });
+  h.searchInput.value = "mario";
+
+  let event = makeKeyEvent("Escape", { target: h.searchInput });
+  h.searchInput.dispatch("keydown", event);
+  assert.equal(event.prevented, 1);
+  assert.deepEqual(controller.calls, [["back"]]);
+  assert.equal(h.searchInput.blurCalls, 1);
+  assert.equal(h.focus.calls, 1, "focus restored to wheel after clearing search");
+  assert.equal(state.searching, false);
+  assert.equal(h.searchInput.value, "mario", "controller owns clearing the input value");
+
+  // Next Enter is handled by the document/wheel path and activates the restored wheel item.
+  event = makeKeyEvent("Enter");
+  h.doc.dispatch("keydown", event);
+  assert.equal(event.prevented, 1);
+  assert.deepEqual(controller.calls, [["back"], ["activate"]]);
+  assert.equal(state.activated, 1);
+  assert.equal(state.pops, 0);
+  assert.equal(h.focus.calls, 2, "wheel activation keeps focus on wheel");
+
+  // Second Esc backs out of the restored wheel.
+  event = makeKeyEvent("Escape");
+  h.doc.dispatch("keydown", event);
+  assert.equal(event.prevented, 1);
+  assert.deepEqual(controller.calls, [["back"], ["activate"], ["back"]]);
+  assert.equal(state.pops, 1);
+  assert.equal(state.stackDepth, 1);
+  assert.equal(h.focus.calls, 3, "popping wheel keeps focus on wheel");
 
   h.input.destroy();
 }

@@ -44,6 +44,8 @@
     let query = "";
     let searchResults = [];
     let searchSelectedKey = null;
+    let searchTotal = 0;
+    let searchTruncated = false;
     let transition = "init";
 
     function getWheel(path) {
@@ -126,7 +128,9 @@
           title: "Search results",
           items: searchResults,
           query,
-          gameCount: searchResults.length,
+          gameCount: searchTotal,
+          total: searchTotal,
+          truncated: searchTruncated,
         };
       }
       const entry = currentEntry();
@@ -298,6 +302,8 @@
         isSearch: searchMode,
         searching: searchMode,
         query,
+        searchTotal: searchMode ? searchTotal : 0,
+        searchTruncated: searchMode ? searchTruncated : false,
         breadcrumb: buildCrumbs(),
         canGoBack: searchMode || stack.length > 1,
         stackDepth: stack.length,
@@ -421,6 +427,8 @@
       query = nextQuery;
       searchResults = [];
       searchSelectedKey = null;
+      searchTotal = 0;
+      searchTruncated = false;
     }
 
     function setSearch(nextQuery) {
@@ -430,12 +438,16 @@
       const oldQuery = query;
       const oldResults = searchResults;
       const oldSelectedKey = searchSelectedKey;
+      const oldTotal = searchTotal;
+      const oldTruncated = searchTruncated;
 
       if (trimmed === "") {
         const same = !wasSearching
           && oldQuery === raw
           && oldResults.length === 0
-          && oldSelectedKey === null;
+          && oldSelectedKey === null
+          && oldTotal === 0
+          && !oldTruncated;
         if (same) return false;
         clearSearchState(raw);
         emit("search-exit");
@@ -443,13 +455,41 @@
       }
 
       let results;
-      try {
-        results = model.search(raw, { limit: searchLimit });
-      } catch (error) {
-        results = [];
+      let nextTotal = 0;
+      let nextTruncated = false;
+      let hasSearchTotals = false;
+      if (typeof model.searchWithTotal === "function") {
+        hasSearchTotals = true;
+        try {
+          const result = model.searchWithTotal(raw, { limit: searchLimit });
+          if (result && Array.isArray(result.items)) {
+            results = result.items;
+            nextTotal = typeof result.total === "number" && Number.isFinite(result.total)
+              ? Math.max(0, Math.trunc(result.total))
+              : results.length;
+            nextTruncated = typeof result.truncated === "boolean"
+              ? result.truncated
+              : nextTotal > results.length;
+          } else {
+            results = [];
+          }
+        } catch (error) {
+          results = [];
+        }
+      } else {
+        try {
+          results = model.search(raw, { limit: searchLimit });
+        } catch (error) {
+          results = [];
+        }
+        if (!Array.isArray(results)) results = [];
       }
       if (!Array.isArray(results)) results = [];
       const nextResults = results.filter((item) => item && typeof item.key === "string");
+      if (!hasSearchTotals) {
+        nextTotal = nextResults.length;
+        nextTruncated = false;
+      }
       let nextSelectedKey = null;
       if (nextResults.length > 0) {
         const keep = wasSearching && typeof oldSelectedKey === "string" && oldSelectedKey !== ""
@@ -467,47 +507,32 @@
       const same = wasSearching
         && oldQuery === raw
         && oldSelectedKey === nextSelectedKey
-        && sameResults;
+        && sameResults
+        && oldTotal === nextTotal
+        && oldTruncated === nextTruncated;
       if (same) return false;
 
       query = raw;
       searchResults = nextResults;
       searchSelectedKey = nextSelectedKey;
+      searchTotal = nextTotal;
+      searchTruncated = nextTruncated;
       emit("search");
       return true;
     }
 
-    function activate() {
-      const wheel = visibleWheel();
-      const selectedKey = visibleSelectedKey();
-      const item = wheel ? findItem(wheel, selectedKey) : null;
-      if (!item) return { activated: false };
+    function commitGame(item) {
+      const game = item.game;
+      const gameKey = typeof item.gameKey === "string" && item.gameKey !== "" ? item.gameKey : item.key;
+      const wasSearching = isSearching();
+      const oldQuery = query;
+      const oldResults = searchResults;
+      const oldSelectedKey = searchSelectedKey;
+      const oldTotal = searchTotal;
+      const oldTruncated = searchTruncated;
+      const oldStack = stack.map((entry) => ({ path: entry.path, key: entry.key }));
 
-      if (item.kind === "category" && typeof item.targetPath === "string") {
-        const targetWheel = getWheel(item.targetPath);
-        if (!targetWheel) return { activated: false };
-        const entry = currentEntry();
-        entry.key = item.key;
-        setSelected(entry.path, entry.key);
-        const prior = Object.prototype.hasOwnProperty.call(selectedByPath, item.targetPath)
-          ? selectedByPath[item.targetPath]
-          : undefined;
-        const childKey = selectForWheel(targetWheel, [prior]);
-        stack.push({ path: item.targetPath, key: childKey });
-        setSelected(item.targetPath, childKey);
-        persist();
-        emit("push");
-        return { activated: true, kind: "category", item };
-      }
-
-      if (item.kind === "game") {
-        const game = item.game;
-        const gameKey = typeof item.gameKey === "string" && item.gameKey !== "" ? item.gameKey : item.key;
-        const wasSearching = isSearching();
-        const oldQuery = query;
-        const oldResults = searchResults;
-        const oldSelectedKey = searchSelectedKey;
-        const oldStack = stack.map((entry) => ({ path: entry.path, key: entry.key }));
+      if (wasSearching) {
         let location = null;
         if (typeof model.getGameLocation === "function") {
           try {
@@ -548,35 +573,79 @@
           }
         }
         if (!nextStack) {
-          const entry = currentEntry();
-          const currentWheel = !wasSearching ? getWheel(entry.path) : null;
-          if (currentWheel && currentWheel.level === "game" && indexOfKey(currentWheel, item.key) >= 0) {
-            nextStack = oldStack.map((stackEntry, index) => (
-              index === oldStack.length - 1 ? { path: stackEntry.path, key: item.key } : stackEntry
-            ));
-          } else {
-            nextStack = oldStack.map((entry) => ({ path: entry.path, key: entry.key }));
-          }
+          nextStack = oldStack.map((entry) => ({ path: entry.path, key: entry.key }));
         }
 
         stack = nextStack;
         for (const entry of stack) setSelected(entry.path, entry.key);
         clearSearchState("");
         if (oldQuery !== "" && onSearchChange) onSearchChange("");
-
-        const stateChanged = wasSearching
-          || oldQuery !== query
-          || oldResults.length > 0
-          || oldSelectedKey !== null
-          || oldStack.length !== stack.length
-          || oldStack.some((entry, index) => (
-            !stack[index]
-            || stack[index].path !== entry.path
-            || stack[index].key !== entry.key
-          ));
-
         persist();
-        if (stateChanged) emit("launch");
+        emit("launch");
+        return game;
+      }
+
+      const entry = currentEntry();
+      if (entry && entry.key !== item.key) {
+        entry.key = item.key;
+        setSelected(entry.path, item.key);
+      } else if (entry) {
+        setSelected(entry.path, entry.key);
+      }
+      clearSearchState("");
+      if (oldQuery !== "" && onSearchChange) onSearchChange("");
+
+      const stackChanged = oldStack.length !== stack.length
+        || oldStack.some((oldEntry, index) => (
+          !stack[index]
+          || stack[index].path !== oldEntry.path
+          || stack[index].key !== oldEntry.key
+        ));
+      const stateChanged = oldQuery !== query
+        || oldResults.length > 0
+        || oldSelectedKey !== null
+        || oldTotal !== searchTotal
+        || oldTruncated !== searchTruncated
+        || stackChanged;
+
+      persist();
+      if (stateChanged) emit("launch");
+      return game;
+    }
+
+    function commitSelectedGame() {
+      const wheel = visibleWheel();
+      const selectedKey = visibleSelectedKey();
+      const item = wheel ? findItem(wheel, selectedKey) : null;
+      if (!item || item.kind !== "game") return null;
+      return commitGame(item);
+    }
+
+    function activate() {
+      const wheel = visibleWheel();
+      const selectedKey = visibleSelectedKey();
+      const item = wheel ? findItem(wheel, selectedKey) : null;
+      if (!item) return { activated: false };
+
+      if (item.kind === "category" && typeof item.targetPath === "string") {
+        const targetWheel = getWheel(item.targetPath);
+        if (!targetWheel) return { activated: false };
+        const entry = currentEntry();
+        entry.key = item.key;
+        setSelected(entry.path, entry.key);
+        const prior = Object.prototype.hasOwnProperty.call(selectedByPath, item.targetPath)
+          ? selectedByPath[item.targetPath]
+          : undefined;
+        const childKey = selectForWheel(targetWheel, [prior]);
+        stack.push({ path: item.targetPath, key: childKey });
+        setSelected(item.targetPath, childKey);
+        persist();
+        emit("push");
+        return { activated: true, kind: "category", item };
+      }
+
+      if (item.kind === "game") {
+        const game = commitGame(item);
         if (onLaunch) onLaunch(game);
         return { activated: true, kind: "game", item, game };
       }
@@ -646,6 +715,7 @@
       selectKey,
       hop,
       activate,
+      commitSelectedGame,
       back,
       setSearch,
       goTo,

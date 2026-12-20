@@ -24,6 +24,7 @@
   const ANIMATION_TAU_MS = 48;
   const SNAP_EPSILON = 0.003;
   const MAX_FRAME_DT_MS = 64;
+  const INTERACTIVE_OPACITY_THRESHOLD = 0.05;
 
   let viewCounter = 0;
 
@@ -94,6 +95,16 @@
     return delta;
   }
 
+  /**
+   * True when a wheel has more items than the pooled option-node count.
+   * Streaming renders and finger-following drag animation are only valid for
+   * such large wheels; small wheels always render settled integer positions.
+   */
+  function streams(count) {
+    const n = Number.isFinite(count) ? Math.floor(count) : 0;
+    return n > POOL_SIZE;
+  }
+
   function normalizeVisibleCount(value) {
     if (!Number.isFinite(value)) return 9;
     const count = Math.floor(value);
@@ -111,6 +122,10 @@
    *
    * Small wheels (count <= POOL_SIZE) include every item exactly once at its
    * nearest wrapped position around `current`, so items are never duplicated.
+   * Small-wheel results are intended for settled integer positions only:
+   * fractional `current` can jump across the seam at the antipode (for example
+   * N=2 or N=3), so small wheels must never stream or follow drag fractions.
+   * Use `streams(count)` to gate streaming/finger-following behavior.
    * Render uses small-wheel layouts only at snapped integer selected indices
    * (no streaming rAF); selection changes snap and play a stage step class.
    * Large wheels return a virtual window around round(current) spanning at
@@ -237,7 +252,7 @@
   function selectionTransition(count, previousIndex, nextIndex) {
     const n = Number.isFinite(count) ? Math.floor(count) : 0;
     if (n <= 0) return { snap: true, small: false, delta: 0, className: null };
-    const small = n <= POOL_SIZE;
+    const small = !streams(n);
     const delta = n > 1 && Number.isFinite(previousIndex) && Number.isFinite(nextIndex)
       ? shortestStep(previousIndex, nextIndex, n)
       : 0;
@@ -478,6 +493,7 @@
       node.setAttribute("role", "option");
       node.setAttribute("tabindex", "-1");
       node.setAttribute("aria-selected", "false");
+      node.setAttribute("aria-hidden", "true");
       node.hidden = true;
 
       const title = doc.createElement("span");
@@ -498,6 +514,11 @@
         metaText: "",
         signature: null,
         selected: false,
+        ariaSelected: false,
+        interactive: false,
+        ariaHidden: true,
+        posInSet: null,
+        setSize: null,
         hidden: true,
         transform: "",
         opacity: "",
@@ -530,6 +551,76 @@
       poolAttached = true;
     }
 
+    function setEntryAriaSelected(entry, isSelected) {
+      const next = !!isSelected;
+      if (entry.ariaSelected === next) return;
+      entry.ariaSelected = next;
+      try {
+        if (typeof entry.node.setAttribute === "function") {
+          entry.node.setAttribute("aria-selected", next ? "true" : "false");
+        }
+      } catch (error) {
+        // Ignore selection attribute errors.
+      }
+    }
+
+    function setEntryAriaHidden(entry, isHidden) {
+      const next = !!isHidden;
+      if (entry.ariaHidden === next) return;
+      entry.ariaHidden = next;
+      try {
+        if (next) {
+          if (typeof entry.node.setAttribute === "function") {
+            entry.node.setAttribute("aria-hidden", "true");
+          }
+        } else if (typeof entry.node.removeAttribute === "function") {
+          entry.node.removeAttribute("aria-hidden");
+        } else if (typeof entry.node.setAttribute === "function") {
+          entry.node.setAttribute("aria-hidden", "false");
+        }
+      } catch (error) {
+        // Ignore hidden attribute errors.
+      }
+    }
+
+    function setEntrySetPosition(entry, index, total) {
+      const validTotal = Number.isFinite(total) && total > 0;
+      const pos = validTotal && Number.isInteger(index) && index >= 0 ? String(index + 1) : null;
+      const size = validTotal ? String(Math.floor(total)) : null;
+      if (entry.posInSet !== pos) {
+        entry.posInSet = pos;
+        try {
+          if (pos !== null) {
+            if (typeof entry.node.setAttribute === "function") {
+              entry.node.setAttribute("aria-posinset", pos);
+            }
+          } else if (typeof entry.node.removeAttribute === "function") {
+            entry.node.removeAttribute("aria-posinset");
+          }
+        } catch (error) {
+          // Ignore position attribute errors.
+        }
+      }
+      if (entry.setSize !== size) {
+        entry.setSize = size;
+        try {
+          if (size !== null) {
+            if (typeof entry.node.setAttribute === "function") {
+              entry.node.setAttribute("aria-setsize", size);
+            }
+          } else if (typeof entry.node.removeAttribute === "function") {
+            entry.node.removeAttribute("aria-setsize");
+          }
+        } catch (error) {
+          // Ignore set-size attribute errors.
+        }
+      }
+    }
+
+    function updateEntrySelectedAria(entry) {
+      setEntryAriaSelected(entry, !!entry.selected && !entry.hidden && !!entry.interactive);
+    }
+
     function resetEntry(entry) {
       entry.index = -1;
       entry.key = null;
@@ -538,6 +629,11 @@
       entry.metaText = "";
       entry.signature = null;
       entry.selected = false;
+      entry.ariaSelected = false;
+      entry.interactive = false;
+      entry.ariaHidden = true;
+      entry.posInSet = null;
+      entry.setSize = null;
       entry.hidden = true;
       entry.transform = "";
       entry.opacity = "";
@@ -549,10 +645,13 @@
         entry.meta.hidden = true;
         entry.node.hidden = true;
         entry.node.setAttribute("aria-selected", "false");
+        entry.node.setAttribute("aria-hidden", "true");
         if (typeof entry.node.removeAttribute === "function") {
           entry.node.removeAttribute("data-key");
           entry.node.removeAttribute("data-kind");
           entry.node.removeAttribute("aria-label");
+          entry.node.removeAttribute("aria-posinset");
+          entry.node.removeAttribute("aria-setsize");
         }
         entry.node.style.transform = "";
         entry.node.style.opacity = "";
@@ -567,6 +666,10 @@
     function hideEntry(entry) {
       setEntrySelected(entry, false);
       entry.hidden = true;
+      entry.interactive = false;
+      setEntryAriaHidden(entry, true);
+      setEntrySetPosition(entry, -1, 0);
+      updateEntrySelectedAria(entry);
       entry.transform = "";
       entry.opacity = "0";
       entry.zIndex = "";
@@ -597,7 +700,7 @@
       poolAttached = false;
     }
 
-    function syncEntryContent(entry, item, index) {
+    function syncEntryContent(entry, item, index, total) {
       const keyText = itemKeyString(item);
       const key = item && typeof item.key === "string" ? item.key : (keyText !== "" ? keyText : null);
       const label = itemLabelString(item);
@@ -610,6 +713,9 @@
       entry.kind = kind;
       entry.label = label;
       entry.metaText = metaText;
+      // Position/set-size are outside the content signature: nodes can keep
+      // identical content while the wheel's total item count changes.
+      setEntrySetPosition(entry, index, total);
       if (entry.signature === signature) return;
       entry.signature = signature;
       try {
@@ -635,22 +741,27 @@
     }
 
     function setEntrySelected(entry, isSelected) {
-      if (entry.selected === isSelected) return;
-      entry.selected = isSelected;
-      try {
-        if (isSelected) classListAdd(entry.node, "is-selected");
-        else classListRemove(entry.node, "is-selected");
-        if (typeof entry.node.setAttribute === "function") {
-          entry.node.setAttribute("aria-selected", isSelected ? "true" : "false");
+      const next = !!isSelected;
+      if (entry.selected !== next) {
+        entry.selected = next;
+        try {
+          if (next) classListAdd(entry.node, "is-selected");
+          else classListRemove(entry.node, "is-selected");
+        } catch (error) {
+          // Ignore selection class errors.
         }
-      } catch (error) {
-        // Ignore selection attribute errors.
       }
+      updateEntrySelectedAria(entry);
     }
 
     function showEntry(entry) {
       if (!entry.hidden) return;
       entry.hidden = false;
+      entry.interactive = false;
+      // Stay out of the accessibility tree until applyEntryPosition computes
+      // opacity for the node's new position.
+      setEntryAriaHidden(entry, true);
+      updateEntrySelectedAria(entry);
       try {
         entry.node.hidden = false;
       } catch (error) {
@@ -672,8 +783,9 @@
       const px = (value) => `${Number.isFinite(value) ? value.toFixed(2) : "0.00"}px`;
       const transform = `translate3d(${px(x)}, calc(-50% + ${px(y)}), 0) scale(${scale.toFixed(3)})`;
       const opacityText = opacity.toFixed(3);
+      const interactive = opacity >= INTERACTIVE_OPACITY_THRESHOLD;
       const zIndexText = String(zIndex);
-      const pointerEvents = opacity < 0.05 ? "none" : "";
+      const pointerEvents = interactive ? "" : "none";
 
       if (entry.transform !== transform) {
         entry.transform = transform;
@@ -707,11 +819,18 @@
           // Ignore style errors.
         }
       }
+      entry.interactive = interactive;
+      setEntryAriaHidden(entry, !interactive);
+      updateEntrySelectedAria(entry);
     }
 
     function updateStageSelection() {
       const selectedEntry = count > 0 ? assignedByIndex.get(selectedIndex) : null;
-      const activeId = selectedEntry && !selectedEntry.hidden && typeof selectedEntry.node.id === "string"
+      const activeId = selectedEntry
+        && !selectedEntry.hidden
+        && selectedEntry.interactive
+        && !selectedEntry.ariaHidden
+        && typeof selectedEntry.node.id === "string"
         ? selectedEntry.node.id
         : null;
       if (activeId !== lastActiveDescendant) {
@@ -766,7 +885,7 @@
           newlyAssigned = true;
         }
         if (newlyAssigned || syncContent) {
-          syncEntryContent(entry, items[slot.index], slot.index);
+          syncEntryContent(entry, items[slot.index], slot.index, count);
         }
         setEntrySelected(entry, slot.index === selectedIndex);
         applyEntryPosition(entry, slot.position);
@@ -844,7 +963,7 @@
 
     function startAnimation() {
       if (destroyed) return;
-      if (count > 0 && count <= POOL_SIZE) {
+      if (count > 0 && !streams(count)) {
         // Small wheels never stream: positions are modulo-wrapped and only
         // valid/continuous at the snapped selected index.
         cancelFrame();
@@ -1045,6 +1164,10 @@
           // Ignore preventDefault errors.
         }
       }
+      // Small wheels must never receive fractional drag layout: their
+      // shortest-step positions are only valid at settled integer indices.
+      // Keep tracking the gesture and commit whole steps on pointerup instead.
+      if (!streams(count)) return;
       applyLayout(dragVisualCurrent());
     }
 
@@ -1064,6 +1187,31 @@
 
       armSuppressClick();
       const step = metrics.step > 0 ? metrics.step : MIN_STEP;
+
+      if (!streams(count)) {
+        const steps = Number.isFinite(state.deltaY) ? Math.round(-state.deltaY / step) : 0;
+        const staySnapped = () => {
+          cancelFrame();
+          current = target;
+          applyLayout();
+        };
+        if (steps !== 0) {
+          const versionBefore = renderVersion;
+          if (onStep) {
+            try {
+              onStep(steps);
+            } finally {
+              if (renderVersion === versionBefore) staySnapped();
+            }
+          } else if (renderVersion === versionBefore) {
+            staySnapped();
+          }
+        } else {
+          staySnapped();
+        }
+        return;
+      }
+
       const visualCurrent = current - state.deltaY / step;
       const steps = Number.isFinite(visualCurrent) ? Math.round(visualCurrent - current) : 0;
 
@@ -1110,6 +1258,12 @@
       releasePointerCapture(state);
       classListRemove(stage, "is-dragging");
       if (state.dragging) armSuppressClick();
+      if (!streams(count)) {
+        cancelFrame();
+        current = target;
+        applyLayout();
+        return;
+      }
       if (reducedMotion) snapToTarget();
       else {
         applyLayout();
@@ -1284,7 +1438,7 @@
       if (destroyed) return metrics;
       refreshMetrics();
       if (count > 0 && poolAttached) {
-        const override = drag && drag.dragging ? dragVisualCurrent() : undefined;
+        const override = drag && drag.dragging && streams(count) ? dragVisualCurrent() : undefined;
         applyLayout(override);
       }
       if (!reducedMotion && current !== target && rafId === null) {
@@ -1471,6 +1625,7 @@
     shortestStep,
     layoutPositions,
     selectionTransition,
+    streams,
     poolSize: POOL_SIZE,
   };
 

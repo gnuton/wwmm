@@ -37,6 +37,17 @@ const fixturePlatforms = {
       allowedCores: ["fceumm", "nestopia"],
       localDirs: ["roms/nes"],
     },
+    {
+      id: "archive",
+      label: "Archive Fixture",
+      shortLabel: "Archive",
+      order: 30,
+      aliases: [],
+      romExtensions: ["tar.gz", ".zip"],
+      defaultCore: "archive-core",
+      allowedCores: ["archive-core"],
+      localDirs: ["roms/archive"],
+    },
   ],
 };
 
@@ -106,6 +117,30 @@ const fixtureAllowlist = [
     romFileName: "gridlee.zip",
   },
   {
+    ...legal,
+    id: "tarvalid",
+    title: "Tar Archive",
+    platform: "archive",
+    core: "archive-core",
+    romFileName: "game.tar.gz",
+  },
+  {
+    ...legal,
+    id: "zipvalid",
+    title: "Zip Archive",
+    platform: "archive",
+    core: "archive-core",
+    romFileName: "game.zip",
+  },
+  {
+    ...legal,
+    id: "gzinvalid",
+    title: "Bad Gzip Archive",
+    platform: "archive",
+    core: "archive-core",
+    romFileName: "game.gz",
+  },
+  {
     id: "unverified",
     title: "Unverified Entry",
     platform: "mame",
@@ -144,11 +179,13 @@ try {
   const trace = JSON.parse(await readFile(outTrace, "utf8"));
 
   assert.equal(catalog.schemaVersion, 2);
-  assert.equal(catalog.entries.length, 3);
+  assert.equal(catalog.entries.length, 5);
   assert.deepEqual(catalog.entries.map((e) => e.title).sort(), [
     "Contra (Arcade)",
     "Contra (NES)",
     "Gridlee",
+    "Tar Archive",
+    "Zip Archive",
   ]);
 
   const mameContra = catalog.entries.find((e) => e.gameKey === "mame:contra");
@@ -182,16 +219,26 @@ try {
   assert.equal(gridlee.manufacturer, "Videa");
   assert.deepEqual(gridlee.tags, ["classic"]);
 
+  const tarValid = catalog.entries.find((e) => e.id === "tarvalid");
+  assert.ok(tarValid, "multi-dot .tar.gz entry emitted");
+  assert.equal(tarValid.platform, "archive");
+  assert.equal(tarValid.romFileName, "game.tar.gz");
+  const zipValid = catalog.entries.find((e) => e.id === "zipvalid");
+  assert.ok(zipValid, "single-dot .zip entry emitted");
+  assert.equal(zipValid.platform, "archive");
+  assert.equal(zipValid.romFileName, "game.zip");
+
   assert.equal(catalog.entries.some((e) => e.title === "Contra duplicate on NES"), false);
   assert.equal(catalog.entries.some((e) => e.id === "badcore"), false);
   assert.equal(catalog.entries.some((e) => e.id === "badplat"), false);
   assert.equal(catalog.entries.some((e) => e.id === "badext"), false);
+  assert.equal(catalog.entries.some((e) => e.id === "gzinvalid"), false);
   assert.equal(catalog.entries.some((e) => e.id === "unverified"), false);
 
   assert.equal(trace.schemaVersion, 2);
-  assert.deepEqual(trace.totals, { input: 8, emitted: 3, skipped: 5, errors: 3, discovered: 0 });
-  assert.equal(trace.errors.length, 3);
-  assert.equal(trace.skipped.length, 5);
+  assert.deepEqual(trace.totals, { input: 11, emitted: 5, skipped: 6, errors: 4, discovered: 0 });
+  assert.equal(trace.errors.length, 4);
+  assert.equal(trace.skipped.length, 6);
 
   const duplicateSkip = trace.skipped.find((s) => s.reason === "duplicate_gameKey");
   assert.ok(duplicateSkip, "duplicate_gameKey skip recorded");
@@ -199,12 +246,13 @@ try {
   assert.equal(duplicateSkip.gameKey, "nes:contra");
 
   const validationSkips = trace.skipped.filter((s) => s.reason === "validation_error");
-  assert.equal(validationSkips.length, 3);
+  assert.equal(validationSkips.length, 4);
   const skipFor = (id) => validationSkips.find((s) => s.id === id);
 
   assert.match(skipFor("badcore").errors.join(" | "), /not allowed/i);
   assert.match(skipFor("badplat").errors.join(" | "), /unknown platform.*snes/i);
   assert.match(skipFor("badext").errors.join(" | "), /romFileName extension.*\.zip.*not allowed/i);
+  assert.match(skipFor("gzinvalid").errors.join(" | "), /romFileName extension "\.gz" is not allowed for platform "archive"/i);
 
   const legalSkip = trace.skipped.find((s) => s.reason === "not_verified_legal");
   assert.ok(legalSkip, "legal gate skip recorded");

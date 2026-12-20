@@ -81,9 +81,10 @@ function normalizeEntry(raw, idx, registry) {
 
   const romFileName = raw.romFileName ? String(raw.romFileName) : null;
   if (platform && romFileName) {
-    const ext = path.extname(romFileName).toLowerCase();
-    if (!platform.romExtensions.includes(ext)) {
-      errors.push(`${id || idx}: romFileName extension "${ext || "(none)"}" is not allowed for platform "${platform.id}"`);
+    const ext = PlatformRegistry.matchRomExtension(romFileName, platform.romExtensions);
+    if (!ext) {
+      const actualExt = path.extname(romFileName).toLowerCase();
+      errors.push(`${id || idx}: romFileName extension "${actualExt || "(none)"}" is not allowed for platform "${platform.id}"`);
     }
   }
 

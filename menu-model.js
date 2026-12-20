@@ -305,18 +305,17 @@
       return wheelMap.get(path) || null;
     }
 
-    function search(query, options) {
-      const queryFold = foldForSearch(query);
-      if (!queryFold) return [];
-      const tokens = queryFold.split(" ").filter(Boolean);
-      if (tokens.length === 0) return [];
-
+    function searchWithTotal(query, options) {
       const searchOpts = options && typeof options === "object" ? options : {};
       const rawLimit = searchOpts.limit === undefined ? DEFAULT_SEARCH_LIMIT : searchOpts.limit;
       const limit = typeof rawLimit === "number" && Number.isFinite(rawLimit)
         ? Math.max(0, Math.floor(rawLimit))
         : DEFAULT_SEARCH_LIMIT;
-      if (limit === 0) return [];
+
+      const queryFold = foldForSearch(query);
+      if (!queryFold) return { items: [], total: 0, limit, truncated: false };
+      const tokens = queryFold.split(" ").filter(Boolean);
+      if (tokens.length === 0) return { items: [], total: 0, limit, truncated: false };
 
       const matches = [];
       for (const record of recordsByGameKey.values()) {
@@ -341,14 +340,24 @@
 
       const results = [];
       const seen = new Set();
+      let total = 0;
       for (const match of matches) {
         const key = match.record.gameKey;
         if (seen.has(key)) continue;
         seen.add(key);
-        results.push(match.record.item);
-        if (results.length >= limit) break;
+        total += 1;
+        if (results.length < limit) results.push(match.record.item);
       }
-      return results;
+      return {
+        items: results,
+        total,
+        limit,
+        truncated: total > results.length,
+      };
+    }
+
+    function search(query, options) {
+      return searchWithTotal(query, options).items;
     }
 
     function getGameLocation(gameKey) {
@@ -360,6 +369,7 @@
       getRoot,
       getWheel,
       search,
+      searchWithTotal,
       getGameLocation,
     };
   }

@@ -28,12 +28,13 @@ function loadWheelView() {
 
 const WheelView = loadWheelView();
 const geometry = WheelView.geometry;
-const { visibleSlotCount, computeMetrics, shortestStep, layoutPositions, selectionTransition } = geometry;
+const { visibleSlotCount, computeMetrics, shortestStep, layoutPositions, selectionTransition, streams } = geometry;
 
 assert.equal(WheelView.POOL_SIZE, 11);
 assert.equal(geometry.poolSize, 11);
 assert.equal(typeof WheelView.createWheelView, "function");
 assert.equal(typeof selectionTransition, "function");
+assert.equal(typeof streams, "function");
 
 // 1. Visible slot counts are odd and change at the documented height thresholds.
 {
@@ -186,6 +187,19 @@ function checkLayoutShape(count, current, visibleCount) {
   });
 }
 
+// 3c. streams gates large-wheel animation and drag following.
+{
+  for (let count = -1; count <= WheelView.POOL_SIZE; count += 1) {
+    assert.equal(streams(count), false, `count ${count} must not stream`);
+  }
+  for (const count of [WheelView.POOL_SIZE + 1, 27, 250]) {
+    assert.equal(streams(count), true, `count ${count} streams`);
+  }
+  for (const value of [undefined, null, NaN, Infinity, -Infinity, "12"]) {
+    assert.equal(streams(value), false, `invalid count ${String(value)} does not stream`);
+  }
+}
+
 // 4. layoutPositions handles empty and small wheels without duplicates.
 {
   assert.deepEqual(layoutPositions(0, 0, 9), []);
@@ -281,6 +295,591 @@ function checkLayoutShape(count, current, visibleCount) {
     }
     assert.ok(common >= 9);
   }
+}
+
+function createFakeDom(options = {}) {
+  const paddingY = options.paddingY !== undefined ? options.paddingY : 12;
+  const created = [];
+  let now = 0;
+  const rafQueue = new Map();
+  let nextRafId = 0;
+  const cancelledFrames = [];
+  const timers = new Map();
+  let nextTimerId = 0;
+  const windowListeners = new Map();
+
+  function addListener(map, type, handler) {
+    if (typeof handler !== "function") return;
+    const key = String(type);
+    let list = map.get(key);
+    if (!list) {
+      list = [];
+      map.set(key, list);
+    }
+    list.push(handler);
+  }
+
+  function removeListener(map, type, handler) {
+    const list = map.get(String(type));
+    if (!list) return;
+    const index = list.indexOf(handler);
+    if (index >= 0) list.splice(index, 1);
+  }
+
+  function createFakeElement(tagName) {
+    const attributes = new Map();
+    const listeners = new Map();
+    const children = [];
+    const classes = new Set();
+    const style = {};
+    const classList = {
+      add(...names) {
+        for (const name of names) {
+          if (name !== undefined && name !== null && String(name) !== "") classes.add(String(name));
+        }
+      },
+      remove(...names) {
+        for (const name of names) classes.delete(String(name));
+      },
+      contains(name) {
+        return classes.has(String(name));
+      },
+      toggle(name, force) {
+        const key = String(name);
+        if (force === undefined) {
+          if (classes.has(key)) {
+            classes.delete(key);
+            return false;
+          }
+          classes.add(key);
+          return true;
+        }
+        if (force) {
+          classes.add(key);
+          return true;
+        }
+        classes.delete(key);
+        return false;
+      },
+    };
+    const element = {
+      nodeType: 1,
+      tagName: String(tagName).toUpperCase(),
+      ownerDocument: null,
+      parentNode: null,
+      children,
+      style,
+      classList,
+      hidden: false,
+      textContent: "",
+      id: "",
+      type: "",
+      clientHeight: 0,
+      offsetWidth: 320,
+      focusCount: 0,
+      pointerCaptured: false,
+      get className() {
+        return Array.from(classes).join(" ");
+      },
+      set className(value) {
+        classes.clear();
+        for (const token of String(value || "").split(/\s+/)) {
+          if (token) classes.add(token);
+        }
+      },
+      setAttribute(name, value) {
+        const key = String(name);
+        attributes.set(key, String(value));
+        if (key === "id") element.id = String(value);
+      },
+      getAttribute(name) {
+        const key = String(name);
+        return attributes.has(key) ? attributes.get(key) : null;
+      },
+      removeAttribute(name) {
+        const key = String(name);
+        attributes.delete(key);
+        if (key === "id") element.id = "";
+      },
+      hasAttribute(name) {
+        return attributes.has(String(name));
+      },
+      appendChild(child) {
+        if (!child) return child;
+        if (child.parentNode && typeof child.parentNode.removeChild === "function") {
+          child.parentNode.removeChild(child);
+        }
+        child.parentNode = element;
+        children.push(child);
+        return child;
+      },
+      removeChild(child) {
+        const index = children.indexOf(child);
+        if (index >= 0) {
+          children.splice(index, 1);
+          child.parentNode = null;
+        }
+        return child;
+      },
+      addEventListener(type, handler) {
+        addListener(listeners, type, handler);
+      },
+      removeEventListener(type, handler) {
+        removeListener(listeners, type, handler);
+      },
+      dispatchEvent(event) {
+        const evt = event && typeof event === "object" ? event : { type: String(event) };
+        if (!evt.type) evt.type = "event";
+        if (!evt.target) evt.target = element;
+        if (!evt.currentTarget) evt.currentTarget = element;
+        if (typeof evt.preventDefault !== "function") {
+          evt.preventDefault = function preventDefault() {
+            evt.defaultPrevented = true;
+          };
+        }
+        const list = listeners.get(String(evt.type));
+        if (list) {
+          for (const handler of list.slice()) handler.call(element, evt);
+        }
+        return evt.defaultPrevented !== true;
+      },
+      click() {
+        const event = {
+          type: "click",
+          target: element,
+          currentTarget: element,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+        };
+        element.dispatchEvent(event);
+        return event;
+      },
+      focus() {
+        element.focusCount += 1;
+        if (element.ownerDocument) element.ownerDocument.activeElement = element;
+      },
+      blur() {
+        if (element.ownerDocument && element.ownerDocument.activeElement === element) {
+          element.ownerDocument.activeElement = null;
+        }
+      },
+      setPointerCapture() {
+        element.pointerCaptured = true;
+      },
+      releasePointerCapture() {
+        element.pointerCaptured = false;
+      },
+      getBoundingClientRect() {
+        return {
+          width: element.offsetWidth,
+          height: element.clientHeight,
+          top: 0,
+          left: 0,
+          right: element.offsetWidth,
+          bottom: element.clientHeight,
+          x: 0,
+          y: 0,
+        };
+      },
+      listenerCount(type) {
+        if (type !== undefined) {
+          const list = listeners.get(String(type));
+          return list ? list.length : 0;
+        }
+        let total = 0;
+        for (const list of listeners.values()) total += list.length;
+        return total;
+      },
+    };
+    return element;
+  }
+
+  const doc = {
+    activeElement: null,
+    createdElements: created,
+    createElement(tagName) {
+      const element = createFakeElement(tagName);
+      element.ownerDocument = doc;
+      created.push(element);
+      return element;
+    },
+  };
+
+  const win = {
+    document: doc,
+    performance: { now: () => now },
+    requestAnimationFrame(callback) {
+      const id = ++nextRafId;
+      rafQueue.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+      cancelledFrames.push(id);
+    },
+    setTimeout(callback) {
+      const id = ++nextTimerId;
+      timers.set(id, callback);
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    getComputedStyle() {
+      return { paddingTop: `${paddingY}px`, paddingBottom: "0px" };
+    },
+    addEventListener(type, handler) {
+      addListener(windowListeners, type, handler);
+    },
+    removeEventListener(type, handler) {
+      removeListener(windowListeners, type, handler);
+    },
+  };
+
+  const stage = doc.createElement("div");
+  stage.clientHeight = options.height !== undefined ? options.height : 150;
+  stage.offsetWidth = 320;
+
+  function createView(callbacks = {}) {
+    const module = { exports: {} };
+    new Function("module", "window", "document", wheelViewSource)(module, win, doc);
+    assert.equal(win.WheelView, module.exports, "window.WheelView matches module.exports in DOM harness");
+    return module.exports.createWheelView({ stage, ...callbacks });
+  }
+
+  return {
+    doc,
+    win,
+    stage,
+    created,
+    rafQueue,
+    cancelledFrames,
+    timers,
+    windowListeners,
+    createView,
+    optionNodes() {
+      return stage.children.filter((node) => node.tagName === "BUTTON" && node.classList.contains("wheel-item"));
+    },
+    pendingFrames() {
+      return rafQueue.size;
+    },
+    runAllFrames(maxFrames = 1000) {
+      let frames = 0;
+      while (rafQueue.size > 0 && frames < maxFrames) {
+        const first = rafQueue.entries().next();
+        if (first.done) break;
+        const [id, callback] = first.value;
+        rafQueue.delete(id);
+        now += 16.7;
+        callback(now);
+        frames += 1;
+      }
+      assert.equal(rafQueue.size, 0, `animation should settle within ${maxFrames} frames`);
+      return frames;
+    },
+  };
+}
+
+// 6. Interaction coverage with a compact fake DOM harness.
+{
+  const items3 = [
+    { key: "a", label: "Alpha", meta: "one", kind: "category" },
+    { key: "b", label: "Beta", meta: "two", kind: "game" },
+    { key: "c", label: "Gamma", meta: "", kind: "game" },
+  ];
+  const makeSnapshot = (items, selectedIndex, extra = {}) => ({
+    items,
+    selectedIndex,
+    wheelPath: "/root",
+    level: "root",
+    wheel: { title: "Test wheel", eyebrow: "Menu" },
+    ...extra,
+  });
+
+  const env = createFakeDom({ height: 150 });
+  const activated = [];
+  const selectedKeys = [];
+  const stepCalls = [];
+  const view = env.createView({
+    onActivate: () => activated.push(true),
+    onSelect: (key) => selectedKeys.push(key),
+    onStep: (steps) => stepCalls.push(steps),
+  });
+  const stage = env.stage;
+  const byKey = (key) => env.optionNodes().find((node) => node.getAttribute("data-key") === key);
+
+  view.render(makeSnapshot(items3, 0));
+  const pool = env.optionNodes();
+  assert.equal(pool.length, WheelView.POOL_SIZE, "pooled option buttons are attached");
+  assert.equal(
+    env.created.filter((element) => element.tagName === "BUTTON").length,
+    WheelView.POOL_SIZE,
+    "pooled option buttons are created",
+  );
+  const visible = pool.filter((node) => !node.hidden);
+  assert.equal(visible.length, 3);
+  for (const node of visible) {
+    const key = node.getAttribute("data-key");
+    const index = items3.findIndex((item) => item.key === key);
+    assert.ok(index >= 0, `rendered option ${key} maps to an item`);
+    assert.equal(node.getAttribute("aria-posinset"), String(index + 1));
+    assert.equal(node.getAttribute("aria-setsize"), String(items3.length));
+    assert.equal(node.getAttribute("aria-hidden"), null, "visible option is not aria-hidden");
+  }
+  for (const node of pool) {
+    if (!node.hidden) continue;
+    assert.equal(node.getAttribute("aria-hidden"), "true");
+    assert.equal(node.getAttribute("aria-selected"), "false");
+    assert.equal(node.getAttribute("aria-posinset"), null);
+    assert.equal(node.getAttribute("aria-setsize"), null);
+  }
+  const nodeA = byKey("a");
+  const nodeB = byKey("b");
+  const nodeC = byKey("c");
+  assert.ok(nodeA && nodeB && nodeC);
+  assert.equal(nodeA.getAttribute("aria-selected"), "true");
+  assert.ok(nodeA.classList.contains("is-selected"));
+  assert.equal(nodeB.getAttribute("aria-selected"), "false");
+  assert.equal(nodeC.getAttribute("aria-selected"), "false");
+  assert.equal(stage.getAttribute("aria-activedescendant"), nodeA.id);
+  assert.equal(stage.getAttribute("data-selected-key"), "a");
+  assert.equal(stage.getAttribute("aria-label"), "Menu — Test wheel");
+
+  // Tap/click semantics: selected activates, another option selects its key.
+  nodeA.click();
+  assert.equal(activated.length, 1);
+  assert.equal(selectedKeys.length, 0);
+  nodeB.click();
+  assert.deepEqual(selectedKeys, ["b"]);
+  assert.ok(stage.focusCount >= 2, "clicks focus the stage");
+
+  // aria-setsize/posinset updates even when content/signature is reused.
+  const items4 = items3.concat([{ key: "d", label: "Delta", meta: "", kind: "game" }]);
+  view.render(makeSnapshot(items4, 0));
+  const visible4 = env.optionNodes().filter((node) => !node.hidden);
+  assert.equal(visible4.length, 4);
+  for (const node of visible4) {
+    const index = items4.findIndex((item) => item.key === node.getAttribute("data-key"));
+    assert.equal(node.getAttribute("aria-posinset"), String(index + 1));
+    assert.equal(node.getAttribute("aria-setsize"), "4", "aria-setsize updates when total grows");
+  }
+  view.render(makeSnapshot(items3, 0));
+  for (const node of env.optionNodes().filter((node) => !node.hidden)) {
+    assert.equal(node.getAttribute("aria-setsize"), "3", "aria-setsize updates when total shrinks");
+  }
+
+  // Small-wheel drag: track gesture, never apply fractional layout, commit steps.
+  const metrics = geometry.computeMetrics(stage.clientHeight, 12);
+  const step = metrics.step;
+  assert.ok(step > 0);
+  const pointerEvent = (type, clientY, pointerId = 7) => ({
+    type,
+    pointerId,
+    isPrimary: true,
+    pointerType: "touch",
+    clientX: 100,
+    clientY,
+    button: 0,
+    cancelable: true,
+    target: stage,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+  });
+  const visualSnapshot = () => env.optionNodes().map((node) => ({
+    key: node.getAttribute("data-key"),
+    transform: node.style.transform,
+    opacity: node.style.opacity,
+    selected: node.getAttribute("aria-selected"),
+    ariaHidden: node.getAttribute("aria-hidden"),
+    nodeHidden: node.hidden,
+  }));
+
+  const beforeDrag = visualSnapshot();
+  stage.dispatchEvent(pointerEvent("pointerdown", 200));
+  const moveUp = pointerEvent("pointermove", 200 - step * 1.1);
+  stage.dispatchEvent(moveUp);
+  assert.equal(moveUp.defaultPrevented, true, "drag move prevents default after threshold");
+  assert.ok(stage.classList.contains("is-dragging"));
+  assert.deepEqual(visualSnapshot(), beforeDrag, "small-wheel transforms stay unchanged during drag move");
+  assert.deepEqual(stepCalls, [], "small wheel does not step until pointerup");
+  assert.equal(env.pendingFrames(), 0, "small-wheel drag schedules no rAF");
+  stage.dispatchEvent(pointerEvent("pointerup", 200 - step * 1.1));
+  assert.deepEqual(stepCalls, [1]);
+  assert.ok(!stage.classList.contains("is-dragging"));
+  assert.deepEqual(visualSnapshot(), beforeDrag, "small wheel stays snapped when no render responds");
+  assert.equal(env.pendingFrames(), 0);
+
+  // A controller response renders snapped selection and plays the step class.
+  view.render(makeSnapshot(items3, 1));
+  const renderedB = byKey("b");
+  const renderedA = byKey("a");
+  assert.equal(renderedB.getAttribute("aria-selected"), "true");
+  assert.equal(renderedB.getAttribute("aria-hidden"), null);
+  assert.ok(renderedB.classList.contains("is-selected"));
+  assert.ok(renderedB.style.transform.includes("calc(-50% + 0.00px)"), "selected item settles centered");
+  assert.equal(renderedA.getAttribute("aria-selected"), "false");
+  assert.ok(!renderedA.classList.contains("is-selected"));
+  assert.equal(stage.getAttribute("aria-activedescendant"), renderedB.id);
+  assert.equal(stage.getAttribute("data-selected-key"), "b");
+  assert.ok(stage.classList.contains("is-step-up"), "small-wheel selection plays snap step transition");
+
+  const beforeDragDown = visualSnapshot();
+  stage.dispatchEvent(pointerEvent("pointerdown", 200));
+  stage.dispatchEvent(pointerEvent("pointermove", 200 + step * 1.1));
+  assert.deepEqual(visualSnapshot(), beforeDragDown, "small-wheel down drag keeps snapped layout");
+  stage.dispatchEvent(pointerEvent("pointerup", 200 + step * 1.1));
+  assert.deepEqual(stepCalls, [1, -1]);
+  assert.deepEqual(visualSnapshot(), beforeDragDown);
+
+  stage.dispatchEvent(pointerEvent("pointerdown", 200));
+  stage.dispatchEvent(pointerEvent("pointermove", 200 - step * 1.1));
+  assert.ok(stage.classList.contains("is-dragging"));
+  stage.dispatchEvent(pointerEvent("pointercancel", 200 - step * 1.1));
+  assert.ok(!stage.classList.contains("is-dragging"));
+  assert.deepEqual(stepCalls, [1, -1], "pointercancel does not commit a step");
+  assert.deepEqual(visualSnapshot(), beforeDragDown, "pointercancel leaves the wheel snapped");
+
+  view.render(makeSnapshot(items3, 0));
+  assert.ok(stage.classList.contains("is-step-down"), "returning selection plays step-down class");
+  assert.equal(stage.getAttribute("data-selected-key"), "a");
+
+  // Destroy removes listeners/nodes, clears timers and ignores later renders.
+  assert.ok(stage.listenerCount() > 0);
+  view.destroy();
+  assert.equal(stage.listenerCount(), 0, "destroy removes stage listeners");
+  assert.equal(stage.children.length, 0, "destroy detaches pooled nodes");
+  assert.equal(env.pendingFrames(), 0);
+  assert.equal(env.timers.size, 0, "destroy clears pending click-suppression timer");
+  assert.equal(env.windowListeners.get("resize") ? env.windowListeners.get("resize").length : 0, 0);
+  assert.equal(stage.getAttribute("aria-activedescendant"), null);
+  assert.equal(stage.getAttribute("data-selected-key"), null);
+  assert.doesNotThrow(() => view.render(makeSnapshot(items3, 1)));
+  assert.equal(stage.children.length, 0, "render after destroy is a no-op");
+  assert.doesNotThrow(() => view.destroy());
+}
+
+// 6b. Opacity/focus accessibility on a small wheel and reuse after clear.
+{
+  const env = createFakeDom({ height: 150 });
+  const view = env.createView();
+  const items9 = Array.from({ length: 9 }, (_, index) => ({
+    key: `k${index}`,
+    label: `Item ${index}`,
+    meta: "",
+    kind: "game",
+  }));
+  const makeSnapshot = (items, selectedIndex) => ({
+    items,
+    selectedIndex,
+    wheelPath: "/nine",
+    level: "root",
+    wheel: { title: "Nine" },
+  });
+  view.render(makeSnapshot(items9, 0));
+  const rendered = env.optionNodes().filter((node) => !node.hidden);
+  assert.equal(rendered.length, 9);
+  let fadedCount = 0;
+  for (const node of rendered) {
+    const key = node.getAttribute("data-key");
+    const index = items9.findIndex((item) => item.key === key);
+    const opacity = Number.parseFloat(node.style.opacity);
+    assert.ok(Number.isFinite(opacity));
+    assert.equal(node.getAttribute("aria-posinset"), String(index + 1));
+    assert.equal(node.getAttribute("aria-setsize"), "9");
+    if (opacity < 0.05) {
+      fadedCount += 1;
+      assert.equal(node.getAttribute("aria-hidden"), "true", "faded option is hidden from a11y tree");
+      assert.equal(node.getAttribute("aria-selected"), "false");
+      assert.notEqual(env.stage.getAttribute("aria-activedescendant"), node.id);
+    } else {
+      assert.equal(node.getAttribute("aria-hidden"), null, "visible option is exposed");
+    }
+  }
+  assert.ok(fadedCount > 0, "outer small-wheel slots fade below the interactivity threshold");
+  const node0 = env.optionNodes().find((node) => node.getAttribute("data-key") === "k0");
+  assert.equal(node0.getAttribute("aria-selected"), "true");
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), node0.id);
+
+  view.render(makeSnapshot(items9, 3));
+  const node3 = env.optionNodes().find((node) => node.getAttribute("data-key") === "k3");
+  const oldNode0 = env.optionNodes().find((node) => node.getAttribute("data-key") === "k0");
+  assert.ok(Number.parseFloat(oldNode0.style.opacity) < 0.05);
+  assert.equal(oldNode0.getAttribute("aria-selected"), "false");
+  assert.equal(oldNode0.getAttribute("aria-hidden"), "true");
+  assert.equal(node3.getAttribute("aria-selected"), "true");
+  assert.equal(node3.getAttribute("aria-hidden"), null);
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), node3.id);
+  assert.equal(env.stage.getAttribute("data-selected-key"), "k3");
+
+  // Clearing removes stage selection references cleanly; later reuse works.
+  view.render(makeSnapshot([], -1));
+  assert.equal(env.stage.children.length, 0);
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), null);
+  assert.equal(env.stage.getAttribute("data-selected-key"), null);
+  view.render(makeSnapshot(items9, 1));
+  const reused1 = env.optionNodes().find((node) => node.getAttribute("data-key") === "k1");
+  assert.equal(reused1.getAttribute("aria-selected"), "true");
+  assert.equal(reused1.getAttribute("aria-hidden"), null);
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), reused1.id);
+  assert.equal(env.stage.getAttribute("data-selected-key"), "k1");
+  view.destroy();
+}
+
+// 6c. Large-wheel streaming keeps offscreen selected items out of a11y until centered.
+{
+  const env = createFakeDom({ height: 200 });
+  const view = env.createView();
+  const items12 = Array.from({ length: 12 }, (_, index) => ({
+    key: `g${index}`,
+    label: `Game ${index}`,
+    meta: "",
+    kind: "game",
+  }));
+  const renderGames = (selectedIndex) => view.render({
+    items: items12,
+    selectedIndex,
+    wheelPath: "/games",
+    level: "root",
+    wheel: { title: "Games" },
+  });
+  renderGames(0);
+  assert.ok(env.optionNodes().some((node) => node.getAttribute("data-key") === "g3"));
+  renderGames(3);
+  assert.ok(env.pendingFrames() > 0, "large-wheel selection streams through rAF");
+  const streamingNode3 = env.optionNodes().find((node) => node.getAttribute("data-key") === "g3");
+  assert.ok(streamingNode3 && !streamingNode3.hidden);
+  assert.ok(Number.parseFloat(streamingNode3.style.opacity) < 0.05, "selected target starts offscreen");
+  assert.equal(streamingNode3.getAttribute("aria-hidden"), "true");
+  assert.equal(streamingNode3.getAttribute("aria-selected"), "false", "offscreen selected option is not aria-selected");
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), null, "offscreen selected option is not active");
+  assert.equal(env.stage.getAttribute("data-selected-key"), "g3", "stage data-selected-key stays on target");
+
+  const frames = env.runAllFrames();
+  assert.ok(frames > 0);
+  const settledNode3 = env.optionNodes().find((node) => node.getAttribute("data-key") === "g3");
+  assert.equal(settledNode3, streamingNode3, "streaming reuses the same pooled node");
+  assert.equal(settledNode3.getAttribute("aria-hidden"), null);
+  assert.equal(settledNode3.getAttribute("aria-selected"), "true", "settled selected option becomes aria-selected");
+  assert.ok(settledNode3.classList.contains("is-selected"));
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), settledNode3.id);
+  assert.equal(env.stage.getAttribute("data-selected-key"), "g3");
+
+  renderGames(6);
+  assert.ok(env.pendingFrames() > 0);
+  const cancelledBefore = env.cancelledFrames.length;
+  assert.ok(env.stage.listenerCount() > 0);
+  view.destroy();
+  assert.equal(env.pendingFrames(), 0, "destroy cancels pending rAF");
+  assert.ok(env.cancelledFrames.length > cancelledBefore, "destroy calls cancelAnimationFrame");
+  assert.equal(env.stage.listenerCount(), 0);
+  assert.equal(env.stage.children.length, 0);
+  assert.equal(env.stage.getAttribute("aria-activedescendant"), null);
+  assert.equal(env.stage.getAttribute("data-selected-key"), null);
+  assert.doesNotThrow(() => renderGames(9));
+  assert.equal(env.stage.children.length, 0, "render after destroy is a no-op");
+  assert.equal(env.pendingFrames(), 0);
 }
 
 console.log("wheel-view tests passed");

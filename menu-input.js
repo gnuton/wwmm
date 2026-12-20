@@ -489,7 +489,7 @@
         if (event.repeat) return;
         preventDefault(event);
         const result = callController("back");
-        if (result !== "search") {
+        if (result === "search" || result === "pop" || result === "root") {
           blurSearchInput();
           focusWheel();
         }

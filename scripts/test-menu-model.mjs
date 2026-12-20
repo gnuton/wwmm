@@ -542,6 +542,13 @@ assert.deepEqual(model.search(""), []);
 assert.deepEqual(model.search("   "), []);
 assert.deepEqual(model.search(null), []);
 assert.deepEqual(model.search(undefined), []);
+for (const query of ["", "   ", null, undefined]) {
+  const result = model.searchWithTotal(query);
+  assert.deepEqual(result.items, []);
+  assert.equal(result.total, 0);
+  assert.equal(result.truncated, false);
+  assert.equal(result.limit, 250);
+}
 
 const contraResults = model.search("contra");
 assert.deepEqual(contraResults.map((item) => item.gameKey), ["mame:contra", "nes:contra"]);
@@ -549,6 +556,12 @@ assert.equal(new Set(contraResults.map((item) => item.gameKey)).size, 2);
 assert.equal(contraResults[0], mameContra, "search may reuse the same game item");
 assert.equal(contraResults[1], nesContra);
 assert.ok(contraResults.every((item) => item.kind === "game" && item.game && item.platformLabel && item.bucket));
+const contraTotal = model.searchWithTotal("contra");
+assert.deepEqual(contraTotal.items, contraResults);
+assert.equal(contraTotal.items[0], mameContra);
+assert.equal(contraTotal.total, 2);
+assert.equal(contraTotal.limit, 250);
+assert.equal(contraTotal.truncated, false);
 
 for (const query of ["pokemon", "Pokémon", "POKÉMON", "  PoKéMoN  "]) {
   const results = model.search(query);
@@ -601,6 +614,26 @@ assert.equal(model.search("run", { limit: 1 }).length, 1);
 assert.deepEqual(model.search("run", { limit: 0 }), []);
 assert.deepEqual(model.search("run", { limit: -3 }), []);
 assert.equal(model.search("run", {}).length, 4);
+
+const limitedRun = model.searchWithTotal("run", { limit: 2 });
+assert.deepEqual(limitedRun.items.map((item) => item.gameKey), ["gb:run-boy", "gb:super-run"]);
+assert.equal(limitedRun.total, 4);
+assert.equal(limitedRun.limit, 2);
+assert.equal(limitedRun.truncated, true);
+const zeroLimitRun = model.searchWithTotal("run", { limit: 0 });
+assert.deepEqual(zeroLimitRun.items, []);
+assert.equal(zeroLimitRun.total, 4);
+assert.equal(zeroLimitRun.limit, 0);
+assert.equal(zeroLimitRun.truncated, true);
+const negativeLimitRun = model.searchWithTotal("run", { limit: -3 });
+assert.deepEqual(negativeLimitRun.items, []);
+assert.equal(negativeLimitRun.total, 4);
+assert.equal(negativeLimitRun.limit, 0);
+assert.equal(negativeLimitRun.truncated, true);
+const fullRun = model.searchWithTotal("run", { limit: 10 });
+assert.equal(fullRun.items.length, 4);
+assert.equal(fullRun.total, 4);
+assert.equal(fullRun.truncated, false);
 
 // 8. Inputs are not mutated.
 assert.equal(JSON.stringify(fixtureEntries), entriesSnapshot);
@@ -655,9 +688,13 @@ assert.equal(duplicateModel.getRoot().gameCount, 1);
 assert.equal(duplicateModel.getWheel("/sega/D").gameCount, 1);
 assert.equal(duplicateModel.getWheel("/sega/D").items[0].label, "Duplicate First");
 assert.equal(duplicateModel.search("duplicate").length, 1);
+const duplicateTotal = duplicateModel.searchWithTotal("duplicate");
+assert.equal(duplicateTotal.items.length, 1);
+assert.equal(duplicateTotal.total, 1);
+assert.equal(duplicateTotal.truncated, false);
 assert.equal(duplicateModel.getGameLocation("sega:same").index, 0);
 
-// 12. Default limit is 250.
+// 12. Default limit is 250, and searchWithTotal reports the uncapped total.
 const manyEntries = Array.from({ length: 300 }, (_, index) => ({
   id: `game-${index + 1}`,
   gameKey: `mame:game-${index + 1}`,
@@ -670,9 +707,19 @@ const defaultResults = manyModel.search("game");
 assert.equal(defaultResults.length, 250);
 assert.equal(defaultResults[0].label, "Game 1");
 assert.equal(defaultResults[249].label, "Game 250");
+const manyTotal = manyModel.searchWithTotal("game");
+assert.equal(manyTotal.items.length, 250);
+assert.equal(manyTotal.total, 300);
+assert.equal(manyTotal.limit, 250);
+assert.equal(manyTotal.truncated, true);
 const allMany = manyModel.search("game", { limit: 300 });
 assert.equal(allMany.length, 300);
 assert.equal(allMany[299].label, "Game 300");
 assert.equal(manyModel.search("game", { limit: 1 }).length, 1);
+const allManyTotal = manyModel.searchWithTotal("game", { limit: 400 });
+assert.equal(allManyTotal.items.length, 300);
+assert.equal(allManyTotal.total, 300);
+assert.equal(allManyTotal.limit, 400);
+assert.equal(allManyTotal.truncated, false);
 
 console.log("menu-model tests passed");

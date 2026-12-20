@@ -109,10 +109,10 @@ Launcher controls (mouse, touch, keyboard, and gamepad):
 
 ### Search
 
-Typing in the search box searches across all platforms (title, developer/manufacturer, year, ID/gameKey, tags, and platform names), ranked by title match. Use Up/Down (or gamepad) to move through results and Enter/A to launch the selected game.
+Typing in the search box searches across all platforms (title, developer/manufacturer, year, ID/gameKey, tags, and platform names), ranked by title match. Search returns up to the first 250 ranked matches; when more match, the UI reports `N of total results` (for example `250 of 1646 results`) in the result count and live announcement. Use Up/Down (or gamepad) to move through results and Enter/A to launch the selected game.
 
-- **Esc** (or gamepad B) clears the query and restores the prior wheel and its selection.
-- Launching from search clears the search and navigates the menu to that game's real Platform → Letter → Game path, so returning to the library restores that path rather than the search view.
+- **Esc** (or gamepad B) clears the query and returns focus to the wheel, restoring the prior wheel and its selection. The next Esc backs out of the restored wheel.
+- Launching from search — Enter/A, or **Play** / **Pick ROM file…** — also clears the search and navigates the menu to that game's real Platform → Letter → Game path, so returning to the library restores that path rather than the search view.
 
 ### Local ROMs and launch order
 
@@ -240,7 +240,7 @@ Platform fields:
 - **Compatibility**: not every MAME ROM set works with the web arcade core or without parent/bios dependencies; errors are shown in-player. Future platforms depend on their configured EmulatorJS core and matching ROM files.
 - **CORS/remote ROM URLs**: remote `romUrl` is only kept by the builder for verified/legal entries whose playable mode resolves to `remote` (`playable: "remote"`, or omitted with a `romUrl`); otherwise the builder strips `romUrl` and marks the entry local. Entries with `romUrl` are attempted remote-first (no automatic local fallback); local-only entries probe configured `localDirs`. Remote hosts must allow browser CORS.
 - **Control metadata**: the Controls presets and how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
-- **Verification scope**: browser checks cover keyboard, pointer, and touch interactions; gamepad handling is covered by fake-gamepad/unit tests. Physical gamepad/controller hardware should be manually verified.
+- **Verification scope**: `npm test` runs the Node unit/logic suites (including fake-gamepad input tests); browser QA was run separately and is not a committed CI browser suite. Physical gamepad/controller hardware still needs manual testing.
 - **Scanning initial sites**: browser-side scraping of retrogames.cc is not reliable/legal-friendly. The supported model is build-time tracing from configured legal sources + auditable allowlist.
 
 ## License

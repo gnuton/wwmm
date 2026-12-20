@@ -43,6 +43,8 @@
   let wheelView = null;
   let menuInput = null;
   let registry = null;
+  let pendingPickerGame = null;
+  let launchAttemptToken = 0;
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
@@ -66,6 +68,48 @@
   function isGameRecord(g) {
     return !!(g && typeof g === "object" && !Array.isArray(g) && g.kind !== "category"
       && (typeof g.title === "string" || typeof g.id === "string" || typeof g.gameKey === "string"));
+  }
+
+  function gameKeyFor(game) {
+    if (!game || typeof game !== "object") return "";
+    if (typeof game.gameKey === "string" && game.gameKey) return game.gameKey;
+    const platformId = typeof game.platform === "string" && game.platform
+      ? game.platform
+      : (typeof game.system === "string" ? game.system : "");
+    if (platformId && game.id !== undefined && game.id !== null && String(game.id) !== "") {
+      return `${platformId}:${game.id}`;
+    }
+    return "";
+  }
+
+  function selectedGameKey() {
+    const item = currentSnapshot && currentSnapshot.selectedItem;
+    if (!item || item.kind !== "game") return "";
+    if (typeof item.gameKey === "string" && item.gameKey) return item.gameKey;
+    if (typeof item.key === "string" && item.key) return item.key;
+    return gameKeyFor(item.game);
+  }
+
+  function preparedGameKey(prepared) {
+    if (!prepared) return "";
+    if (prepared.info && typeof prepared.info.gameKey === "string" && prepared.info.gameKey) {
+      return prepared.info.gameKey;
+    }
+    return gameKeyFor(prepared.game);
+  }
+
+  function selectionMatchesPrepared(prepared) {
+    const expected = preparedGameKey(prepared);
+    return expected !== "" && selectedGameKey() === expected;
+  }
+
+  function launchAttemptIsCurrent(attempt, prepared) {
+    if (attempt !== launchAttemptToken) return false;
+    if (!selectionMatchesPrepared(prepared)) {
+      statusEl.textContent = "Selection changed. Launch cancelled.";
+      return false;
+    }
+    return true;
   }
 
   function getCurrentPlatformRegistry() {
@@ -120,17 +164,20 @@
     return `${n} ${n === 1 ? singular : (plural || `${singular}s`)}`;
   }
 
-  function formatResultCount(level, count) {
+  function formatResultCount(level, count, total, truncated) {
     const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+    if (level === "search") {
+      const t = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : n;
+      if (truncated && t > n) return `${n} of ${t} results`;
+      return `${n} ${n === 1 ? "result" : "results"}`;
+    }
     const word = level === "platform"
       ? (n === 1 ? "platform" : "platforms")
       : level === "letter"
         ? (n === 1 ? "letter" : "letters")
         : level === "game"
           ? (n === 1 ? "game" : "games")
-          : level === "search"
-            ? (n === 1 ? "result" : "results")
-            : (n === 1 ? "item" : "items");
+          : (n === 1 ? "item" : "items");
     return `${n} ${word}`;
   }
 
@@ -238,9 +285,13 @@
     const eyebrow = typeof wheel.eyebrow === "string" && wheel.eyebrow.trim() !== "" ? wheel.eyebrow.trim() : "Library";
     const title = typeof wheel.title === "string" ? wheel.title.trim() : "";
     const selectedItem = snapshot && snapshot.selectedItem ? snapshot.selectedItem : null;
+    const isSearch = !!(snapshot && (snapshot.isSearch || snapshot.searching || snapshot.level === "search" || wheel.level === "search"));
+    const totalCount = snapshot && Number.isFinite(snapshot.searchTotal)
+      ? Math.max(0, Math.floor(snapshot.searchTotal))
+      : count;
+    const searchTruncated = isSearch && ((snapshot && snapshot.searchTruncated === true) || totalCount > count);
     let text = "";
     if (count === 0) {
-      const isSearch = !!(snapshot && (snapshot.isSearch || snapshot.searching || snapshot.level === "search" || wheel.level === "search"));
       if (isSearch) {
         const query = snapshot && typeof snapshot.query === "string" ? snapshot.query.trim() : "";
         text = `No games match "${query}".`;
@@ -259,11 +310,12 @@
       const meta = selectedItem && selectedItem.kind === "category" && selectedItem.meta
         ? String(selectedItem.meta)
         : "";
+      const truncationNote = searchTruncated ? ` ${count} of ${totalCount} results.` : "";
       if (transition === "move" || transition === "hop") {
-        text = `${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.`;
+        text = `${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.${truncationNote}`;
       } else {
         const head = eyebrow && title ? `${eyebrow} — ${title}` : (title || eyebrow);
-        text = `${head}. ${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.`;
+        text = `${head}. ${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.${truncationNote}`;
       }
     }
     if (!text) return;
@@ -408,7 +460,16 @@
     renderBreadcrumb(snapshot);
 
     const items = Array.isArray(snapshot.items) ? snapshot.items : [];
-    if (countEl) countEl.textContent = formatResultCount(snapshot.level, items.length);
+    if (countEl) {
+      if (snapshot.level === "search" || snapshot.isSearch || snapshot.searching) {
+        const total = Number.isFinite(snapshot.searchTotal) ? snapshot.searchTotal : items.length;
+        const truncated = snapshot.searchTruncated === true
+          || (Number.isFinite(total) && total > items.length);
+        countEl.textContent = formatResultCount("search", items.length, total, truncated);
+      } else {
+        countEl.textContent = formatResultCount(snapshot.level, items.length);
+      }
+    }
 
     updateLiveAnnouncement(snapshot);
 
@@ -447,13 +508,11 @@
     shot.onerror = () => { shot.hidden = true; shot.removeAttribute("src"); };
   }
 
-  function launchSelected(file) {
-    const g = getSelectedGame();
-    if (!g || !file) return;
-    const title = g.title || g.id || "game";
+  function launchPreparedGame(preparedGame, file) {
+    if (!preparedGame || !file) return;
+    const title = preparedGame.title || preparedGame.id || "game";
     try {
-      const prepared = prepareGameLaunch(g);
-      Player.launch(prepared.game, file);
+      Player.launch(preparedGame, file);
     } catch (error) {
       statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
       console.error(error);
@@ -461,7 +520,14 @@
   }
 
   async function tryAutoPlay(gameArg) {
-    const g = gameArg || getSelectedGame();
+    const attempt = ++launchAttemptToken;
+    pendingPickerGame = null;
+    let g = gameArg;
+    if (!g) {
+      if (!controller || typeof controller.commitSelectedGame !== "function") return;
+      g = controller.commitSelectedGame();
+      if (!g) return;
+    }
     if (!isGameRecord(g)) return;
     const title = g.title || g.id || "game";
 
@@ -473,6 +539,7 @@
       console.error(error);
       return;
     }
+    if (attempt !== launchAttemptToken) return;
     const { info } = prepared;
     const launchGame = prepared.game;
 
@@ -484,10 +551,13 @@
     }
 
     // Local ROM file (user-supplied, served from the platform's configured ROM dirs): check then load.
+    if (!launchAttemptIsCurrent(attempt, prepared)) return;
     statusEl.textContent = `Looking for local ROM (${info.romFileName})…`;
     for (const localUrl of info.localUrls) {
+      if (!launchAttemptIsCurrent(attempt, prepared)) return;
       try {
         const res = await fetch(localUrl, { method: "HEAD", cache: "no-store" });
+        if (!launchAttemptIsCurrent(attempt, prepared)) return;
         if (res.ok) {
           statusEl.textContent = `Loading ROM: ${localUrl}`;
           Player.launch(launchGame, localUrl);
@@ -495,6 +565,7 @@
         }
         if (res.status === 405 || res.status === 501) {
           const res2 = await fetch(localUrl, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
+          if (!launchAttemptIsCurrent(attempt, prepared)) return;
           if (res2.ok || res2.status === 206) {
             statusEl.textContent = `Loading ROM: ${localUrl}`;
             Player.launch(launchGame, localUrl);
@@ -502,12 +573,17 @@
           }
         }
       } catch (_) {
+        if (!launchAttemptIsCurrent(attempt, prepared)) return;
         // ignore and try the next local URL
       }
     }
 
+    if (!launchAttemptIsCurrent(attempt, prepared)) return;
     statusEl.textContent = `No local ROM found at ${info.localUrls.join(" or ")}. Choose your own ${info.romFileName} file.`;
-    if (playInput && !playInput.disabled) playInput.click();
+    if (playInput && !playInput.disabled) {
+      pendingPickerGame = launchGame;
+      playInput.click();
+    }
   }
 
   function getActivePresetName() {
@@ -526,16 +602,53 @@
 
     playInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
-      if (!playInput.disabled && file) launchSelected(file);
+      const preparedGame = pendingPickerGame;
+      pendingPickerGame = null;
+      if (file && preparedGame) {
+        launchAttemptToken += 1;
+        launchPreparedGame(preparedGame, file);
+      }
+      playInput.value = "";
+    });
+
+    playInput.addEventListener("cancel", () => {
+      pendingPickerGame = null;
       playInput.value = "";
     });
 
     if (pickLabel) {
       pickLabel.addEventListener("click", (event) => {
-        if (playInput && playInput.disabled) {
+        if (!playInput || playInput.disabled || !isGameRecord(getSelectedGame())) {
           event.preventDefault();
           event.stopPropagation();
+          return;
         }
+        if (!controller || typeof controller.commitSelectedGame !== "function") {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        launchAttemptToken += 1;
+        pendingPickerGame = null;
+        const committed = controller.commitSelectedGame();
+        if (!isGameRecord(committed)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        const title = committed.title || committed.id || "game";
+        let prepared;
+        try {
+          prepared = prepareGameLaunch(committed);
+        } catch (error) {
+          event.preventDefault();
+          event.stopPropagation();
+          statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
+          console.error(error);
+          return;
+        }
+        pendingPickerGame = prepared.game;
+        setPickerAcceptForGame(currentSnapshot && currentSnapshot.selectedItem, prepared.game);
       });
     }
   }
@@ -1103,7 +1216,7 @@
         focusTarget: () => wheelView.focus(),
         isBlocked: isMenuBlocked,
       });
-      statusEl.textContent = "Catalog loaded. ↑/↓ move · ←/→ hop · Enter open/play · Esc back · F1 search. Play tries ./roms/<rom>.zip when present or pick a ROM file.";
+      statusEl.textContent = "Catalog loaded. ↑/↓ move · ←/→ hop · Enter open/play · Esc back · F1 search. Play tries a configured remote ROM first, otherwise the platform's local ROM dirs — or use Pick ROM file.";
     } catch (e) {
       statusEl.textContent = `Catalog load failed: ${e.message || e}`;
       console.error(e);
