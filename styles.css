@@ -1466,6 +1466,15 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 .gc-buttons-more { margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: center; }
 
 .gc-notes { margin: 14px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.gc-device-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.gc-device-note {
+  margin: 0; padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px;
+  background: rgba(0, 0, 0, .22);
+  color: var(--muted); font: 500 11.5px/1.55 var(--mono);
+}
+.gc-note-trackball { border-color: oklch(0.84 0.16 38 / .45); color: oklch(0.93 0.05 84); }
+.gc-coinstart-order { margin-top: 6px; color: var(--muted); font: 600 10px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: right; }
 .gc-footer { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .08); flex-wrap: wrap; }
 .gc-footer-right { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .gc-loading-inline { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }

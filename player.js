@@ -2,10 +2,25 @@
   "use strict";
 
   const EJS_CDN = "https://cdn.emulatorjs.org/stable/data/";
+  // FBNeo mouse/trackball device selection needs EmulatorJS 4.3+ and the
+  // matching core build, currently published on the nightly CDN.
+  const EJS_CDN_NIGHTLY = "https://cdn.emulatorjs.org/nightly/data/";
+  const MOUSE_TRACKBALL_OPTION = "controller-port-device-p1";
+  const MOUSE_TRACKBALL_DEVICE_ID = "773"; // FBNeo RETROMOUSE_BALL ("Mouse (ball only)")
+  const LOCK_MOUSE_OPTION = "lockMouse";
   const $ = (s) => document.querySelector(s);
 
   function getStorage() {
     try { return window.localStorage; } catch (_) { return null; }
+  }
+
+  function getDeviceApi() {
+    try { return window.WWWMAMEDevice || null; } catch (_) { return null; }
+  }
+
+  function isArcadeCore(game) {
+    const core = String((game && game.core) || "").toLowerCase();
+    return core === "arcade" || core === "fbneo";
   }
 
   const el = {
@@ -200,16 +215,55 @@
     if (window.WWWMAMEControls && typeof window.WWWMAMEControls.getControlsForPreset === "function") {
       window.EJS_defaultControls = window.WWWMAMEControls.getControlsForPreset(presetName, mappingClass);
     }
-    // Keep coin/start hint consistent with the actual configured keyboard mapping.
+    // Keep coin/start hint consistent with the configured mapping and the
+    // detected controller family (Xbox View/Menu, PS Share/Options, touch, ...).
     const hintText = document.getElementById("coin-hint-text");
     if (hintText) {
-      if (presetName === "gamepad") {
-        hintText.innerHTML = '<kbd>Select</kbd> Coin <span class="muted">·</span> <kbd>Start</kbd> Start <span class="muted">(keyboard: <kbd>5</kbd>/<kbd>1</kbd>)</span>';
+      const dev = getDeviceApi();
+      const info = dev ? dev.detectBrowser() : null;
+      if (info && info.isTouchPrimary) {
+        hintText.innerHTML = '<kbd>Coin</kbd> then <kbd>Start</kbd> <span class="muted">(on-screen buttons)</span>';
+      } else if (presetName === "gamepad" && dev) {
+        const labels = dev.getCoinStartLabels(info);
+        hintText.innerHTML = `<kbd>${labels.coin}</kbd> Coin <span class="muted">·</span> <kbd>${labels.start}</kbd> Start <span class="muted">(coin first · keyboard: <kbd>5</kbd>/<kbd>1</kbd>)</span>`;
       } else {
-        hintText.innerHTML = '<kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start';
+        hintText.innerHTML = '<kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start <span class="muted">(coin first)</span>';
       }
     }
     return { presetName, mappingClass };
+  }
+
+  function resolveTrackballState(game) {
+    const dev = getDeviceApi();
+    if (!dev || !isArcadeCore(game)) {
+      return { enabled: false, primaryControl: "unknown", preference: "auto", hasFinePointer: false };
+    }
+    const entry = window.GameControls && typeof window.GameControls.getEntry === "function"
+      ? window.GameControls.getEntry(game && game.id)
+      : null;
+    const primaryControl = entry && entry.primaryControl ? entry.primaryControl : "unknown";
+    const preference = dev.getTrackballPreference(getStorage());
+    const info = dev.detectBrowser();
+    const enabled = dev.shouldEnableMouseTrackball({
+      primaryControl,
+      preference,
+      hasFinePointer: info.hasFinePointer,
+    });
+    return { enabled, primaryControl, preference, hasFinePointer: info.hasFinePointer };
+  }
+
+  function getDeviceCardOpts(game, trackball) {
+    const dev = getDeviceApi();
+    const info = dev ? dev.detectBrowser() : null;
+    const hints = dev && info ? dev.hints(info) : [];
+    return {
+      trackballHint: trackball && trackball.enabled
+        ? "Mouse trackball is enabled for this game: click the game screen to capture the mouse, press Esc to release."
+        : "",
+      touch: !!(info && info.isTouchPrimary),
+      deviceHint: hints.length ? hints[0] : "",
+      padLabels: dev && info ? dev.getCoinStartLabels(info) : null,
+    };
   }
 
   function hideControlsUi() {
@@ -250,9 +304,12 @@
     if (!el.controlsOverlay || !el.controlsCard || !window.GameControls) return null;
     disposeCardInput();
     const presetName = getActivePresetName();
-    const model = window.GameControls.getModel(activeGame || pendingLaunch?.game || {}, presetName);
+    const game = activeGame || (pendingLaunch && pendingLaunch.game) || {};
+    const model = window.GameControls.getModel(game, presetName);
     activeControlsModel = model;
-    el.controlsCard.innerHTML = window.GameControls.renderCard(model, { mode, loadingText });
+    const trackball = resolveTrackballState(game);
+    const opts = Object.assign({ mode, loadingText }, getDeviceCardOpts(game, trackball));
+    el.controlsCard.innerHTML = window.GameControls.renderCard(model, opts);
     bindCardButtons(mode);
     return model;
   }
@@ -413,18 +470,31 @@
     }
 
     const { presetName, mappingClass } = applyControlPreset(game);
+    const trackball = resolveTrackballState(game);
+    const ejsCdn = trackball.enabled ? EJS_CDN_NIGHTLY : EJS_CDN;
+    const defaultOptions = {};
+    if (trackball.enabled) {
+      defaultOptions[MOUSE_TRACKBALL_OPTION] = MOUSE_TRACKBALL_DEVICE_ID;
+      defaultOptions[LOCK_MOUSE_OPTION] = "enabled";
+    }
     showControlsCard("loading", "Loading emulator and ROM…");
 
     window.EJS_player = "#game";
     window.EJS_core = game.core;
     window.EJS_gameUrl = gameUrl;
     window.EJS_gameName = game.gameKey || game.id || game.title || "game";
-    window.EJS_pathtodata = EJS_CDN;
+    window.EJS_pathtodata = ejsCdn;
     window.EJS_startOnLoaded = true;
     window.EJS_backgroundColor = "#000000";
     window.EJS_volume = 0.7;
     window.EJS_wwwmamePreset = presetName;
     window.EJS_wwwmameMappingClass = mappingClass;
+    window.EJS_wwwmameTrackball = trackball.enabled;
+    window.EJS_defaultOptions = Object.keys(defaultOptions).length > 0 ? defaultOptions : undefined;
+    try {
+      delete window.EJS_VirtualGamepadSettings;
+      delete window.EJS_browserMode;
+    } catch (_) { /* ignore */ }
 
     window.EJS_ready = () => {
       const t = document.getElementById("gc-loading-text");
@@ -453,7 +523,7 @@
     const existing = document.querySelector('script[data-ejs-loader="1"]');
     if (existing) existing.remove();
     const script = document.createElement("script");
-    script.src = EJS_CDN + "loader.js";
+    script.src = ejsCdn + "loader.js";
     script.async = true;
     script.dataset.ejsLoader = "1";
     script.onerror = () => { showError("Failed to load EmulatorJS from CDN. Check your internet connection."); hideControlsUi(); };
