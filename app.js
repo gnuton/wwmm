@@ -1138,7 +1138,7 @@
     }
 
     if (resetBtn) {
-      resetBtn.addEventListener("click", () => {
+      resetBtn.addEventListener("click", async () => {
         let gameKey = "";
         try {
           const state = window.Player && typeof window.Player.getState === "function" ? window.Player.getState() : null;
@@ -1155,6 +1155,11 @@
         }
         let resetCount = 0;
         try {
+          // Ensure per-game control metadata (mapping class) is loaded even if
+          // no game has been launched in this page session.
+          if (window.GameControls && typeof window.GameControls.load === "function") {
+            try { await window.GameControls.load(); } catch (_) { /* use fallback */ }
+          }
           const storage = getStorage();
           const controlsApi = window.WWWMAMEControls;
           const presetName = controlsApi && typeof controlsApi.readStoredPreset === "function"

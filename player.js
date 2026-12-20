@@ -553,8 +553,10 @@
       if (window.EJS_wwwmameTouchPreset) {
         try {
           const emu = window.EJS_emulator;
-          if (emu && emu.frontend && typeof emu.frontend.toggleVirtualGamepad === "function") {
-            emu.frontend.toggleVirtualGamepad(true);
+          if (emu && typeof emu.toggleVirtualGamepad === "function") {
+            emu.toggleVirtualGamepad(true); // stable 4.2.3
+          } else if (emu && emu.frontend && typeof emu.frontend.toggleVirtualGamepad === "function") {
+            emu.frontend.toggleVirtualGamepad(true); // nightly 4.3+
           }
         } catch (_) { /* ignore */ }
       }
