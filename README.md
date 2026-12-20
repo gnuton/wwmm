@@ -161,7 +161,7 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 - Controllers should report the W3C **standard** button layout. View/Select (button 8) is **Coin**, Menu/Start (button 9) is **Start**, face/shoulder buttons are arcade actions, and the D-pad/left stick move.
 - **Insert a coin first, then press Start.** Most arcade games ignore Start until a coin is in; the How-to-play card and coin hint show this order.
 - **Non-standard pads** (8BitDo in Switch/D-input mode, generic USB HID pads, Switch Pro) are flagged in Settings → Controller test. Switch the pad to X-input mode or remap in the EmulatorJS in-game controls menu.
-- In-game remaps are saved per game by EmulatorJS. **Reset in-game remaps** in Controller test clears the saved EmulatorJS settings for the selected/active game; the EmulatorJS controls menu also has a Reset action.
+- In-game remaps are saved per game by EmulatorJS. **Reset in-game remaps** in Controller test clears the saved EmulatorJS control remaps for the selected/active game while keeping its other EmulatorJS settings (options/cheats); the EmulatorJS controls menu also has a Reset action.
 - Chrome/Edge have the strongest gamepad support (events + rumble). Firefox works but has no rumble. Safari supports gamepad events from 16+ and rumble from 16.4+; older Safari is poll-only.
 
 ### Steam Deck

@@ -1066,7 +1066,16 @@ function createHarness(options = {}) {
   assert.equal(classifyKey({ key: "Unidentified", keyCode: 29443 }), "activate");
   assert.equal(classifyKey({ key: "GoBack" }), "back");
 
-  // Remote repeat: a rapid repeat is swallowed (prevented) instead of moving twice.
+  // Standard desktop events are NOT remote-only, so desktop repeat is untouched.
+  assert.equal(remoteKeyFromEvent({ key: "ArrowDown", code: "ArrowDown", keyCode: 40 }), "");
+  const hDesk = createHarness();
+  hDesk.setPads([]);
+  hDesk.doc.dispatch("keydown", makeKeyEvent("ArrowDown", { keyCode: 40 }));
+  hDesk.doc.dispatch("keydown", makeKeyEvent("ArrowDown", { keyCode: 40, repeat: true }));
+  assert.deepEqual(hDesk.controller.calls, [["move", 1], ["move", 1]], "desktop repeat with keyCode is not throttled");
+  hDesk.input.destroy();
+
+  // Remote repeat: a rapid remote repeat is swallowed (prevented) instead of moving twice.
   const h = createHarness();
   h.setPads([]);
   const first = makeKeyEvent("Unidentified", { keyCode: 40 });
@@ -1094,6 +1103,27 @@ function createHarness(options = {}) {
   hPad.driver.frame(100);
   assert.deepEqual(hPad.controller.calls, [["activate"]], "standard-mapped pad chosen over non-standard and virtual remote");
   hPad.input.destroy();
+
+  // TV remote keycodes work inside the search input too.
+  const hSearch = createHarness();
+  hSearch.controller.snapshot = { isSearch: true, query: "x", items: [{ key: "1" }], count: 1 };
+  hSearch.searchInput.value = "x";
+  const dispatchSearch = (overrides) => {
+    const event = makeKeyEvent("Unidentified", { target: hSearch.searchInput, ...overrides });
+    hSearch.searchInput.dispatch("keydown", event);
+    return event;
+  };
+  let sev = dispatchSearch({ keyCode: 40 });
+  assert.equal(sev.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1]]);
+  sev = dispatchSearch({ keyCode: 13 });
+  assert.equal(sev.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1], ["activate"]]);
+  hSearch.controller.backResult = "search";
+  sev = dispatchSearch({ keyCode: 461 });
+  assert.equal(sev.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1], ["activate"], ["back"]]);
+  hSearch.input.destroy();
 }
 
 console.log("menu-input tests passed");

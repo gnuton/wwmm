@@ -70,8 +70,17 @@ function pad(overrides = {}) {
   assert.deepEqual(device.normalizeRemoteKey({ keyCode: 10009 }), { key: 'Escape', code: 'Escape' });
   assert.deepEqual(device.normalizeRemoteKey({ keyCode: 29443 }), { key: 'Enter', code: 'Enter' });
   assert.deepEqual(device.normalizeRemoteKey({ key: 'GoBack' }), { key: 'Escape', code: 'Escape' });
+  assert.deepEqual(device.normalizeRemoteKey({ keyCode: 0, which: 38 }), { key: 'ArrowUp', code: 'ArrowUp' });
   assert.equal(device.normalizeRemoteKey({ key: 'a', code: 'KeyA' }), null);
   assert.equal(device.normalizeRemoteKey(null), null);
+  assert.equal(device.isBackEvent({ keyCode: 461 }), true);
+  assert.equal(device.isBackEvent({ keyCode: 10009 }), true);
+  assert.equal(device.isBackEvent({ key: 'GoBack' }), true);
+  assert.equal(device.isBackEvent({ key: 'Escape' }), true);
+  assert.equal(device.isBackEvent({ key: 'ArrowDown', keyCode: 40 }), false);
+  assert.equal(device.isVirtualRemoteId('Virtual TV Remote'), true);
+  assert.equal(device.isVirtualRemoteId('webOS Virtual Smart Remote'), true);
+  assert.equal(device.isVirtualRemoteId('Xbox Wireless Controller'), false);
 }
 
 // ---- platform detection ----
@@ -173,6 +182,14 @@ function pad(overrides = {}) {
     pads: [],
   });
   assert.equal(androidtv.platform, 'androidtv');
+
+  // "after" in a UA must not be misread as a Fire TV model (AFT...).
+  const desktopAfter = device.detect({
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) after-test Chrome/130 Safari/537.36',
+    screen: { width: 1920, height: 1080 },
+    pads: [],
+  });
+  assert.equal(desktopAfter.platform, 'pc');
 }
 
 // ---- trackball preference & auto rule ----
@@ -200,6 +217,7 @@ function pad(overrides = {}) {
   assert.equal(device.shouldEnableMouseTrackball({ primaryControl: 'joystick', preference: 'on', hasFinePointer: false }), true);
   assert.equal(device.shouldEnableMouseTrackball({ primaryControl: 'trackball', preference: 'off', hasFinePointer: true }), false);
   assert.equal(device.shouldEnableMouseTrackball(), false);
+  assert.equal(device.shouldEnableMouseTrackball(null), false);
 }
 
 // ---- coin/start labels & hints ----

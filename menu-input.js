@@ -62,13 +62,20 @@
    */
   function remoteKeyFromEvent(eventLike) {
     if (!eventLike || typeof eventLike !== "object") return "";
-    const raw = eventLike.keyCode !== undefined ? eventLike.keyCode : eventLike.which;
-    const keyCode = Number(raw);
+    const code = typeof eventLike.code === "string" ? eventLike.code : "";
+    const key = typeof eventLike.key === "string" ? eventLike.key : "";
+    // Standard desktop keys already carry a usable key/code; don't treat them
+    // as remote-only events (keeps native desktop repeat untouched).
+    if (code === "ArrowUp" || code === "ArrowDown" || code === "ArrowLeft" || code === "ArrowRight"
+        || code === "Enter" || code === "NumpadEnter" || code === "Escape" || code === "Backspace") return "";
+    if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight"
+        || key === "Enter" || key === "Escape" || key === "Esc" || key === "Backspace") return "";
+    if (key === "GoBack" || key === "BrowserBack" || key === "XF86Back" || key === "Back") return "Escape";
+    const rawKeyCode = Number(eventLike.keyCode);
+    const keyCode = Number.isFinite(rawKeyCode) && rawKeyCode > 0 ? rawKeyCode : Number(eventLike.which);
     if (Number.isFinite(keyCode) && REMOTE_KEYCODE_MAP[keyCode]) {
       return REMOTE_KEYCODE_MAP[keyCode];
     }
-    const key = typeof eventLike.key === "string" ? eventLike.key : "";
-    if (key === "GoBack" || key === "BrowserBack" || key === "XF86Back" || key === "Back") return "Escape";
     return "";
   }
 
@@ -518,7 +525,8 @@
       if (event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-      const key = typeof event.key === "string" ? event.key : "";
+      const remote = remoteKeyFromEvent(event);
+      const key = remote || (typeof event.key === "string" ? event.key : "");
 
       if (key === "ArrowUp" || key === "ArrowDown") {
         if (event.shiftKey) return;
@@ -581,7 +589,7 @@
           pad = null;
         }
         if (!pad || typeof pad !== "object" || pad.connected === false) continue;
-        if (/virtual[^a-z0-9]*remote|smart[^a-z0-9]*remote/i.test(String(pad.id || ""))) continue;
+        if (/virtual[^a-z0-9]*(?:tv[^a-z0-9]*)?remote|smart[^a-z0-9]*remote|webos[^a-z0-9]*remote/i.test(String(pad.id || ""))) continue;
         connected.push(pad);
       }
       return connected.find((pad) => pad.mapping === "standard") || connected[0] || null;

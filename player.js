@@ -23,6 +23,13 @@
     return core === "arcade" || core === "fbneo";
   }
 
+  function isBackEvent(e) {
+    if (!e) return false;
+    if (e.key === "Escape" || e.key === "Esc") return true;
+    const dev = getDeviceApi();
+    return !!(dev && typeof dev.isBackEvent === "function" && dev.isBackEvent(e));
+  }
+
   const el = {
     view: $("#player-view"),
     game: $("#game"),
@@ -170,7 +177,7 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
+      if (!isBackEvent(e)) return;
       if (el.controlsOverlay && !el.controlsOverlay.hidden) {
         // Preflight: hide to dock (keeps start path). Loading: hide to loading dock. Modal during play: close.
         if (pendingLaunch && !started) {

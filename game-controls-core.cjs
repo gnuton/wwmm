@@ -106,7 +106,7 @@
   function selectGamepad(pads) {
     const list = Array.from(pads || []).filter((p) => p
       && p.connected !== false
-      && !/virtual[^a-z0-9]*remote|smart[^a-z0-9]*remote/i.test(String(p.id || "")));
+      && !/virtual[^a-z0-9]*(?:tv[^a-z0-9]*)?remote|smart[^a-z0-9]*remote|webos[^a-z0-9]*remote/i.test(String(p.id || "")));
     return list.find((p) => p.mapping === "standard") || list[0] || null;
   }
 

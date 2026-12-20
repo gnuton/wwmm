@@ -53,7 +53,7 @@
   function isVirtualRemoteId(id) {
     const value = String(id || "");
     if (!value) return false;
-    return /virtual[^a-z0-9]*remote|smart[^a-z0-9]*remote/i.test(value);
+    return /virtual[^a-z0-9]*(?:tv[^a-z0-9]*)?remote|smart[^a-z0-9]*remote|webos[^a-z0-9]*remote/i.test(value);
   }
 
   function isVirtualRemote(pad) {
@@ -114,8 +114,8 @@
       return { key: "Escape", code: "Escape" };
     }
     if (key === "MediaPlayPause") return null;
-    const rawKeyCode = eventLike.keyCode !== undefined ? eventLike.keyCode : eventLike.which;
-    const keyCode = Number(rawKeyCode);
+    const rawKeyCode = Number(eventLike.keyCode);
+    const keyCode = Number.isFinite(rawKeyCode) && rawKeyCode > 0 ? rawKeyCode : Number(eventLike.which);
     if (Number.isFinite(keyCode) && REMOTE_KEYCODES[keyCode]) {
       const mapped = REMOTE_KEYCODES[keyCode];
       return { key: mapped, code: mapped };
@@ -123,6 +123,16 @@
     // Legacy TV engines may send vendor key strings with no useful code/key.
     if (!code && !key) return null;
     return null;
+  }
+
+  function isBackEvent(eventLike) {
+    if (!eventLike || typeof eventLike !== "object") return false;
+    const key = typeof eventLike.key === "string" ? eventLike.key : "";
+    if (key === "Escape" || key === "Esc" || key === "GoBack" || key === "BrowserBack" || key === "XF86Back" || key === "Back") {
+      return true;
+    }
+    const mapped = normalizeRemoteKey(eventLike);
+    return !!(mapped && mapped.key === "Escape");
   }
 
   function mediaMatches(media, query) {
@@ -151,7 +161,7 @@
 
     const isWebos = /Web0S|webOS|LG Browser/i.test(ua);
     const isTizen = /Tizen|SMART-TV/i.test(ua) && !isWebos;
-    const isFireTv = /\bAFT[A-Z0-9]*\b|Silk\//i.test(ua);
+    const isFireTv = /\bAFT[A-Z0-9]+\b/.test(ua) || /Silk\//i.test(ua);
     const isAndroidTv = !isFireTv && /Android TV|Google TV|BRAVIA|SmartTV/i.test(ua);
     const isDeckScreen = (sw === 1280 && sh === 800)
       || (sw === 800 && sh === 1280)
@@ -243,12 +253,13 @@
     return pref;
   }
 
-  function shouldEnableMouseTrackball({ primaryControl, preference, hasFinePointer } = {}) {
-    const pref = normalizeTrackballPref(preference);
+  function shouldEnableMouseTrackball(opts) {
+    const o = opts && typeof opts === "object" ? opts : {};
+    const pref = normalizeTrackballPref(o.preference);
     if (pref === "on") return true;
     if (pref === "off") return false;
-    if (!hasFinePointer) return false;
-    const control = String(primaryControl || "").toLowerCase();
+    if (!o.hasFinePointer) return false;
+    const control = String(o.primaryControl || "").toLowerCase();
     return TRACKBALL_CLASSES.includes(control);
   }
 
@@ -325,6 +336,7 @@
     padIssueText,
     selectPad,
     normalizeRemoteKey,
+    isBackEvent,
     detect,
     detectBrowser,
     normalizeTrackballPref,

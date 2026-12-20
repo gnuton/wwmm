@@ -744,7 +744,6 @@
       const gp = getPad();
       const line = controlsRoot.querySelector("#pad-status-line");
       if (line) {
-        const dev = getDeviceApi();
         const mapNote = gp && gp.mapping !== "standard"
           ? ` <span class="device-warn">non-standard mapping — remap in EmulatorJS</span>`
           : "";
@@ -875,7 +874,7 @@
 
     function onDocumentKeyDown(event) {
       if (!isOpen()) return;
-      if (event.key === "Escape") return;
+      if (isBackKeyEvent(event)) return;
       if (event.key === "Tab") return;
       if (tabsEl && tabsEl.contains(document.activeElement) && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
         return;
@@ -963,7 +962,8 @@
   }
 
   function getPad() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let pads = [];
+    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (_) { pads = []; }
     const dev = getDeviceApi();
     if (dev && typeof dev.selectPad === "function") {
       try { return dev.selectPad(pads); } catch (_) { /* fall through */ }
@@ -974,6 +974,13 @@
 
   function getDeviceApi() {
     try { return window.WWWMAMEDevice || null; } catch (_) { return null; }
+  }
+
+  function isBackKeyEvent(event) {
+    if (!event) return false;
+    if (event.key === "Escape" || event.key === "Esc") return true;
+    const dev = getDeviceApi();
+    return !!(dev && typeof dev.isBackEvent === "function" && dev.isBackEvent(event));
   }
 
   function bindTestpad() {
@@ -1140,13 +1147,13 @@
         } catch (_) { /* ignore */ }
         if (!gameKey) {
           const g = getSelectedGame();
-          gameKey = g ? (g.gameKey || g.id || "") : "";
+          gameKey = gameKeyFor(g);
         }
         if (!gameKey) {
           setActionStatus("Select a game first to reset its in-game remaps.");
           return;
         }
-        let removed = 0;
+        let resetCount = 0;
         try {
           const storage = getStorage();
           if (storage && typeof storage.length === "number" && typeof storage.key === "function") {
@@ -1155,11 +1162,28 @@
               const k = storage.key(i);
               if (k && k.startsWith("ejs-") && k.endsWith("-settings") && k.includes(`-${gameKey}-`)) keys.push(k);
             }
-            keys.forEach((k) => { storage.removeItem(k); removed += 1; });
+            keys.forEach((k) => {
+              let handled = false;
+              try {
+                const raw = storage.getItem(k);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "controlSettings" in parsed) {
+                  // Keep per-game settings/cheats; only clear control remaps.
+                  delete parsed.controlSettings;
+                  storage.setItem(k, JSON.stringify(parsed));
+                  handled = true;
+                }
+              } catch (_) { /* fall through to remove */ }
+              if (!handled) {
+                storage.removeItem(k);
+                handled = true;
+              }
+              if (handled) resetCount += 1;
+            });
           }
         } catch (_) { /* ignore */ }
-        setActionStatus(removed > 0
-          ? `Cleared ${removed} saved EmulatorJS setting${removed === 1 ? "" : "s"} for ${gameKey}. Reload the game to use preset defaults.`
+        setActionStatus(resetCount > 0
+          ? `Cleared saved control remaps for ${gameKey}. Other EmulatorJS settings were kept. Reload the game to use preset defaults.`
           : `No saved in-game remaps found for ${gameKey}.`);
       });
     }
@@ -1472,7 +1496,7 @@
 
     function onSettingsKeyDown(event) {
       if (!isSettingsOpen()) return;
-      if (event.key === "Escape") {
+      if (isBackKeyEvent(event)) {
         event.preventDefault();
         if (typeof event.stopPropagation === "function") event.stopPropagation();
         if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
