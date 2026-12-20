@@ -174,7 +174,7 @@
     else if (isPhoneOrTablet) platform = tablet ? "tablet" : "phone";
 
     const isTV = platform === "webos" || platform === "tizen" || platform === "firetv" || platform === "androidtv";
-    const hasFinePointer = fine || (!touch && !coarse);
+    const hasFinePointer = fine || (!touch && !coarse && !isTV);
     const hasCoarsePointer = coarse || (touch && maxTouchPoints > 0);
 
     let inputMode = "keyboard";

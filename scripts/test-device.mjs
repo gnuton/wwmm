@@ -150,6 +150,7 @@ function pad(overrides = {}) {
   assert.equal(webos.platform, 'webos');
   assert.equal(webos.isTV, true);
   assert.equal(webos.inputMode, 'remote');
+  assert.equal(webos.hasFinePointer, false, 'TV remote-only must not count as a fine pointer');
 
   const tizen = device.detect({
     userAgent: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36',
