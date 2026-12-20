@@ -43,6 +43,42 @@
     Slash: "search",
   });
 
+  const REMOTE_KEYCODE_MAP = Object.freeze({
+    13: "Enter",
+    37: "ArrowLeft",
+    38: "ArrowUp",
+    39: "ArrowRight",
+    40: "ArrowDown",
+    461: "Escape",   // LG webOS Back
+    10009: "Escape", // Samsung Tizen Back
+    29443: "Enter",  // legacy Samsung Orsay OK
+  });
+
+  const REMOTE_REPEAT_MIN_MS = 90;
+
+  /**
+   * Normalize legacy TV-remote key events (webOS/Tizen/Fire TV) into a
+   * standard key name. Returns "" when the event has no remote key code.
+   */
+  function remoteKeyFromEvent(eventLike) {
+    if (!eventLike || typeof eventLike !== "object") return "";
+    const code = typeof eventLike.code === "string" ? eventLike.code : "";
+    const key = typeof eventLike.key === "string" ? eventLike.key : "";
+    // Standard desktop keys already carry a usable key/code; don't treat them
+    // as remote-only events (keeps native desktop repeat untouched).
+    if (code === "ArrowUp" || code === "ArrowDown" || code === "ArrowLeft" || code === "ArrowRight"
+        || code === "Enter" || code === "NumpadEnter" || code === "Escape" || code === "Backspace") return "";
+    if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight"
+        || key === "Enter" || key === "Escape" || key === "Esc" || key === "Backspace") return "";
+    if (key === "GoBack" || key === "BrowserBack" || key === "XF86Back" || key === "Back") return "Escape";
+    const rawKeyCode = Number(eventLike.keyCode);
+    const keyCode = Number.isFinite(rawKeyCode) && rawKeyCode > 0 ? rawKeyCode : Number(eventLike.which);
+    if (Number.isFinite(keyCode) && REMOTE_KEYCODE_MAP[keyCode]) {
+      return REMOTE_KEYCODE_MAP[keyCode];
+    }
+    return "";
+  }
+
   /**
    * Translate a keyboard event-like object into a semantic menu command.
    * Repeated keys are still classified; callers decide whether a command
@@ -70,6 +106,14 @@
     if (code === "Escape" || code === "Backspace") return "back";
     if (code === "F1") return "search";
     if (code === "Slash" && (key === "" || key === "/")) return "search";
+
+    const remoteKey = remoteKeyFromEvent(eventLike);
+    if (remoteKey === "ArrowUp") return "move-prev";
+    if (remoteKey === "ArrowDown") return "move-next";
+    if (remoteKey === "ArrowLeft") return "hop-prev";
+    if (remoteKey === "ArrowRight") return "hop-next";
+    if (remoteKey === "Enter") return "activate";
+    if (remoteKey === "Escape") return "back";
 
     if (key === "") return null;
     if (key === "ArrowUp") return "move-prev";
@@ -283,6 +327,7 @@
     let heldHopDir = 0;
     let nextMoveRepeat = 0;
     let nextHopRepeat = 0;
+    let lastRemoteNavAt = 0;
 
     let edgeLatched = false;
     const edgeState = { activate: false, back: false, search: false };
@@ -419,6 +464,18 @@
         if (event.repeat) return;
       }
 
+      // TV remotes auto-repeat very quickly (15-30 events/sec); rate-limit
+      // repeated remote navigation without changing desktop keyboard repeat.
+      if (event.repeat && remoteKeyFromEvent(event)
+          && (command === "move-prev" || command === "move-next" || command === "hop-prev" || command === "hop-next")) {
+        const now = clockNow();
+        if (now - lastRemoteNavAt < REMOTE_REPEAT_MIN_MS) {
+          preventDefault(event);
+          return;
+        }
+        lastRemoteNavAt = now;
+      }
+
       if (command === "move-prev") {
         preventDefault(event);
         callController("move", -1);
@@ -468,10 +525,19 @@
       if (event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-      const key = typeof event.key === "string" ? event.key : "";
+      const remote = remoteKeyFromEvent(event);
+      const key = remote || (typeof event.key === "string" ? event.key : "");
 
       if (key === "ArrowUp" || key === "ArrowDown") {
         if (event.shiftKey) return;
+        if (remote && event.repeat) {
+          const now = clockNow();
+          if (now - lastRemoteNavAt < REMOTE_REPEAT_MIN_MS) {
+            preventDefault(event);
+            return;
+          }
+          lastRemoteNavAt = now;
+        }
         preventDefault(event);
         callController("move", key === "ArrowUp" ? -1 : 1);
         return;
@@ -509,8 +575,20 @@
         return null;
       }
       if (!pads || (typeof pads !== "object" && typeof pads !== "function")) return null;
+
+      const deviceApi = win && win.WWWMAMEDevice;
+      if (deviceApi && typeof deviceApi.selectPad === "function") {
+        try {
+          const selected = deviceApi.selectPad(pads);
+          if (selected && typeof selected === "object") return selected;
+        } catch (error) {
+          // Fall through to the local selector.
+        }
+      }
+
       const length = Number(pads.length);
       if (!Number.isFinite(length) || length <= 0) return null;
+      const connected = [];
       for (let index = 0; index < length; index += 1) {
         let pad = null;
         try {
@@ -518,9 +596,11 @@
         } catch (error) {
           pad = null;
         }
-        if (pad && typeof pad === "object" && pad.connected !== false) return pad;
+        if (!pad || typeof pad !== "object" || pad.connected === false) continue;
+        if (/virtual[^a-z0-9]*(?:tv[^a-z0-9]*)?remote|smart[^a-z0-9]*remote|webos[^a-z0-9]*remote/i.test(String(pad.id || ""))) continue;
+        connected.push(pad);
       }
-      return null;
+      return connected.find((pad) => pad.mapping === "standard") || connected[0] || null;
     }
 
     function clockNow() {
@@ -722,12 +802,14 @@
   const MenuInput = {
     createMenuInput,
     classifyKey,
+    remoteKeyFromEvent,
     isTypingTarget,
     isNativeControl,
     resolveGamepadState,
     DEFAULTS,
     GAMEPAD_BUTTONS,
     KEY_COMMANDS,
+    REMOTE_KEYCODE_MAP,
     DEFAULT_REPEAT_DELAY,
     DEFAULT_REPEAT_RATE,
     DEFAULT_HOP_REPEAT_DELAY,

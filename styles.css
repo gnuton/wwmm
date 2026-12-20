@@ -1147,6 +1147,74 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 .testpad-axis-val { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .testpad-coins-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .testpad-btn-wide { flex: 1 1 140px; max-width: 200px; min-height: 52px; }
+.testpad-head { display: flex; flex-direction: column; gap: 8px; }
+.testpad-pad-info { color: var(--muted); font: 500 11px/1.5 var(--mono); overflow-wrap: anywhere; }
+.testpad-warning {
+  padding: 11px 13px;
+  border: 1px solid oklch(0.78 0.15 70 / .5); border-radius: 12px;
+  background: oklch(0.78 0.15 70 / .1);
+  color: oklch(0.92 0.06 80);
+  font: 600 11.5px/1.55 var(--mono);
+}
+.testpad-meter {
+  display: block; width: 100%; height: 4px; margin-top: 6px;
+  border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden;
+}
+.testpad-meter > span {
+  display: block; width: 0%; height: 100%;
+  background: linear-gradient(90deg, oklch(0.9 0.09 86), var(--accent));
+  transition: width .05s linear;
+}
+.testpad-sticks { display: flex; flex-direction: column; gap: 16px; }
+.testpad-buttons-system { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.testpad-buttons-system .testpad-btn-wide { max-width: none; flex: initial; min-height: 58px; }
+.testpad-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.testpad-action-status { color: var(--muted); font: 500 11px/1.5 var(--mono); }
+
+/* --- Device panel & input options ---------------------------------------- */
+.device-panel { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.device-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap;
+}
+.device-head-copy { min-width: 0; }
+.device-badge {
+  flex: 0 0 auto; padding: 7px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px;
+  color: var(--accent);
+  font: 700 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+}
+.device-hints {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.device-hints li {
+  position: relative; padding-left: 16px;
+  color: var(--muted); font: 500 11.5px/1.6 var(--mono);
+}
+.device-hints li::before { content: "▸"; position: absolute; left: 0; color: var(--accent); }
+.device-hints:empty { display: none; }
+.device-setting-row {
+  border-top: 1px solid rgba(255, 255, 255, .09);
+  padding: 16px 0 0;
+}
+.device-status-line { margin: 0; color: var(--muted); font: 500 11px/1.5 var(--mono); }
+.settings-select {
+  appearance: none; -webkit-appearance: none;
+  min-height: 42px; padding: 9px 34px 9px 13px;
+  border: 1px solid rgba(255, 255, 255, .18); border-radius: 11px;
+  color: var(--ink); color-scheme: dark;
+  background: rgba(0, 0, 0, .32) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23d8d2c7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  font: 700 12px/1.2 var(--mono); cursor: pointer;
+}
+.settings-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.device-warn { color: oklch(0.82 0.14 70); font-weight: 600; }
+.device-touch-info { margin: 0; color: var(--muted); font: 500 11.5px/1.6 var(--mono); }
+
+/* Touch: keep the EmulatorJS virtual pad clear of the home indicator and
+   avoid double-tap zoom while the game is running. */
+.game-host, .game-host .ejs_parent { touch-action: manipulation; }
+.ejs_virtualGamepad_parent { bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important; }
 
 /* --- About ---------------------------------------------------------------- */
 .about-panel { display: flex; flex-direction: column; gap: clamp(18px, 2.4vw, 26px); }
@@ -1405,6 +1473,15 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 .gc-buttons-more { margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: center; }
 
 .gc-notes { margin: 14px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.gc-device-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.gc-device-note {
+  margin: 0; padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px;
+  background: rgba(0, 0, 0, .22);
+  color: var(--muted); font: 500 11.5px/1.55 var(--mono);
+}
+.gc-note-trackball { border-color: oklch(0.84 0.16 38 / .45); color: oklch(0.93 0.05 84); }
+.gc-coinstart-order { margin-top: 6px; color: var(--muted); font: 600 10px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: right; }
 .gc-footer { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .08); flex-wrap: wrap; }
 .gc-footer-right { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .gc-loading-inline { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }

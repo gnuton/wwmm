@@ -332,7 +332,8 @@
       }
       let pads = [];
       try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (_) {}
-      const gp = core.selectGamepad(pads);
+      const dev = window.WWWMAMEDevice;
+      const gp = dev && typeof dev.selectPad === "function" ? dev.selectPad(pads) : core.selectGamepad(pads);
       const state = core.getGamepadState(gp);
       padDirections.clear();
       state.directions.forEach((d) => padDirections.add(d));
@@ -373,6 +374,7 @@
       : (model.state === "zero" ? "This game uses no action buttons." : `Action buttons for this game (P1).`);
     const coinStart = model.coinStart || { coinKey: "5", startKey: "1" };
     const isPad = model.preset === "gamepad";
+    const padLabels = o.padLabels || { coin: "Select", start: "Start" };
     const coinRow = (label, padLabel, key) => `<div class="gc-coinstart-row">
       <span class="gc-k">${esc(label)}</span>
       ${isPad ? `<span class="gc-k">PAD</span><span class="gc-padpill">${esc(padLabel)}</span>` : ""}
@@ -380,6 +382,11 @@
     </div>`;
     const buttons = buttonsPanelHtml(model);
     const notes = (model.notes || []).filter(Boolean).map((n) => `<li>${esc(n)}</li>`).join("");
+    const deviceNotes = [];
+    if (o.trackballHint) deviceNotes.push(`<p class="gc-device-note gc-note-trackball">${esc(o.trackballHint)}</p>`);
+    if (o.touchHint) deviceNotes.push(`<p class="gc-device-note gc-note-touch">${esc(o.touchHint)}</p>`);
+    else if (o.touch) deviceNotes.push('<p class="gc-device-note gc-note-touch">Touch controls are enabled for this game: use the on-screen stick and buttons.</p>');
+    if (o.deviceHint) deviceNotes.push(`<p class="gc-device-note">${esc(o.deviceHint)}</p>`);
 
     return `
       <div class="gc-card" data-mode="${esc(mode)}">
@@ -391,13 +398,15 @@
           </div>
           <div class="gc-head-right">
             <div class="gc-coinstart">
-              ${coinRow("Coin", "Select", coinStart.coinKey || "5")}
-              ${coinRow("Start", "Start", coinStart.startKey || "1")}
+              ${coinRow("Coin", padLabels.coin || "Select", coinStart.coinKey || "5")}
+              ${coinRow("Start", padLabels.start || "Start", coinStart.startKey || "1")}
             </div>
+            <div class="gc-coinstart-order">Coin first, then Start</div>
           </div>
         </div>
 
         <p class="gc-status-line">${esc(statusLine)}</p>
+        ${deviceNotes.length ? `<div class="gc-device-notes">${deviceNotes.join("")}</div>` : ""}
 
         <div class="gc-layout${hasButtons ? "" : " is-solo"}">
           <div class="gc-stick-col">

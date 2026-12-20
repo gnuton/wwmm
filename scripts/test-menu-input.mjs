@@ -10,6 +10,7 @@ function loadMenuInput() {
   assert.equal(fakeWindow.MenuInput, module.exports, "window.MenuInput and module.exports must match");
   assert.equal(typeof module.exports.createMenuInput, "function");
   assert.equal(typeof module.exports.classifyKey, "function");
+  assert.equal(typeof module.exports.remoteKeyFromEvent, "function");
   assert.equal(typeof module.exports.isTypingTarget, "function");
   assert.equal(typeof module.exports.isNativeControl, "function");
   assert.equal(typeof module.exports.resolveGamepadState, "function");
@@ -1041,6 +1042,92 @@ function createHarness(options = {}) {
   assert.deepEqual(hElement.controller.calls, [["move", 1]]);
   assert.equal(stage.focusCalls, 1);
   hElement.input.destroy();
+}
+
+// 8. TV remote keycodes, remote repeat throttling, and pad selection.
+{
+  const { remoteKeyFromEvent } = MenuInput;
+  assert.equal(remoteKeyFromEvent({ keyCode: 38 }), "ArrowUp");
+  assert.equal(remoteKeyFromEvent({ keyCode: 40 }), "ArrowDown");
+  assert.equal(remoteKeyFromEvent({ keyCode: 13 }), "Enter");
+  assert.equal(remoteKeyFromEvent({ keyCode: 461 }), "Escape");
+  assert.equal(remoteKeyFromEvent({ keyCode: 10009 }), "Escape");
+  assert.equal(remoteKeyFromEvent({ keyCode: 29443 }), "Enter");
+  assert.equal(remoteKeyFromEvent({ key: "GoBack" }), "Escape");
+  assert.equal(remoteKeyFromEvent({ key: "a", code: "KeyA" }), "");
+
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 38 }), "move-prev");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 40 }), "move-next");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 39 }), "hop-next");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 37 }), "hop-prev");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 13 }), "activate");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 461 }), "back");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 10009 }), "back");
+  assert.equal(classifyKey({ key: "Unidentified", keyCode: 29443 }), "activate");
+  assert.equal(classifyKey({ key: "GoBack" }), "back");
+
+  // Standard desktop events are NOT remote-only, so desktop repeat is untouched.
+  assert.equal(remoteKeyFromEvent({ key: "ArrowDown", code: "ArrowDown", keyCode: 40 }), "");
+  const hDesk = createHarness();
+  hDesk.setPads([]);
+  hDesk.doc.dispatch("keydown", makeKeyEvent("ArrowDown", { keyCode: 40 }));
+  hDesk.doc.dispatch("keydown", makeKeyEvent("ArrowDown", { keyCode: 40, repeat: true }));
+  assert.deepEqual(hDesk.controller.calls, [["move", 1], ["move", 1]], "desktop repeat with keyCode is not throttled");
+  hDesk.input.destroy();
+
+  // Remote repeat: a rapid remote repeat is swallowed (prevented) instead of moving twice.
+  const h = createHarness();
+  h.setPads([]);
+  const first = makeKeyEvent("Unidentified", { keyCode: 40 });
+  h.doc.dispatch("keydown", first);
+  assert.deepEqual(h.controller.calls, [["move", 1]]);
+  const rapid = makeKeyEvent("Unidentified", { keyCode: 40, repeat: true });
+  h.doc.dispatch("keydown", rapid);
+  assert.equal(rapid.prevented, 1, "rapid remote repeat prevented");
+  assert.deepEqual(h.controller.calls, [["move", 1]], "rapid remote repeat swallowed");
+  // A non-remote repeat still routes as before.
+  const desktopRepeat = makeKeyEvent("ArrowDown", { repeat: true });
+  h.doc.dispatch("keydown", desktopRepeat);
+  assert.deepEqual(h.controller.calls, [["move", 1], ["move", 1]]);
+  h.input.destroy();
+
+  // Pad selection prefers standard mapping and skips TV virtual remotes.
+  const hPad = createHarness();
+  const nonStandard = padWith({ buttons: { 0: true } });
+  const standard = padWith({ buttons: { 9: true } });
+  standard.mapping = "standard";
+  const virtualRemote = padWith({ buttons: { 0: true } });
+  virtualRemote.id = "webOS Virtual Smart Remote";
+  virtualRemote.mapping = "";
+  hPad.setPads([virtualRemote, nonStandard, standard]);
+  hPad.driver.frame(100);
+  assert.deepEqual(hPad.controller.calls, [["activate"]], "standard-mapped pad chosen over non-standard and virtual remote");
+  hPad.input.destroy();
+
+  // TV remote keycodes work inside the search input too.
+  const hSearch = createHarness();
+  hSearch.controller.snapshot = { isSearch: true, query: "x", items: [{ key: "1" }], count: 1 };
+  hSearch.searchInput.value = "x";
+  const dispatchSearch = (overrides) => {
+    const event = makeKeyEvent("Unidentified", { target: hSearch.searchInput, ...overrides });
+    hSearch.searchInput.dispatch("keydown", event);
+    return event;
+  };
+  let sev = dispatchSearch({ keyCode: 40 });
+  assert.equal(sev.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1]]);
+  // Rapid remote repeat in search is throttled too.
+  const searchRepeat = dispatchSearch({ keyCode: 40, repeat: true });
+  assert.equal(searchRepeat.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1]]);
+  sev = dispatchSearch({ keyCode: 13 });
+  assert.equal(sev.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1], ["activate"]]);
+  hSearch.controller.backResult = "search";
+  sev = dispatchSearch({ keyCode: 461 });
+  assert.equal(sev.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1], ["activate"], ["back"]]);
+  hSearch.input.destroy();
 }
 
 console.log("menu-input tests passed");

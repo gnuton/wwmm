@@ -236,6 +236,13 @@ test('gamepad helpers use standard raw indices', () => {
   assert.ok(state.directions.has('up'));
   assert.ok(state.directions.has('right'));
   assert.equal(core.selectGamepad([{ connected:true, mapping:'', id:'x' }, pad]), pad);
+  // Virtual TV remotes are skipped; sparse arrays are tolerated.
+  const virtualRemote = { connected: true, mapping: '', id: 'webOS Virtual Smart Remote', buttons: [], axes: [] };
+  assert.equal(core.selectGamepad([virtualRemote, pad]), pad);
+  assert.equal(core.selectGamepad([virtualRemote]), null);
+  const sparse = [];
+  sparse[1] = pad;
+  assert.equal(core.selectGamepad(sparse), pad);
 });
 
 console.log('ok - game-controls-core tests passed');

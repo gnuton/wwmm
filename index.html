@@ -150,6 +150,30 @@
                 </div>
               </div>
             </div>
+
+            <div class="settings-panel device-panel" id="device-panel">
+              <div class="device-head">
+                <div class="device-head-copy">
+                  <span class="setting-title">This device</span>
+                  <p class="setting-help" id="device-summary">Detecting input devices…</p>
+                </div>
+                <span class="device-badge" id="device-badge">—</span>
+              </div>
+              <ul class="device-hints" id="device-hints"></ul>
+              <div class="setting-row device-setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title" id="setting-trackball-label">Mouse / Trackball (arcade)</span>
+                  <p class="setting-help">Auto turns the mouse/trackpad into a trackball, spinner or paddle only for games that use one, when a mouse or trackpad is available. Click the game screen to capture the mouse; press Esc to release. Changes apply on the next launch.</p>
+                </div>
+                <select id="trackball-pref-select" class="settings-select" aria-labelledby="setting-trackball-label">
+                  <option value="auto">Auto (game-aware)</option>
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <p class="device-status-line" id="trackball-pref-status" role="status" aria-live="polite"></p>
+              <p class="device-touch-info" id="touch-controls-info" hidden>Touch controls are selected automatically per game: D-pad + 1–4 buttons, a 6-button fighter layout, or an analog trackball layout, always with on-screen Coin and Start.</p>
+            </div>
           </section>
 
           <section id="settings-appearance" class="settings-section" aria-labelledby="settings-appearance-title">
@@ -199,46 +223,78 @@
             <header class="section-head">
               <span class="section-kicker">03 — Hardware check</span>
               <h3 id="settings-testpad-title" class="section-title">Controller test</h3>
-              <p class="section-intro">Press buttons and move the sticks on a connected gamepad. Standard controllers map to the layout below; nothing leaves your device.</p>
+              <p class="section-intro">Press buttons and move the sticks on a connected gamepad. Standard controllers map to the layout below; non-standard pads are flagged so you can switch them to X-input or remap in EmulatorJS. Nothing leaves your device.</p>
             </header>
 
             <div class="settings-panel testpad-panel">
-              <p id="testpad-status" class="testpad-status">Press any button on your gamepad.</p>
+              <div class="testpad-head">
+                <p id="testpad-status" class="testpad-status">Press any button on your gamepad.</p>
+                <div id="testpad-pad-info" class="testpad-pad-info"></div>
+              </div>
+              <div id="testpad-warning" class="testpad-warning" role="status" hidden></div>
+
               <div class="testpad-grid">
                 <div class="testpad-block">
                   <div class="testpad-label">Face &amp; shoulder buttons</div>
                   <div class="testpad-buttons">
-                    <div class="testpad-btn" data-idx="2"><span class="lbl">X</span><span class="sub">btn2</span></div>
-                    <div class="testpad-btn" data-idx="3"><span class="lbl">Y</span><span class="sub">btn3</span></div>
-                    <div class="testpad-btn" data-idx="5"><span class="lbl">R1</span><span class="sub">btn5</span></div>
-                    <div class="testpad-btn" data-idx="0"><span class="lbl">A</span><span class="sub">btn0</span></div>
-                    <div class="testpad-btn" data-idx="1"><span class="lbl">B</span><span class="sub">btn1</span></div>
-                    <div class="testpad-btn" data-idx="4"><span class="lbl">L1</span><span class="sub">btn4</span></div>
+                    <div class="testpad-btn" data-idx="2"><span class="lbl">X</span><span class="sub">btn2</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="3"><span class="lbl">Y</span><span class="sub">btn3</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="5"><span class="lbl">R1</span><span class="sub">btn5</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="0"><span class="lbl">A</span><span class="sub">btn0</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="1"><span class="lbl">B</span><span class="sub">btn1</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="4"><span class="lbl">L1</span><span class="sub">btn4</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="6"><span class="lbl">L2</span><span class="sub">btn6</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="7"><span class="lbl">R2</span><span class="sub">btn7</span><span class="testpad-meter"><span></span></span></div>
                   </div>
                 </div>
 
                 <div class="testpad-block">
-                  <div class="testpad-label">Left stick &amp; D-pad</div>
-                  <div class="testpad-stick-wrap">
-                    <div id="testpad-stick" class="testpad-stick">
-                      <div id="testpad-stick-dot" class="testpad-stick-dot"></div>
+                  <div class="testpad-label">Sticks &amp; D-pad</div>
+                  <div class="testpad-sticks">
+                    <div class="testpad-stick-wrap">
+                      <div id="testpad-stick" class="testpad-stick" aria-label="Left stick">
+                        <div id="testpad-stick-dot" class="testpad-stick-dot"></div>
+                      </div>
+                      <div class="testpad-readout">
+                        <div class="testpad-axis"><span class="testpad-axis-label">LX</span><span id="testpad-ax0" class="testpad-axis-val">0.00</span></div>
+                        <div class="testpad-axis"><span class="testpad-axis-label">LY</span><span id="testpad-ax1" class="testpad-axis-val">0.00</span></div>
+                        <div class="testpad-axis"><span class="testpad-axis-label">D-Pad</span><span id="testpad-dpad" class="testpad-axis-val">—</span></div>
+                      </div>
                     </div>
-                    <div class="testpad-readout">
-                      <div class="testpad-axis"><span class="testpad-axis-label">X</span><span id="testpad-ax0" class="testpad-axis-val">0.00</span></div>
-                      <div class="testpad-axis"><span class="testpad-axis-label">Y</span><span id="testpad-ax1" class="testpad-axis-val">0.00</span></div>
-                      <div class="testpad-axis"><span class="testpad-axis-label">D-Pad</span><span id="testpad-dpad" class="testpad-axis-val">—</span></div>
+                    <div class="testpad-stick-wrap">
+                      <div id="testpad-stick-r" class="testpad-stick" aria-label="Right stick">
+                        <div id="testpad-stick-dot-r" class="testpad-stick-dot"></div>
+                      </div>
+                      <div class="testpad-readout">
+                        <div class="testpad-axis"><span class="testpad-axis-label">RX</span><span id="testpad-ax2" class="testpad-axis-val">0.00</span></div>
+                        <div class="testpad-axis"><span class="testpad-axis-label">RY</span><span id="testpad-ax3" class="testpad-axis-val">0.00</span></div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
               <div class="testpad-coins">
-                <div class="testpad-label">Coin &amp; start</div>
-                <div class="testpad-coins-row">
-                  <div class="testpad-btn testpad-btn-wide" data-idx="8"><span class="lbl">Coin</span></div>
-                  <div class="testpad-btn testpad-btn-wide" data-idx="9"><span class="lbl">Start</span></div>
+                <div class="testpad-label">System, arcade &amp; D-pad buttons</div>
+                <div class="testpad-buttons testpad-buttons-system">
+                  <div class="testpad-btn testpad-btn-wide" data-idx="8"><span class="lbl">View / Select</span><span class="sub">Coin · btn8</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn testpad-btn-wide" data-idx="9"><span class="lbl">Menu / Start</span><span class="sub">Start · btn9</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="10"><span class="lbl">L3</span><span class="sub">btn10</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="11"><span class="lbl">R3</span><span class="sub">btn11</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="12"><span class="lbl">D-Up</span><span class="sub">btn12</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="13"><span class="lbl">D-Down</span><span class="sub">btn13</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="14"><span class="lbl">D-Left</span><span class="sub">btn14</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="15"><span class="lbl">D-Right</span><span class="sub">btn15</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="16"><span class="lbl">Guide</span><span class="sub">btn16 · unused</span><span class="testpad-meter"><span></span></span></div>
                 </div>
               </div>
+
+              <div class="testpad-actions">
+                <button type="button" class="chrome-btn" id="testpad-rumble-btn">Test rumble</button>
+                <button type="button" class="chrome-btn" id="testpad-reset-btn">Reset in-game remaps</button>
+                <span id="testpad-action-status" class="testpad-action-status" role="status" aria-live="polite"></span>
+              </div>
+              <ul id="testpad-hints" class="device-hints"></ul>
             </div>
           </section>
 
@@ -343,9 +399,11 @@
   <script src="menu-store.js"></script>
   <script src="menu-controller.js"></script>
   <script src="stage-view.js"></script>
+  <script src="device.cjs"></script>
   <script src="menu-input.js"></script>
   <script src="controls.cjs"></script>
   <script src="game-controls-core.cjs"></script>
+  <script src="touch-controls.cjs"></script>
   <script src="game-controls.js"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>
