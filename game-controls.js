@@ -384,7 +384,8 @@
     const notes = (model.notes || []).filter(Boolean).map((n) => `<li>${esc(n)}</li>`).join("");
     const deviceNotes = [];
     if (o.trackballHint) deviceNotes.push(`<p class="gc-device-note gc-note-trackball">${esc(o.trackballHint)}</p>`);
-    if (o.touch) deviceNotes.push('<p class="gc-device-note gc-note-touch">Touch controls are enabled for this game: use the on-screen stick and buttons.</p>');
+    if (o.touchHint) deviceNotes.push(`<p class="gc-device-note gc-note-touch">${esc(o.touchHint)}</p>`);
+    else if (o.touch) deviceNotes.push('<p class="gc-device-note gc-note-touch">Touch controls are enabled for this game: use the on-screen stick and buttons.</p>');
     if (o.deviceHint) deviceNotes.push(`<p class="gc-device-note">${esc(o.deviceHint)}</p>`);
 
     return `

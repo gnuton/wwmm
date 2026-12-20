@@ -252,7 +252,24 @@
     return { enabled, primaryControl, preference, hasFinePointer: info.hasFinePointer };
   }
 
-  function getDeviceCardOpts(game, trackball) {
+  function resolveTouchPreset(game, mappingClass) {
+    const dev = getDeviceApi();
+    const info = dev ? dev.detectBrowser() : null;
+    if (!info || !info.isTouchPrimary) return null;
+    const api = window.WWWMAMETouchControls;
+    if (!api || typeof api.getPreset !== "function") return null;
+    const entry = window.GameControls && typeof window.GameControls.getEntry === "function"
+      ? window.GameControls.getEntry(game && game.id)
+      : null;
+    return api.getPreset({
+      mappingClass: mappingClass || getMappingClassForGame(game),
+      buttons: entry && typeof entry.buttons === "number" ? entry.buttons : null,
+      primaryControl: entry && entry.primaryControl ? entry.primaryControl : "unknown",
+      labels: entry && Array.isArray(entry.labels) ? entry.labels : [],
+    });
+  }
+
+  function getDeviceCardOpts(game, trackball, touchPreset) {
     const dev = getDeviceApi();
     const info = dev ? dev.detectBrowser() : null;
     const hints = dev && info ? dev.hints(info) : [];
@@ -261,6 +278,7 @@
         ? "Mouse trackball is enabled for this game: click the game screen to capture the mouse, press Esc to release."
         : "",
       touch: !!(info && info.isTouchPrimary),
+      touchHint: touchPreset ? `Touch controls: ${touchPreset.label}.` : "",
       deviceHint: hints.length ? hints[0] : "",
       padLabels: dev && info ? dev.getCoinStartLabels(info) : null,
     };
@@ -308,7 +326,8 @@
     const model = window.GameControls.getModel(game, presetName);
     activeControlsModel = model;
     const trackball = resolveTrackballState(game);
-    const opts = Object.assign({ mode, loadingText }, getDeviceCardOpts(game, trackball));
+    const touchPreset = resolveTouchPreset(game, model.mappingClass);
+    const opts = Object.assign({ mode, loadingText }, getDeviceCardOpts(game, trackball, touchPreset));
     el.controlsCard.innerHTML = window.GameControls.renderCard(model, opts);
     bindCardButtons(mode);
     return model;
@@ -471,11 +490,16 @@
 
     const { presetName, mappingClass } = applyControlPreset(game);
     const trackball = resolveTrackballState(game);
+    const touchPreset = resolveTouchPreset(game, mappingClass);
     const ejsCdn = trackball.enabled ? EJS_CDN_NIGHTLY : EJS_CDN;
     const defaultOptions = {};
     if (trackball.enabled) {
       defaultOptions[MOUSE_TRACKBALL_OPTION] = MOUSE_TRACKBALL_DEVICE_ID;
       defaultOptions[LOCK_MOUSE_OPTION] = "enabled";
+    }
+    if (touchPreset) {
+      // Hide EmulatorJS's floating menu button on touch (empty-zone bug #1221).
+      defaultOptions["menu-bar-button"] = "hidden";
     }
     showControlsCard("loading", "Loading emulator and ROM…");
 
@@ -490,10 +514,16 @@
     window.EJS_wwwmamePreset = presetName;
     window.EJS_wwwmameMappingClass = mappingClass;
     window.EJS_wwwmameTrackball = trackball.enabled;
+    window.EJS_wwwmameTouchPreset = touchPreset ? touchPreset.id : null;
     window.EJS_defaultOptions = Object.keys(defaultOptions).length > 0 ? defaultOptions : undefined;
     try {
-      delete window.EJS_VirtualGamepadSettings;
-      delete window.EJS_browserMode;
+      if (touchPreset) {
+        window.EJS_VirtualGamepadSettings = touchPreset.settings;
+        window.EJS_browserMode = "mobile";
+      } else {
+        delete window.EJS_VirtualGamepadSettings;
+        delete window.EJS_browserMode;
+      }
     } catch (_) { /* ignore */ }
 
     window.EJS_ready = () => {

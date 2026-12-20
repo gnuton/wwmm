@@ -509,6 +509,7 @@
     const deviceHintsEl = controlsRoot.querySelector("#device-hints");
     const trackballSelect = controlsRoot.querySelector("#trackball-pref-select");
     const trackballStatusEl = controlsRoot.querySelector("#trackball-pref-status");
+    const touchInfoEl = controlsRoot.querySelector("#touch-controls-info");
 
     function platformLabel(info) {
       switch (info && info.platform) {
@@ -542,6 +543,7 @@
       if (deviceHintsEl) {
         deviceHintsEl.innerHTML = dev.hints(info).map((h) => `<li>${escapeHtml(h)}</li>`).join("");
       }
+      if (touchInfoEl) touchInfoEl.hidden = !info.isTouchPrimary;
       if (trackballSelect) {
         const pref = dev.getTrackballPreference(getStorage());
         trackballSelect.value = pref;

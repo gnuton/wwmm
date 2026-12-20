@@ -1208,6 +1208,12 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 }
 .settings-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .device-warn { color: oklch(0.82 0.14 70); font-weight: 600; }
+.device-touch-info { margin: 0; color: var(--muted); font: 500 11.5px/1.6 var(--mono); }
+
+/* Touch: keep the EmulatorJS virtual pad clear of the home indicator and
+   avoid double-tap zoom while the game is running. */
+.game-host, .game-host .ejs_parent { touch-action: manipulation; }
+.ejs_virtualGamepad_parent { bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important; }
 
 /* --- About ---------------------------------------------------------------- */
 .about-panel { display: flex; flex-direction: column; gap: clamp(18px, 2.4vw, 26px); }
