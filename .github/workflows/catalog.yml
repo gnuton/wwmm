@@ -51,7 +51,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add catalog.json catalog.trace.json
-          git commit -m "chore(catalog): update scanned catalog [skip ci]"
+          # GITHUB_TOKEN pushes do not trigger workflows, and Pages is deployed
+          # via the workflow_run trigger. Do not add a skip-ci marker: when a PR
+          # with this commit is squash-merged, the marker would also skip main.
+          git commit -m "chore(catalog): update scanned catalog"
           git push
       - name: Upload catalog artifact
         uses: actions/upload-artifact@v4
