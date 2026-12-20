@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
-  "startedAt": "2026-12-14T09:39:52.685Z",
-  "finishedAt": "2026-12-14T09:39:52.711Z",
+  "schemaVersion": 2,
+  "startedAt": "2026-12-20T07:39:38.447Z",
+  "finishedAt": "2026-12-20T07:39:38.483Z",
   "allowlistPath": "sources.allowlist.json",
   "outputPath": "catalog.json",
   "totals": {
@@ -18,6 +18,10 @@
     {
       "type": "allowlist",
       "path": "sources.allowlist.json"
+    },
+    {
+      "type": "platforms",
+      "path": "platforms.json"
     }
   ],
   "scan": null

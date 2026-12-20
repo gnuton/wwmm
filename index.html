@@ -34,14 +34,16 @@
     <section class="hs-layout" aria-label="Game selector">
       <div class="wheel-pane">
         <div class="pane-head">
-          <div class="eyebrow">Game Wheel</div>
+          <div class="eyebrow" id="wheel-eyebrow">Library</div>
           <div class="search-wrap">
             <span class="search-icon">⌕</span>
             <input id="search-input" type="search" placeholder="Search..." autocomplete="off" spellcheck="false">
           </div>
         </div>
-        <div id="wheel" class="wheel" aria-label="Games" tabindex="0"></div>
-        <div class="wheel-hint"><kbd>↑</kbd><kbd>↓</kbd> / D-Pad select <span class="muted">·</span> <kbd>Enter</kbd> / <kbd>A</kbd> play <span class="muted">·</span> <span id="result-count"></span></div>
+        <nav id="menu-breadcrumb" class="menu-breadcrumb" aria-label="Menu path" hidden></nav>
+        <div id="wheel" class="wheel" role="listbox" aria-label="Game wheel" tabindex="0"></div>
+        <div id="wheel-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div class="wheel-hint"><kbd>↑</kbd><kbd>↓</kbd> move <span class="muted">·</span> <kbd>←</kbd><kbd>→</kbd> hop <span class="muted">·</span> <kbd>Enter</kbd> open / play <span class="muted">·</span> <kbd>Esc</kbd> back <span class="muted">·</span> <kbd>F1</kbd> search <span class="muted">·</span> <span id="result-count"></span></div>
       </div>
 
       <div class="preview-pane">
@@ -227,7 +229,13 @@
     </div>
   </div>
 
+  <script src="platform-registry.cjs"></script>
   <script src="catalog.js"></script>
+  <script src="menu-model.js"></script>
+  <script src="menu-store.js"></script>
+  <script src="menu-controller.js"></script>
+  <script src="wheel-view.js"></script>
+  <script src="menu-input.js"></script>
   <script src="controls.cjs"></script>
   <script src="game-controls-core.cjs"></script>
   <script src="game-controls.js"></script>

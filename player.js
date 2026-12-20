@@ -273,6 +273,56 @@
     }
   }
 
+  function resolveLaunchInfo(game) {
+    const api = typeof window !== "undefined" ? window.PlatformRegistry : null;
+    if (!api || typeof api.getCurrent !== "function") {
+      throw new Error("Platform registry is unavailable");
+    }
+    const current = api.getCurrent();
+    if (!current) throw new Error("Platform registry is not loaded");
+    if (typeof current.resolveGame !== "function") {
+      throw new Error("Platform registry does not support resolveGame()");
+    }
+    return current.resolveGame(game);
+  }
+
+  function preparePlayerGame(game) {
+    const info = resolveLaunchInfo(game);
+    return {
+      info,
+      game: {
+        ...game,
+        core: info.core,
+        platform: info.platform.id,
+        system: info.platform.id,
+        gameKey: info.gameKey,
+      },
+    };
+  }
+
+  function showLaunchError(game, error) {
+    const title = game && typeof game === "object"
+      ? (game.title || game.id || "game")
+      : "game";
+    const reason = error && error.message ? error.message : String(error);
+    started = false;
+    activeGame = null;
+    pendingLaunch = null;
+    activeControlsModel = null;
+    hideControlsUi();
+    hideLoading();
+    window.clearTimeout(loadHintTimer);
+    window.clearTimeout(coinTimer);
+    const launcher = document.getElementById("launcher");
+    if (launcher) launcher.hidden = true;
+    el.view.hidden = false;
+    if (el.hud) el.hud.hidden = true;
+    if (el.coinHint) el.coinHint.hidden = true;
+    if (el.nowPlaying) el.nowPlaying.textContent = title;
+    clearGameHost();
+    showError(`Cannot launch ${title}: ${reason}`);
+  }
+
   function backToLibrary() {
     window.clearTimeout(loadHintTimer);
     window.clearTimeout(coinTimer);
@@ -298,10 +348,18 @@
 
   async function launch(game, romSource) {
     bindOnce();
+    let prepared;
+    try {
+      prepared = preparePlayerGame(game);
+    } catch (error) {
+      showLaunchError(game, error);
+      return;
+    }
+    const launchGame = prepared.game;
     if (started) {
       // Can't safely re-init EmulatorJS. Store intent and reload.
       const url = new URL(window.location.href);
-      url.searchParams.set("game", game.id);
+      url.searchParams.set("game", launchGame.gameKey);
       url.searchParams.delete("autoplay");
       if (romSource instanceof Blob) {
         showError("A game is already loaded in this page session. Reload the page to play a different local ROM file.");
@@ -314,15 +372,15 @@
     }
 
     // If a preflight is already pending, replace it with the new selection.
-    activeGame = game;
-    pendingLaunch = { game, romSource };
+    activeGame = launchGame;
+    pendingLaunch = { game: launchGame, romSource };
     document.getElementById("launcher").hidden = true;
     el.view.hidden = false;
     el.error.hidden = true;
     el.hud.hidden = true;
     el.coinHint.hidden = true;
     el.coinHint.classList.remove("is-hidden");
-    el.nowPlaying.textContent = game.title || "Game";
+    el.nowPlaying.textContent = launchGame.title || "Game";
     clearGameHost();
     hideLoading();
 
@@ -358,9 +416,9 @@
     showControlsCard("loading", "Loading emulator and ROM…");
 
     window.EJS_player = "#game";
-    window.EJS_core = game.core || "arcade";
+    window.EJS_core = game.core;
     window.EJS_gameUrl = gameUrl;
-    window.EJS_gameName = game.id || game.title || "game";
+    window.EJS_gameName = game.gameKey || game.id || game.title || "game";
     window.EJS_pathtodata = EJS_CDN;
     window.EJS_startOnLoaded = true;
     window.EJS_backgroundColor = "#000000";

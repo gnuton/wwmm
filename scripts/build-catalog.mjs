@@ -14,22 +14,37 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const PlatformRegistry = require("../platform-registry.cjs");
 
 const ROOT = process.cwd();
 const args = new Map();
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
-  if (a.startsWith("--")) {
-    const [k, v] = a.slice(2).split("=");
-    args.set(k, v ?? process.argv[i + 1]?.startsWith("--") ? "true" : process.argv[++i] ?? "true");
+  if (!a.startsWith("--")) continue;
+  const eq = a.indexOf("=");
+  if (eq !== -1) {
+    args.set(a.slice(2, eq), a.slice(eq + 1));
+    continue;
+  }
+  const key = a.slice(2);
+  const next = process.argv[i + 1];
+  if (next !== undefined && !next.startsWith("--")) {
+    args.set(key, next);
+    i++;
+  } else {
+    args.set(key, "true");
   }
 }
 const OUT = path.resolve(ROOT, args.get("out") || "catalog.json");
 const TRACE_OUT = path.resolve(ROOT, args.get("trace") || "catalog.trace.json");
 const CHECK_REMOTE = args.get("check-remote") === "true" || args.has("check-remote");
 const ALLOWLIST_PATH = path.resolve(ROOT, args.get("allowlist") || "sources.allowlist.json");
+const PLATFORMS_PATH = path.resolve(ROOT, args.get("platforms") || "platforms.json");
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 function nowIso() { return new Date().toISOString(); }
 
@@ -39,7 +54,7 @@ function isHttpUrl(v) {
   try { const u = new URL(v); return u.protocol === "http:" || u.protocol === "https:"; } catch { return false; }
 }
 
-function normalizeEntry(raw, idx) {
+function normalizeEntry(raw, idx, registry) {
   const errors = [];
   const id = String(raw.id || "").trim();
   const title = String(raw.title || "").trim();
@@ -49,22 +64,49 @@ function normalizeEntry(raw, idx) {
   if (raw.sourceUrl && !isHttpUrl(raw.sourceUrl)) errors.push(`${id || idx}: invalid sourceUrl`);
   if (raw.romUrl && !isHttpUrl(raw.romUrl)) errors.push(`${id || idx}: invalid romUrl`);
 
+  const platformRef = raw.platform ?? raw.system ?? "mame";
+  const platform = registry.get(platformRef);
+  if (!platform) {
+    errors.push(`${id || idx}: unknown platform "${String(platformRef)}"`);
+  }
+
+  let core = null;
+  if (platform) {
+    try {
+      core = registry.resolveCore(platform.id, raw.core);
+    } catch (e) {
+      errors.push(`${id || idx}: ${e.message || String(e)}`);
+    }
+  }
+
+  const romFileName = raw.romFileName ? String(raw.romFileName) : null;
+  if (platform && romFileName) {
+    const ext = path.extname(romFileName).toLowerCase();
+    if (!platform.romExtensions.includes(ext)) {
+      errors.push(`${id || idx}: romFileName extension "${ext || "(none)"}" is not allowed for platform "${platform.id}"`);
+    }
+  }
+
   const status = String(raw.status || "unverified").toLowerCase();
   const playable = String(raw.playable || (raw.romUrl ? "remote" : "local")).toLowerCase();
   const legal = status === "verified" && isNonEmptyString(raw.license);
 
+  const platformId = platform ? platform.id : null;
+  const gameKey = platformId && id ? `${platformId}:${id}` : null;
   const entry = {
     id,
+    gameKey,
+    platform: platformId,
     title,
-    system: String(raw.system || "mame").toLowerCase(),
-    core: String(raw.core || "arcade").toLowerCase(),
+    system: platformId,
+    core,
     year: Number.isFinite(Number(raw.year)) ? Number(raw.year) : null,
     manufacturer: raw.manufacturer ? String(raw.manufacturer) : null,
     description: raw.description ? String(raw.description) : "",
     license: String(raw.license || ""),
     sourceUrl: raw.sourceUrl ? String(raw.sourceUrl) : null,
     romUrl: raw.romUrl ? String(raw.romUrl) : null, // only when explicitly allowed/legal+CORS
-    romFileName: raw.romFileName ? String(raw.romFileName) : null,
+    romFileName,
     playable, // "remote" | "local" | "manual"
     status,
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
@@ -123,6 +165,14 @@ async function scanHFDataset() {
 async function main() {
   const startedAt = nowIso();
   const SCAN_HF = args.get("scan-hf") === "true" || args.has("scan-hf");
+  let registry;
+  try {
+    const rawRegistry = JSON.parse(await fs.readFile(PLATFORMS_PATH, "utf8"));
+    registry = PlatformRegistry.create(rawRegistry);
+  } catch (e) {
+    const rel = path.relative(ROOT, PLATFORMS_PATH) || PLATFORMS_PATH;
+    throw new Error(`Failed to load platform registry from ${rel}: ${e.message || String(e)}`);
+  }
   const allowlistRaw = JSON.parse(await fs.readFile(ALLOWLIST_PATH, "utf8"));
   if (!Array.isArray(allowlistRaw)) throw new Error("sources.allowlist.json must be an array");
 
@@ -136,7 +186,10 @@ async function main() {
     skipped: [],
     errors: [],
     remoteChecks: [],
-    sources: [{ type: "allowlist", path: path.relative(ROOT, ALLOWLIST_PATH) }],
+    sources: [
+      { type: "allowlist", path: path.relative(ROOT, ALLOWLIST_PATH) },
+      { type: "platforms", path: path.relative(ROOT, PLATFORMS_PATH) },
+    ],
     scan: null,
   };
 
@@ -145,17 +198,22 @@ async function main() {
 
   for (let i = 0; i < allowlistRaw.length; i++) {
     const raw = allowlistRaw[i];
-    const { entry, errors, legal } = normalizeEntry(raw, i);
+    const { entry, errors, legal } = normalizeEntry(raw, i, registry);
     if (errors.length) {
       trace.errors.push(...errors);
       trace.totals.errors += errors.length;
       trace.totals.skipped++;
-      trace.skipped.push({ id: entry.id || `index:${i}`, reason: "validation_error", errors });
+      trace.skipped.push({
+        id: entry.id || `index:${i}`,
+        ...(entry.gameKey ? { gameKey: entry.gameKey } : {}),
+        reason: "validation_error",
+        errors,
+      });
       continue;
     }
-    if (seen.has(entry.id)) {
+    if (seen.has(entry.gameKey)) {
       trace.totals.skipped++;
-      trace.skipped.push({ id: entry.id, reason: "duplicate_id" });
+      trace.skipped.push({ id: entry.id, gameKey: entry.gameKey, reason: "duplicate_gameKey" });
       continue;
     }
     if (!legal) {
@@ -182,7 +240,7 @@ async function main() {
         continue;
       }
     }
-    seen.add(entry.id);
+    seen.add(entry.gameKey);
     catalog.push(entry);
     trace.totals.emitted++;
   }

@@ -6,14 +6,66 @@
     loaded: false,
     source: null,
     error: null,
+    registry: null,
   };
 
-  function normalize(raw) {
+  let platformLabels = new Map();
+
+  function getRegistryApi() {
+    const api = typeof window !== "undefined" ? window.PlatformRegistry : null;
+    if (!api || typeof api.get !== "function" || typeof api.resolveCore !== "function" || typeof api.load !== "function") {
+      throw new Error("PlatformRegistry is unavailable; load platform-registry.cjs before catalog.js");
+    }
+    return api;
+  }
+
+  async function ensureRegistry() {
+    const api = getRegistryApi();
+    const current = typeof api.getCurrent === "function" ? api.getCurrent() : null;
+    if (current) return current;
+    const loaded = await api.load();
+    if (!loaded) throw new Error("PlatformRegistry.load() did not return a platform registry");
+    return loaded;
+  }
+
+  function resolveGameKey(raw, platformId, id) {
+    const canonical = `${platformId}:${id}`;
+    const candidate = typeof raw.gameKey === "string" ? raw.gameKey.trim() : "";
+    return candidate === canonical ? candidate : canonical;
+  }
+
+  function normalize(raw, registry) {
+    if (!raw || typeof raw !== "object") {
+      console.warn("[catalog] dropping entry: expected an object");
+      return null;
+    }
+    const id = String(raw.id || "").trim();
+    const title = String(raw.title || "").trim();
+    if (!id || !title) {
+      console.warn(`[catalog] dropping entry "${id || "(missing id)"}": missing ${!id ? "id" : "title"}`);
+      return null;
+    }
+    const platformRef = raw.platform ?? raw.system ?? "mame";
+    const platform = registry.get(platformRef);
+    if (!platform) {
+      console.warn(`[catalog] dropping entry "${id}": unknown platform "${String(platformRef)}"`);
+      return null;
+    }
+    let core;
+    try {
+      core = registry.resolveCore(platform.id, raw.core);
+    } catch (e) {
+      console.warn(`[catalog] dropping entry "${id}": ${e && e.message ? e.message : String(e)}`);
+      return null;
+    }
+    const gameKey = resolveGameKey(raw, platform.id, id);
     const out = {
-      id: String(raw.id || "").trim(),
-      title: String(raw.title || "Untitled").trim(),
-      system: String(raw.system || "mame").toLowerCase(),
-      core: String(raw.core || "arcade").toLowerCase(),
+      id,
+      gameKey,
+      platform: platform.id,
+      title,
+      system: platform.id,
+      core,
       year: raw.year ?? null,
       manufacturer: raw.manufacturer ? String(raw.manufacturer) : "",
       description: raw.description ? String(raw.description) : "",
@@ -44,6 +96,20 @@
 
   async function load() {
     state.error = null;
+    let registry;
+    try {
+      registry = await ensureRegistry();
+    } catch (e) {
+      const message = `Platform registry failed to load: ${e && e.message ? e.message : String(e)}`;
+      state.loaded = true;
+      state.entries = [];
+      state.source = null;
+      state.registry = null;
+      state.error = message;
+      throw new Error(message);
+    }
+    state.registry = registry;
+    platformLabels = new Map(registry.list().map((p) => [p.id, { label: p.label, shortLabel: p.shortLabel }]));
     // Prefer generated catalog.json (build output). Fallback to sources.allowlist.json for dev.
     const candidates = ["./catalog.json", "./sources.allowlist.json"];
     let lastErr = null;
@@ -51,7 +117,7 @@
       try {
         const data = await fetchJson(url);
         const entries = Array.isArray(data) ? data : Array.isArray(data.entries) ? data.entries : [];
-        state.entries = entries.map(normalize).filter((e) => e.id && e.title);
+        state.entries = entries.map((raw) => normalize(raw, registry)).filter(Boolean);
         state.loaded = true;
         state.source = url;
         return state.entries;
@@ -67,6 +133,14 @@
 
   function getAll() { return state.entries.slice(); }
   function getById(id) { return state.entries.find((e) => e.id === id) || null; }
+  function getByKey(gameKey) { return state.entries.find((e) => e.gameKey === gameKey) || null; }
+
+  function getPlatform(ref) {
+    const registry = state.registry || (typeof window !== "undefined" && window.PlatformRegistry && typeof window.PlatformRegistry.getCurrent === "function"
+      ? window.PlatformRegistry.getCurrent()
+      : null);
+    return registry ? registry.get(ref) : null;
+  }
 
   function filter(query, collection) {
     const q = String(query || "").trim().toLowerCase();
@@ -75,7 +149,9 @@
       const inCol = col === "all" || e.manufacturer.toLowerCase() === col || e.tags.map(t => t.toLowerCase()).includes(col);
       if (!inCol) return false;
       if (!q) return true;
-      const hay = [e.title, e.manufacturer, String(e.year || ""), e.id, e.system, ...(e.tags || [])].join(" ").toLowerCase();
+      const meta = platformLabels.get(e.platform);
+      const platformHay = [e.platform, e.system, meta ? meta.label : "", meta ? meta.shortLabel : ""].join(" ");
+      const hay = [e.title, e.manufacturer, String(e.year || ""), e.id, e.gameKey, platformHay, ...(e.tags || [])].join(" ").toLowerCase();
       return hay.includes(q);
     });
   }
@@ -86,5 +162,5 @@
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }
 
-  window.Catalog = { load, getAll, getById, filter, collections, state };
+  window.Catalog = { load, getAll, getById, getByKey, getPlatform, filter, collections, state };
 })();

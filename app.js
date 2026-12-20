@@ -7,10 +7,18 @@
   }
 
   const wheelEl = $("#wheel");
+  const wheelEyebrowEl = $("#wheel-eyebrow");
+  const breadcrumbEl = $("#menu-breadcrumb");
+  const wheelLiveEl = $("#wheel-live");
   const searchInput = $("#search-input");
   const countEl = $("#result-count");
   const statusEl = $("#catalog-status");
+  const playBtn = $("#play-btn");
   const playInput = $("#play-rom-input");
+  const pickLabel = $("#pick-rom-label");
+  const defaultPickTitle = pickLabel && typeof pickLabel.getAttribute === "function"
+    ? (pickLabel.getAttribute("title") || "Pick a local ROM file manually")
+    : "Pick a local ROM file manually";
 
   const preview = {
     title: $("#preview-title"),
@@ -30,8 +38,11 @@
     artFallback: $("#preview-art-fallback"),
   };
 
-  let items = [];
-  let selectedIndex = 0;
+  let currentSnapshot = null;
+  let controller = null;
+  let wheelView = null;
+  let menuInput = null;
+  let registry = null;
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
@@ -47,7 +58,107 @@
     return `radial-gradient(circle at 70% 25%, hsla(${h}, 90%, 65%, .28), transparent 38%), radial-gradient(circle at 20% 80%, hsla(${(h+60)%360}, 90%, 65%, .20), transparent 35%)`;
   }
 
-  function getSelected() { return items[selectedIndex] || null; }
+  function getSelectedGame() {
+    const item = currentSnapshot && currentSnapshot.selectedItem;
+    return item && item.kind === "game" ? (item.game || null) : null;
+  }
+
+  function isGameRecord(g) {
+    return !!(g && typeof g === "object" && !Array.isArray(g) && g.kind !== "category"
+      && (typeof g.title === "string" || typeof g.id === "string" || typeof g.gameKey === "string"));
+  }
+
+  function getCurrentPlatformRegistry() {
+    const api = typeof window !== "undefined" ? window.PlatformRegistry : null;
+    if (api && typeof api.getCurrent === "function") {
+      return api.getCurrent();
+    }
+    return null;
+  }
+
+  function prepareGameLaunch(game) {
+    const reg = getCurrentPlatformRegistry();
+    if (!reg) throw new Error("Platform registry is unavailable");
+    if (typeof reg.resolveGame !== "function") {
+      throw new Error("Platform registry does not support resolveGame()");
+    }
+    const info = reg.resolveGame(game);
+    return {
+      info,
+      game: {
+        ...game,
+        core: info.core,
+        platform: info.platform.id,
+        system: info.platform.id,
+        gameKey: info.gameKey,
+      },
+    };
+  }
+
+  function launchErrorMessage(error) {
+    return error && error.message ? error.message : String(error);
+  }
+
+  function setGameActionsEnabled(enabled) {
+    const on = !!enabled;
+    if (playBtn) playBtn.disabled = !on;
+    if (playInput) playInput.disabled = !on;
+    if (pickLabel) {
+      pickLabel.classList.toggle("is-disabled", !on);
+      if (on) {
+        pickLabel.removeAttribute("aria-disabled");
+        pickLabel.title = defaultPickTitle;
+      } else {
+        pickLabel.setAttribute("aria-disabled", "true");
+        pickLabel.title = "Select a game to pick a ROM file";
+      }
+    }
+  }
+
+  function pluralize(count, singular, plural) {
+    const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+    return `${n} ${n === 1 ? singular : (plural || `${singular}s`)}`;
+  }
+
+  function formatResultCount(level, count) {
+    const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+    const word = level === "platform"
+      ? (n === 1 ? "platform" : "platforms")
+      : level === "letter"
+        ? (n === 1 ? "letter" : "letters")
+        : level === "game"
+          ? (n === 1 ? "game" : "games")
+          : level === "search"
+            ? (n === 1 ? "result" : "results")
+            : (n === 1 ? "item" : "items");
+    return `${n} ${word}`;
+  }
+
+  function canonicalPlatformId(item, g) {
+    if (item && typeof item.platformId === "string" && item.platformId) return item.platformId;
+    const ref = g && (g.platform || g.system);
+    if (!ref) return "mame";
+    const reg = getCurrentPlatformRegistry();
+    if (reg && typeof reg.get === "function") {
+      const platform = reg.get(ref);
+      if (platform && platform.id) return platform.id;
+    }
+    return typeof ref === "string" ? ref.toLowerCase() : "mame";
+  }
+
+  function setPickerAcceptForGame(item, g) {
+    if (!playInput) return;
+    let accept = ".zip,.7z";
+    const platformId = canonicalPlatformId(item, g);
+    const reg = getCurrentPlatformRegistry();
+    if (reg && typeof reg.get === "function" && platformId) {
+      const platform = reg.get(platformId);
+      if (platform && Array.isArray(platform.romExtensions) && platform.romExtensions.length > 0) {
+        accept = platform.romExtensions.join(",");
+      }
+    }
+    playInput.accept = accept;
+  }
 
   function displayDeveloper(g) {
     if (!g) return "—";
@@ -78,39 +189,239 @@
     return buttons || control || "—";
   }
 
-  function renderWheel() {
-    if (!items.length) {
-      wheelEl.innerHTML = `<div class="overlay-detail" style="padding:24px;">No games match your search.</div>`;
-      countEl.textContent = "0 shown";
-      renderPreview(null);
+  function renderBreadcrumb(snapshot) {
+    if (!breadcrumbEl) return;
+    const crumbs = snapshot && Array.isArray(snapshot.breadcrumb) ? snapshot.breadcrumb : [];
+    while (breadcrumbEl.firstChild) breadcrumbEl.removeChild(breadcrumbEl.firstChild);
+    if (crumbs.length === 0) {
+      breadcrumbEl.hidden = true;
       return;
     }
-    wheelEl.innerHTML = items.map((g, i) => `
-      <button type="button" class="wheel-item ${i === selectedIndex ? "is-selected" : ""}" data-index="${i}" aria-label="${escapeHtml(g.title)}" aria-pressed="${i === selectedIndex}">
-        <span class="wheel-title">${escapeHtml(g.title)}</span>
-        <span class="wheel-meta">${escapeHtml([g.manufacturer, g.year].filter(Boolean).join(" • ") || g.system)}</span>
-      </button>`).join("");
-    countEl.textContent = `${items.length} shown`;
-    wheelEl.querySelectorAll(".wheel-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.index);
-        if (idx === selectedIndex) {
-          // second click on selected item starts play
-          tryAutoPlay();
-          return;
-        }
-        selectedIndex = idx;
-        renderWheel();
-        renderPreview(getSelected());
-        ensureSelectedVisible();
-      });
+    breadcrumbEl.hidden = false;
+    crumbs.forEach((crumb, index) => {
+      if (index > 0) {
+        const sep = document.createElement("span");
+        sep.className = "crumb-sep";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "›";
+        breadcrumbEl.appendChild(sep);
+      }
+      const label = crumb && crumb.label !== undefined && crumb.label !== null ? String(crumb.label) : "";
+      const path = crumb && typeof crumb.path === "string" ? crumb.path : null;
+      const isCurrent = index === crumbs.length - 1 || path === null;
+      if (isCurrent) {
+        const span = document.createElement("span");
+        span.className = "is-current";
+        span.setAttribute("aria-current", "page");
+        span.textContent = label;
+        breadcrumbEl.appendChild(span);
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          if (controller) controller.goTo(path);
+          if (wheelView) wheelView.focus();
+        });
+        breadcrumbEl.appendChild(btn);
+      }
     });
-    ensureSelectedVisible();
   }
 
-  function ensureSelectedVisible() {
-    const sel = wheelEl.querySelector(".wheel-item.is-selected");
-    if (sel) sel.scrollIntoView({ block: "nearest" });
+  function updateLiveAnnouncement(snapshot) {
+    if (!wheelLiveEl) return;
+    const transition = snapshot && typeof snapshot.transition === "string" ? snapshot.transition : "";
+    if (transition === "init") return;
+    const items = snapshot && Array.isArray(snapshot.items) ? snapshot.items : [];
+    const count = items.length;
+    const wheel = snapshot && snapshot.wheel ? snapshot.wheel : {};
+    const eyebrow = typeof wheel.eyebrow === "string" && wheel.eyebrow.trim() !== "" ? wheel.eyebrow.trim() : "Library";
+    const title = typeof wheel.title === "string" ? wheel.title.trim() : "";
+    const selectedItem = snapshot && snapshot.selectedItem ? snapshot.selectedItem : null;
+    let text = "";
+    if (count === 0) {
+      const isSearch = !!(snapshot && (snapshot.isSearch || snapshot.searching || snapshot.level === "search" || wheel.level === "search"));
+      if (isSearch) {
+        const query = snapshot && typeof snapshot.query === "string" ? snapshot.query.trim() : "";
+        text = `No games match "${query}".`;
+      } else {
+        text = "No items.";
+      }
+    } else {
+      const selectedIndex = snapshot && Number.isInteger(snapshot.selectedIndex) && snapshot.selectedIndex >= 0
+        ? snapshot.selectedIndex
+        : 0;
+      const label = selectedItem
+        ? (selectedItem.label !== undefined && selectedItem.label !== null
+          ? String(selectedItem.label)
+          : String(selectedItem.title || selectedItem.key || ""))
+        : "";
+      const meta = selectedItem && selectedItem.kind === "category" && selectedItem.meta
+        ? String(selectedItem.meta)
+        : "";
+      if (transition === "move" || transition === "hop") {
+        text = `${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.`;
+      } else {
+        const head = eyebrow && title ? `${eyebrow} — ${title}` : (title || eyebrow);
+        text = `${head}. ${label}${meta ? ", " + meta : ""}. ${selectedIndex + 1} of ${count}.`;
+      }
+    }
+    if (!text) return;
+    if (wheelLiveEl.textContent !== text) wheelLiveEl.textContent = text;
+  }
+
+  function renderGamePreview(item) {
+    const g = item && item.game ? item.game : {};
+    let launchInfo = null;
+    try {
+      launchInfo = prepareGameLaunch(g).info;
+    } catch (_) {
+      launchInfo = null;
+    }
+    const platformId = launchInfo ? launchInfo.platform.id : canonicalPlatformId(item, g);
+    const resolvedCore = launchInfo
+      ? launchInfo.core
+      : (typeof g.core === "string" && g.core.trim() ? g.core.trim().toLowerCase() : "");
+    const resolvedRomFileName = launchInfo
+      ? launchInfo.romFileName
+      : (typeof g.romFileName === "string" ? g.romFileName.trim() : "");
+    preview.title.textContent = g.title;
+    preview.system.textContent = `${(platformId || "mame").toUpperCase()} / ${(resolvedCore || "—").toUpperCase()}`;
+    const dev = displayDeveloper(g);
+    const buttonsControl = formatButtonsControl(g);
+    const metaBits = [dev !== "—" ? dev : g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", buttonsControl !== "—" ? buttonsControl : null, resolvedRomFileName].filter(Boolean);
+    preview.meta.textContent = metaBits.join("  •  ");
+    preview.desc.textContent = g.description || "Load your own legally obtained ROM file to play.";
+    preview.maker.textContent = dev;
+    preview.year.textContent = g.year ? String(g.year) : "—";
+    preview.rom.textContent = [resolvedRomFileName, resolvedCore].filter(Boolean).join(" / ") || "—";
+    preview.status.textContent = [g.genre || null, g.players ? `${g.players} players` : null, buttonsControl !== "—" ? buttonsControl : null].filter(Boolean).join(" • ") || g.status || "—";
+    preview.logo.textContent = initials(g.title);
+    preview.sub.textContent = dev !== "—" ? dev : "Arcade";
+    preview.bg.style.background = colorFor(g.id || g.title);
+    const img = g.image || (platformId === "mame" && g.id
+      ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(g.id)}/ingame`
+      : "");
+    setPreviewImage(img, g.title);
+    let sourceHint;
+    if (g.romUrl) {
+      sourceHint = "configured web source";
+    } else if (launchInfo && launchInfo.localUrls.length > 0) {
+      sourceHint = launchInfo.localUrls.join(" or ");
+    } else {
+      sourceHint = `./roms/${resolvedRomFileName || "<rom>.zip"}`;
+    }
+    preview.note.textContent = g.romUrl
+      ? `Selected: ${g.title}. Play will try the ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`
+      : `Selected: ${g.title}. Play will try ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`;
+    setGameActionsEnabled(true);
+    setPickerAcceptForGame(item, g);
+  }
+
+  function renderCategoryPreview(item, snapshot) {
+    const levelKey = snapshot && snapshot.level === "platform"
+      ? "platform"
+      : (snapshot && snapshot.level === "letter" ? "letter" : "category");
+    const levelLabel = levelKey === "platform" ? "Platform" : (levelKey === "letter" ? "Letter" : "Category");
+    const gameCount = Number.isFinite(item.gameCount) ? Math.max(0, Math.floor(item.gameCount)) : 0;
+    const countLabel = pluralize(gameCount, "game", "games");
+    const label = item.label !== undefined && item.label !== null ? String(item.label) : "";
+    const isHash = item.key === "#" || item.bucket === "#" || item.label === "#";
+    const platformLabel = (snapshot && snapshot.wheel && (snapshot.wheel.platformLabel || snapshot.wheel.eyebrow))
+      || item.platformLabel
+      || "";
+    const categoryMeta = item.meta || countLabel;
+    const metaParts = [];
+    if (levelKey === "letter" && platformLabel) metaParts.push(platformLabel);
+    if (categoryMeta) metaParts.push(categoryMeta);
+
+    preview.system.textContent = `${levelLabel.toUpperCase()} / ${gameCount} ${gameCount === 1 ? "GAME" : "GAMES"}`;
+    preview.title.textContent = label;
+    preview.meta.textContent = metaParts.join("  •  ");
+    if (isHash) {
+      preview.desc.textContent = `Browse ${countLabel} under # — titles under # begin with a number or symbol.`;
+    } else if (levelKey === "platform") {
+      preview.desc.textContent = `Browse ${countLabel} in ${label}.`;
+    } else if (platformLabel) {
+      preview.desc.textContent = `Browse ${countLabel} under ${label} in ${platformLabel}.`;
+    } else {
+      preview.desc.textContent = `Browse ${countLabel} under ${label}.`;
+    }
+    preview.maker.textContent = "—";
+    preview.year.textContent = "—";
+    preview.rom.textContent = "—";
+    preview.status.textContent = "—";
+    preview.logo.textContent = isHash ? "#" : initials(label);
+    preview.sub.textContent = levelLabel;
+    preview.bg.style.background = colorFor(`${item.key || ""}${(snapshot && snapshot.wheelPath) || ""}`);
+    setPreviewImage("", "");
+    preview.note.textContent = `Press Enter or gamepad A to open ${label} and browse its ${countLabel}.`;
+    setGameActionsEnabled(false);
+    setPickerAcceptForGame(null, null);
+  }
+
+  function renderEmptyPreview(snapshot) {
+    const wheel = snapshot && snapshot.wheel ? snapshot.wheel : {};
+    const query = snapshot && typeof snapshot.query === "string" ? snapshot.query.trim() : "";
+    const isSearchEmpty = !!(snapshot && (snapshot.isSearch || snapshot.searching || snapshot.level === "search" || wheel.level === "search"));
+    preview.maker.textContent = "—";
+    preview.year.textContent = "—";
+    preview.rom.textContent = "—";
+    preview.status.textContent = "—";
+    if (isSearchEmpty) {
+      preview.system.textContent = "SEARCH / 0 RESULTS";
+      preview.title.textContent = "No games found";
+      preview.meta.textContent = query ? `Search: "${query}"` : "Search";
+      preview.desc.textContent = query
+        ? `No games match "${query}". Try a different title, developer, platform, or year.`
+        : "No games match your search. Try a different title, developer, platform, or year.";
+      preview.logo.textContent = "0";
+      preview.sub.textContent = "Search";
+      preview.bg.style.background = colorFor(`search${(snapshot && snapshot.wheelPath) || ""}`);
+      preview.note.textContent = "Clear or change the search to see games again.";
+    } else {
+      preview.system.textContent = "LIBRARY";
+      preview.title.textContent = "Library is empty";
+      preview.meta.textContent = "";
+      preview.desc.textContent = "No catalog entries are available. Check that the catalog loaded and reload the page.";
+      preview.logo.textContent = "ARC";
+      preview.sub.textContent = "Library";
+      preview.bg.style.background = colorFor(`library${(snapshot && snapshot.wheelPath) || ""}`);
+      preview.note.textContent = "No games are available to play.";
+    }
+    setPreviewImage("", "");
+    setGameActionsEnabled(false);
+    setPickerAcceptForGame(null, null);
+  }
+
+  function renderMenu(snapshot) {
+    if (!snapshot) return;
+    if (wheelView) wheelView.render(snapshot);
+
+    const wheel = snapshot.wheel || {};
+    if (wheelEyebrowEl) {
+      wheelEyebrowEl.textContent = typeof wheel.eyebrow === "string" && wheel.eyebrow.trim() !== ""
+        ? wheel.eyebrow
+        : "Library";
+    }
+
+    renderBreadcrumb(snapshot);
+
+    const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+    if (countEl) countEl.textContent = formatResultCount(snapshot.level, items.length);
+
+    updateLiveAnnouncement(snapshot);
+
+    const item = snapshot.selectedItem || null;
+    if (!item) {
+      renderEmptyPreview(snapshot);
+    } else if (item.kind === "game") {
+      renderGamePreview(item);
+    } else if (item.kind === "category") {
+      renderCategoryPreview(item, snapshot);
+    } else {
+      renderEmptyPreview(snapshot);
+    }
   }
 
   function setPreviewImage(url, alt) {
@@ -136,118 +447,67 @@
     shot.onerror = () => { shot.hidden = true; shot.removeAttribute("src"); };
   }
 
-  function renderPreview(g) {
-    if (!g) {
-      preview.title.textContent = "No game selected";
-      preview.system.textContent = "MAME / ARCADE";
-      preview.meta.textContent = "";
-      preview.desc.textContent = "No catalog entry is selected.";
-      preview.maker.textContent = "—";
-      preview.year.textContent = "—";
-      preview.rom.textContent = "—";
-      preview.status.textContent = "—";
-      preview.logo.textContent = "ARC";
-      preview.sub.textContent = "Arcade";
-      preview.bg.style.background = "";
-      setPreviewImage("", "");
-      preview.note.textContent = "No ROM is bundled or downloaded. Use your own legally obtained ROM file.";
+  function launchSelected(file) {
+    const g = getSelectedGame();
+    if (!g || !file) return;
+    const title = g.title || g.id || "game";
+    try {
+      const prepared = prepareGameLaunch(g);
+      Player.launch(prepared.game, file);
+    } catch (error) {
+      statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
+      console.error(error);
+    }
+  }
+
+  async function tryAutoPlay(gameArg) {
+    const g = gameArg || getSelectedGame();
+    if (!isGameRecord(g)) return;
+    const title = g.title || g.id || "game";
+
+    let prepared;
+    try {
+      prepared = prepareGameLaunch(g);
+    } catch (error) {
+      statusEl.textContent = `Cannot launch ${title}: ${launchErrorMessage(error)}`;
+      console.error(error);
       return;
     }
-    preview.title.textContent = g.title;
-    preview.system.textContent = `${(g.system || "mame").toUpperCase()} / ${(g.core || "arcade").toUpperCase()}`;
-    const dev = displayDeveloper(g);
-    const buttonsControl = formatButtonsControl(g);
-    const metaBits = [dev !== "—" ? dev : g.manufacturer, g.year, g.genre, g.players ? `${g.players}P` : "", buttonsControl !== "—" ? buttonsControl : null, g.romFileName].filter(Boolean);
-    preview.meta.textContent = metaBits.join("  •  ");
-    preview.desc.textContent = g.description || "Load your own legally obtained ROM file to play.";
-    preview.maker.textContent = dev;
-    preview.year.textContent = g.year ? String(g.year) : "—";
-    preview.rom.textContent = [g.romFileName, g.core].filter(Boolean).join(" / ") || "—";
-    preview.status.textContent = [g.genre || null, g.players ? `${g.players} players` : null, buttonsControl !== "—" ? buttonsControl : null].filter(Boolean).join(" • ") || g.status || "—";
-    preview.logo.textContent = initials(g.title);
-    preview.sub.textContent = dev !== "—" ? dev : "Arcade";
-    preview.bg.style.background = colorFor(g.id || g.title);
-    const img = g.image || (g.id ? `https://adb.arcadeitalia.net/media/mame/machines/${encodeURIComponent(g.id)}/ingame` : "");
-    setPreviewImage(img, g.title);
-    const sourceHint = g.romUrl ? "configured web source" : `./roms/${g.romFileName || "<rom>.zip"}`;
-    preview.note.textContent = `Selected: ${g.title}. Play will try the ${sourceHint} first, or you can pick a local ROM file. No ROM is bundled in this repo.`;
-  }
-
-  function applyFilter() {
-    const q = searchInput.value.trim().toLowerCase();
-    const all = Catalog.getAll();
-    const filtered = all.filter((g) => {
-      if (!q) return true;
-      const hay = [g.title, g.manufacturer, g.id, String(g.year || ""), ...(g.tags||[])].join(" ").toLowerCase();
-      return hay.includes(q);
-    });
-    const MAX = 250;
-    const capped = !q && filtered.length > MAX;
-    items = capped ? filtered.slice(0, MAX) : filtered;
-    selectedIndex = 0;
-    renderWheel();
-    renderPreview(getSelected());
-    if (capped) countEl.textContent = `${items.length} shown (${filtered.length} total — type to search)`;
-  }
-
-  function moveSelection(delta) {
-    if (!items.length) return;
-    selectedIndex = (selectedIndex + delta + items.length) % items.length;
-    renderWheel();
-    renderPreview(getSelected());
-  }
-
-  function moveSelectionClamped(delta) {
-    if (!items.length) return;
-    const next = Math.max(0, Math.min(items.length - 1, selectedIndex + delta));
-    if (next === selectedIndex) return;
-    selectedIndex = next;
-    renderWheel();
-    renderPreview(getSelected());
-  }
-
-  function launchSelected(file) {
-    const g = getSelected();
-    if (!g || !file) return;
-    Player.launch(g, file);
-  }
-
-  async function tryAutoPlay() {
-    const g = getSelected();
-    if (!g) return;
-    const name = (g.romFileName || `${g.id}.zip`).trim();
-    const localUrl = `./roms/${encodeURIComponent(name)}`;
+    const { info } = prepared;
+    const launchGame = prepared.game;
 
     // Web ROM source (same pattern as the original SF2 page): pass URL directly to EmulatorJS.
     if (g.romUrl) {
-      statusEl.textContent = `Loading ${g.title}…`;
-      Player.launch(g, g.romUrl);
+      statusEl.textContent = `Loading ${title}…`;
+      Player.launch(launchGame, g.romUrl);
       return;
     }
 
-    // Local ROM file (user-supplied, served from ./roms/): check then load.
-    statusEl.textContent = `Looking for local ROM (${name})…`;
-    try {
-      const res = await fetch(localUrl, { method: "HEAD", cache: "no-store" });
-      if (res.ok) {
-        statusEl.textContent = `Loading ROM: ${localUrl}`;
-        Player.launch(g, localUrl);
-        return;
-      }
-      if (res.status === 405 || res.status === 501) {
-        const res2 = await fetch(localUrl, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
-        if (res2.ok || res2.status === 206) {
+    // Local ROM file (user-supplied, served from the platform's configured ROM dirs): check then load.
+    statusEl.textContent = `Looking for local ROM (${info.romFileName})…`;
+    for (const localUrl of info.localUrls) {
+      try {
+        const res = await fetch(localUrl, { method: "HEAD", cache: "no-store" });
+        if (res.ok) {
           statusEl.textContent = `Loading ROM: ${localUrl}`;
-          Player.launch(g, localUrl);
+          Player.launch(launchGame, localUrl);
           return;
         }
+        if (res.status === 405 || res.status === 501) {
+          const res2 = await fetch(localUrl, { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } });
+          if (res2.ok || res2.status === 206) {
+            statusEl.textContent = `Loading ROM: ${localUrl}`;
+            Player.launch(launchGame, localUrl);
+            return;
+          }
+        }
+      } catch (_) {
+        // ignore and try the next local URL
       }
-    } catch (_) {
-      // ignore and fall back
     }
 
-    statusEl.textContent = `No local ROM found at ${localUrl}. Choose your own ${name} file.`;
-    playInput.click();
+    statusEl.textContent = `No local ROM found at ${info.localUrls.join(" or ")}. Choose your own ${info.romFileName} file.`;
+    if (playInput && !playInput.disabled) playInput.click();
   }
 
   function getActivePresetName() {
@@ -258,37 +518,26 @@
   }
 
   function bindInput() {
-    searchInput.addEventListener("input", applyFilter);
+    searchInput.addEventListener("input", () => {
+      if (controller) controller.setSearch(searchInput.value);
+    });
 
-    $("#play-btn").addEventListener("click", tryAutoPlay);
+    playBtn.addEventListener("click", () => { tryAutoPlay(); });
 
     playInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
-      if (file) launchSelected(file);
+      if (!playInput.disabled && file) launchSelected(file);
       playInput.value = "";
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (!$("#help-panel").hidden || !$("#testpad-panel").hidden) return;
-      if (!$("#player-view").hidden) return;
-      const preset = getActivePresetName();
-      const isWasd = preset === "keyboard-wasd";
-      const isArrows = preset === "keyboard-arrows" || preset === "keyboard-default" || preset === "gamepad";
-
-      const down = e.key === "ArrowDown" || (isWasd && (e.code === "KeyS" || e.key.toLowerCase() === "s"));
-      const up = e.key === "ArrowUp" || (isWasd && (e.code === "KeyW" || e.key.toLowerCase() === "w"));
-      const launch = e.key === "Enter" && document.activeElement !== searchInput;
-
-      if (down) { e.preventDefault(); moveSelection(1); }
-      else if (up) { e.preventDefault(); moveSelection(-1); }
-      else if (launch) {
-        const g = getSelected();
-        if (g) { e.preventDefault(); tryAutoPlay(); }
-      } else if (isWasd && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== searchInput) {
-        // Convenience: allow W/S navigation only; ignore other keys so typing in search still works.
-        void isArrows;
-      }
-    });
+    if (pickLabel) {
+      pickLabel.addEventListener("click", (event) => {
+        if (playInput && playInput.disabled) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      });
+    }
   }
 
   function bindHelp() {
@@ -390,13 +639,19 @@
           refRow("Coin / Start", keycaps([{ key: "5", label: "5" }, { key: "1", label: "1" }])),
         ];
         const launcher = [
-          refRow("Browse", keycaps([
+          refRow("Move", keycaps([
             { label: "D-Pad ↑↓", pad: "dpad" },
             { label: "Left Stick", pad: "stick" },
           ])),
-          refRow("Launch", keycaps([
+          refRow("Hop", keycaps([
+            { label: "D-Pad ←→", pad: "dpad" },
+            { label: "Left Stick", pad: "stick" },
+          ])),
+          refRow("Open/Play", keycaps([
             { label: "A", pad: "a" }, { label: "Start", pad: "start" },
           ])),
+          refRow("Back", keycaps([{ label: "B", pad: "b" }])),
+          refRow("Search", keycaps([{ label: "Right Bumper (RB)", pad: "r1" }])),
         ];
         referenceEl.innerHTML = refGroup("In game", inGame)
           + refGroup("Keyboard fallback", fallback)
@@ -411,11 +666,19 @@
         refRow("Start", keycaps([{ key: "1", label: "1" }])),
       ];
       const launcher = [
-        refRow("Browse", keycaps([
-          { key: "up arrow", label: "↑" },
-          { key: "down arrow", label: "↓" },
+        refRow("Move", keycaps([
+          { key: "up arrow", label: "↑/↓", title: "Arrow Up / Arrow Down" },
+        ]) + `<span class="muted">or</span>` + keycaps([
+          { key: "w", label: "W/S", title: "W / S" },
         ])),
-        refRow("Launch", keycaps([{ key: "enter", label: "Enter" }])),
+        refRow("Hop", keycaps([
+          { key: "left arrow", label: "←/→", title: "Arrow Left / Arrow Right" },
+        ]) + `<span class="muted">or</span>` + keycaps([
+          { key: "a", label: "A/D", title: "A / D" },
+        ])),
+        refRow("Open/Play", keycaps([{ key: "enter", label: "Enter" }])),
+        refRow("Back", keycaps([{ key: "escape", label: "Esc" }])),
+        refRow("Search", keycaps([{ key: "f1", label: "F1" }])),
       ];
       referenceEl.innerHTML = refGroup("In game", inGame) + refGroup("Launcher", launcher);
     }
@@ -782,71 +1045,6 @@
     });
   }
 
-  function bindLauncherGamepad() {
-    // Allow navigating the game wheel with a gamepad (Steam Deck / Xbox / etc).
-    // D-pad up/down or left stick up/down moves selection; A or Start launches.
-    let heldDir = 0;
-    let nextRepeat = 0;
-    let prevA = false;
-    let prevStart = false;
-    let suppressLaunch = false;
-    const REPEAT_DELAY = 320;
-    const REPEAT_RATE = 110;
-    const DEADZONE = 0.55;
-
-    function poll() {
-      requestAnimationFrame(poll);
-      const launcherHidden = $("#launcher").hidden;
-      const playerVisible = !$("#player-view").hidden;
-      const modalOpen = !$("#help-panel").hidden || !$("#testpad-panel").hidden;
-      if (launcherHidden || playerVisible || modalOpen) {
-        heldDir = 0; prevA = false; prevStart = false;
-        suppressLaunch = true;
-        return;
-      }
-      const gp = getPad();
-      if (!gp) { heldDir = 0; return; }
-
-      const up = !!(gp.buttons[12] && gp.buttons[12].pressed) || (gp.axes[1] || 0) < -DEADZONE;
-      const down = !!(gp.buttons[13] && gp.buttons[13].pressed) || (gp.axes[1] || 0) > DEADZONE;
-      const dir = up && !down ? -1 : down && !up ? 1 : 0;
-      const now = performance.now();
-
-      if (dir !== 0) {
-        if (dir !== heldDir) {
-          moveSelection(dir);
-          heldDir = dir;
-          nextRepeat = now + REPEAT_DELAY;
-        } else if (now >= nextRepeat) {
-          moveSelection(dir);
-          nextRepeat = now + REPEAT_RATE;
-        }
-      } else {
-        heldDir = 0;
-      }
-
-      // A (0) or Start (9) launches the selected game.
-      const a = !!(gp.buttons[0] && gp.buttons[0].pressed);
-      const start = !!(gp.buttons[9] && gp.buttons[9].pressed);
-      if (suppressLaunch) {
-        // Closing a modal while A/Start is held must not instantly launch a game.
-        if (!a && !start) suppressLaunch = false;
-        prevA = a;
-        prevStart = start;
-        return;
-      }
-      if ((a && !prevA) || (start && !prevStart)) {
-        // Only trigger when the action is a fresh press.
-        const active = document.activeElement;
-        const typing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable);
-        if (!typing) tryAutoPlay();
-      }
-      prevA = a;
-      prevStart = start;
-    }
-    requestAnimationFrame(poll);
-  }
-
   function bindPWA() {
     let deferred = null;
     const btn = $("#install-btn");
@@ -855,21 +1053,64 @@
     if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
   }
 
+  function isMenuBlocked() {
+    const playerView = $("#player-view");
+    const launcher = $("#launcher");
+    const helpPanel = $("#help-panel");
+    const testpadPanel = $("#testpad-panel");
+    if (playerView && !playerView.hidden) return true;
+    if (launcher && launcher.hidden) return true;
+    if (helpPanel && !helpPanel.hidden) return true;
+    if (testpadPanel && !testpadPanel.hidden) return true;
+    return false;
+  }
+
   async function init() {
+    setGameActionsEnabled(false);
     bindInput();
     bindHelp();
     bindTestpad();
-    bindLauncherGamepad();
     bindPWA();
     try {
       await Catalog.load();
-      applyFilter();
-      statusEl.textContent = "Catalog loaded. Select a game and press Play (auto-loads ./roms/<rom>.zip when present) or pick a ROM file.";
+      registry = window.PlatformRegistry.getCurrent();
+      if (!registry) throw new Error("Platform registry is unavailable");
+      const model = MenuModel.buildMenu({ entries: Catalog.getAll(), registry });
+      const store = MenuStore.createStore(MenuStore.getDefaultStorage());
+      wheelView = WheelView.createWheelView({
+        stage: wheelEl,
+        onSelect: (key) => controller.selectKey(key),
+        onActivate: () => controller.activate(),
+        onStep: (delta) => controller.moveBy(delta),
+      });
+      controller = MenuController.createMenuController({
+        model,
+        store,
+        onChange: (snapshot) => {
+          currentSnapshot = snapshot;
+          renderMenu(snapshot);
+        },
+        onLaunch: (game) => tryAutoPlay(game),
+        onSearchChange: (value) => {
+          if (searchInput.value !== value) searchInput.value = value;
+        },
+      });
+      currentSnapshot = controller.getSnapshot();
+      renderMenu(currentSnapshot);
+      menuInput = MenuInput.createMenuInput({
+        controller,
+        searchInput,
+        focusTarget: () => wheelView.focus(),
+        isBlocked: isMenuBlocked,
+      });
+      statusEl.textContent = "Catalog loaded. ↑/↓ move · ←/→ hop · Enter open/play · Esc back · F1 search. Play tries ./roms/<rom>.zip when present or pick a ROM file.";
     } catch (e) {
       statusEl.textContent = `Catalog load failed: ${e.message || e}`;
       console.error(e);
     }
   }
+
+  setGameActionsEnabled(false);
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
