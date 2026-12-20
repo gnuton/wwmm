@@ -1143,7 +1143,7 @@
         try {
           const state = window.Player && typeof window.Player.getState === "function" ? window.Player.getState() : null;
           const activeGame = state && state.activeGame ? state.activeGame : null;
-          gameKey = (activeGame && (activeGame.gameKey || activeGame.id)) || "";
+          gameKey = activeGame ? gameKeyFor(activeGame) : "";
         } catch (_) { /* ignore */ }
         if (!gameKey) {
           const g = getSelectedGame();
@@ -1156,6 +1156,20 @@
         let resetCount = 0;
         try {
           const storage = getStorage();
+          const controlsApi = window.WWWMAMEControls;
+          const presetName = controlsApi && typeof controlsApi.readStoredPreset === "function"
+            ? controlsApi.readStoredPreset(storage)
+            : "gamepad";
+          let mappingClass = "fbneo-generic";
+          try {
+            const entry = window.GameControls && typeof window.GameControls.getEntry === "function"
+              ? window.GameControls.getEntry(String(gameKey).split(":").pop())
+              : null;
+            if (entry && entry.mappingClass) mappingClass = entry.mappingClass;
+          } catch (_) { /* default mapping class */ }
+          const defaultControls = controlsApi && typeof controlsApi.getControlsForPreset === "function"
+            ? controlsApi.getControlsForPreset(presetName, mappingClass)
+            : { 0: {}, 1: {}, 2: {}, 3: {} };
           if (storage && typeof storage.length === "number" && typeof storage.key === "function") {
             const keys = [];
             for (let i = 0; i < storage.length; i += 1) {
@@ -1168,8 +1182,9 @@
                 const raw = storage.getItem(k);
                 const parsed = raw ? JSON.parse(raw) : null;
                 if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "controlSettings" in parsed) {
-                  // Keep per-game settings/cheats; only clear control remaps.
-                  delete parsed.controlSettings;
+                  // EmulatorJS requires controlSettings to be an Object on load;
+                  // restore preset defaults while keeping settings/cheats.
+                  parsed.controlSettings = JSON.parse(JSON.stringify(defaultControls));
                   storage.setItem(k, JSON.stringify(parsed));
                   handled = true;
                 }

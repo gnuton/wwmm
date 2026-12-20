@@ -1116,6 +1116,10 @@ function createHarness(options = {}) {
   let sev = dispatchSearch({ keyCode: 40 });
   assert.equal(sev.prevented, 1);
   assert.deepEqual(hSearch.controller.calls, [["move", 1]]);
+  // Rapid remote repeat in search is throttled too.
+  const searchRepeat = dispatchSearch({ keyCode: 40, repeat: true });
+  assert.equal(searchRepeat.prevented, 1);
+  assert.deepEqual(hSearch.controller.calls, [["move", 1]]);
   sev = dispatchSearch({ keyCode: 13 });
   assert.equal(sev.prevented, 1);
   assert.deepEqual(hSearch.controller.calls, [["move", 1], ["activate"]]);

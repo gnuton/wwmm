@@ -530,6 +530,14 @@
 
       if (key === "ArrowUp" || key === "ArrowDown") {
         if (event.shiftKey) return;
+        if (remote && event.repeat) {
+          const now = clockNow();
+          if (now - lastRemoteNavAt < REMOTE_REPEAT_MIN_MS) {
+            preventDefault(event);
+            return;
+          }
+          lastRemoteNavAt = now;
+        }
         preventDefault(event);
         callController("move", key === "ArrowUp" ? -1 : 1);
         return;

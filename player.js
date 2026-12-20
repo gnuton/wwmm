@@ -505,8 +505,10 @@
       defaultOptions[LOCK_MOUSE_OPTION] = "enabled";
     }
     if (touchPreset) {
-      // Hide EmulatorJS's floating menu button on touch (empty-zone bug #1221).
+      // Hide EmulatorJS's floating menu button on touch (empty-zone bug #1221)
+      // and enable the virtual gamepad on both stable and nightly builds.
       defaultOptions["menu-bar-button"] = "hidden";
+      defaultOptions["virtual-gamepad"] = "enabled";
     }
     showControlsCard("loading", "Loading emulator and ROM…");
 
@@ -526,7 +528,8 @@
     try {
       if (touchPreset) {
         window.EJS_VirtualGamepadSettings = touchPreset.settings;
-        window.EJS_browserMode = "mobile";
+        // 1 = force mobile mode (stable 4.2.3 ignores string values; nightly accepts both).
+        window.EJS_browserMode = 1;
       } else {
         delete window.EJS_VirtualGamepadSettings;
         delete window.EJS_browserMode;
@@ -545,6 +548,16 @@
       el.hud.hidden = false;
       el.coinHint.hidden = false;
       coinTimer = window.setTimeout(() => el.coinHint.classList.add("is-hidden"), 25000);
+      // Stable EmulatorJS only auto-shows the virtual pad after a real touch
+      // on its start button; with startOnLoaded we force it visible here.
+      if (window.EJS_wwwmameTouchPreset) {
+        try {
+          const emu = window.EJS_emulator;
+          if (emu && emu.frontend && typeof emu.frontend.toggleVirtualGamepad === "function") {
+            emu.frontend.toggleVirtualGamepad(true);
+          }
+        } catch (_) { /* ignore */ }
+      }
       // A Controls/Test Pad overlay may have been opened while the ROM was loading.
       if (overlayPauseReasons.size > 0) {
         const emu = window.EJS_emulator;
