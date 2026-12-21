@@ -1871,7 +1871,10 @@
         return;
       }
 
-      lastFocused = document.activeElement;
+      const returnFocus = fromPlayer && o.returnFocus && typeof o.returnFocus.focus === "function"
+        ? o.returnFocus
+        : null;
+      lastFocused = returnFocus || document.activeElement;
       settingsView.hidden = false;
 
       if (launcher) {
@@ -1926,8 +1929,14 @@
         }
       }
 
-      const target = lastFocused;
+      let target = lastFocused;
       lastFocused = null;
+      // On compact touch HUDs the menu panel closes after choosing Settings;
+      // fall back to the menu toggle instead of focusing a hidden button.
+      if (target && typeof target.getClientRects === "function" && target.getClientRects().length === 0) {
+        const toggle = document.getElementById("player-hud-toggle");
+        if (toggle && typeof toggle.getClientRects === "function" && toggle.getClientRects().length > 0) target = toggle;
+      }
       if (target && (target.isConnected === undefined || target.isConnected) && typeof target.focus === "function") {
         try { target.focus({ preventScroll: true }); } catch (_) {
           try { target.focus(); } catch (_) { /* ignore */ }
@@ -1996,10 +2005,10 @@
     if (settingsBtn) settingsBtn.addEventListener("click", () => openSettings({}));
     if (settingsBackBtn) settingsBackBtn.addEventListener("click", closeSettings);
     if (playerControlsBtn) {
-      playerControlsBtn.addEventListener("click", () => openSettings({ section: "controls", fromPlayer: true }));
+      playerControlsBtn.addEventListener("click", () => openSettings({ section: "controls", fromPlayer: true, returnFocus: playerControlsBtn }));
     }
     if (playerTestpadBtn) {
-      playerTestpadBtn.addEventListener("click", () => openSettings({ section: "testpad", fromPlayer: true }));
+      playerTestpadBtn.addEventListener("click", () => openSettings({ section: "testpad", fromPlayer: true, returnFocus: playerTestpadBtn }));
     }
   }
 

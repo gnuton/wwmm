@@ -346,17 +346,23 @@
   <section id="player-view" class="player-view" hidden aria-label="Game player">
     <div id="game" class="game-host" aria-label="Emulator"></div>
     <div id="player-hud" class="player-hud" hidden>
-      <div class="player-hud-left">
-        <button class="hud-btn" id="back-btn" type="button">← Library</button>
-        <div class="now-playing"><span class="now-playing-label">Now playing</span><strong id="now-playing-title">—</strong></div>
-      </div>
-      <div class="player-hud-right">
-        <button class="hud-btn" id="player-game-controls-btn" type="button">Game Controls</button>
-        <button class="hud-btn" id="player-testpad-btn" type="button">Test Pad</button>
-        <button class="hud-btn" id="player-controls-btn" type="button">Controls</button>
-        <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
+      <button class="hud-btn player-hud-toggle" id="player-hud-toggle" type="button" aria-expanded="false" aria-controls="player-hud-panel" aria-label="Game menu">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="player-hud-panel" id="player-hud-panel">
+        <div class="player-hud-left">
+          <button class="hud-btn" id="back-btn" type="button">← Library</button>
+          <div class="now-playing"><span class="now-playing-label">Now playing</span><strong id="now-playing-title">—</strong></div>
+        </div>
+        <div class="player-hud-right">
+          <button class="hud-btn" id="player-game-controls-btn" type="button">Game Controls</button>
+          <button class="hud-btn" id="player-testpad-btn" type="button">Test Pad</button>
+          <button class="hud-btn" id="player-controls-btn" type="button">Controls</button>
+          <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
+        </div>
       </div>
     </div>
+    <div id="player-hud-scrim" class="player-hud-scrim" hidden aria-hidden="true"></div>
     <div id="coin-hint" class="coin-hint" hidden><span id="coin-hint-text"><kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start</span></div>
 
     <div id="game-controls-overlay" class="gc-overlay" hidden aria-label="Game controls">
