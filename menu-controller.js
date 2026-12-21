@@ -47,6 +47,8 @@
     let searchTotal = 0;
     let searchTruncated = false;
     let transition = "init";
+    let direction = 0;
+    let startEffect = null;
 
     function getWheel(path) {
       if (typeof path !== "string" || path === "") return null;
@@ -234,6 +236,29 @@
       }
 
       for (const entry of stack) delete entry.explicit;
+
+      if (!savedRootEntry && opts.startSinglePlatform === true && stack.length === 1) {
+        const platformItems = wheelItems(rootWheel).filter((item) => {
+          if (!item || item.kind !== "category" || typeof item.targetPath !== "string") return false;
+          const targetWheel = getWheel(item.targetPath);
+          return !!(targetWheel && targetWheel.level === "letter");
+        });
+        if (platformItems.length === 1) {
+          const platformItem = platformItems[0];
+          const targetWheel = getWheel(platformItem.targetPath);
+          const landingKey = targetWheel
+            ? (isValidKey(targetWheel, "A") ? "A" : firstKey(targetWheel))
+            : null;
+          if (landingKey !== null) {
+            stack[0].key = platformItem.key;
+            setSelected(ROOT_PATH, platformItem.key);
+            stack.push({ path: platformItem.targetPath, key: landingKey });
+            setSelected(platformItem.targetPath, landingKey);
+            persist();
+            startEffect = "letter-intro";
+          }
+        }
+      }
     }
 
     function buildRecord() {
@@ -291,6 +316,8 @@
       const visibleLevel = wheel && typeof wheel.level === "string" ? wheel.level : "platform";
       return {
         transition,
+        direction,
+        startEffect,
         wheel,
         wheelPath: visiblePath,
         level: visibleLevel,
@@ -310,8 +337,10 @@
       };
     }
 
-    function emit(nextTransition) {
+    function emit(nextTransition, nextDirection) {
       transition = nextTransition;
+      direction = nextDirection === 1 ? 1 : (nextDirection === -1 ? -1 : 0);
+      startEffect = null;
       if (onChange) onChange(getSnapshot());
     }
 
@@ -339,14 +368,14 @@
       if (nextIndex === currentIndex) return false;
       const nextItem = items[nextIndex];
       if (!nextItem || typeof nextItem.key !== "string") return false;
-      return applySelection(nextItem.key, pageStep ? "hop" : "move");
+      return applySelection(nextItem.key, pageStep ? "hop" : "move", delta > 0 ? 1 : -1);
     }
 
-    function applySelection(key, nextTransition) {
+    function applySelection(key, nextTransition, nextDirection) {
       if (isSearching()) {
         if (searchSelectedKey === key) return false;
         searchSelectedKey = key;
-        emit(nextTransition);
+        emit(nextTransition, nextDirection);
         return true;
       }
       const entry = currentEntry();
@@ -355,7 +384,7 @@
       entry.key = key;
       setSelected(entry.path, key);
       persist();
-      emit(nextTransition);
+      emit(nextTransition, nextDirection);
       return true;
     }
 
@@ -367,11 +396,26 @@
       return moveVisible(steps, false);
     }
 
-    function selectKey(key) {
+    function selectKey(key, preferredDirection) {
       const wheel = visibleWheel();
       if (!wheel || typeof key !== "string") return false;
-      if (indexOfKey(wheel, key) < 0) return false;
-      return applySelection(key, "move");
+      const items = wheelItems(wheel);
+      const targetIndex = indexOfKey(wheel, key);
+      if (targetIndex < 0) return false;
+      const currentIndex = Math.max(0, indexOfKey(wheel, visibleSelectedKey()));
+      const length = items.length;
+      const preferred = preferredDirection === 1 || preferredDirection === -1 ? preferredDirection : 0;
+      let keyDirection = 0;
+      if (preferred !== 0 && length > 1 && targetIndex !== currentIndex) {
+        const expected = items[wrapIndex(currentIndex, preferred, length)];
+        if (expected && expected.key === key) keyDirection = preferred;
+      }
+      if (keyDirection === 0) {
+        const forward = (targetIndex - currentIndex + length) % length;
+        const backward = (currentIndex - targetIndex + length) % length;
+        keyDirection = forward <= backward ? 1 : -1;
+      }
+      return applySelection(key, "move", keyDirection);
     }
 
     function hop(direction) {
@@ -419,7 +463,7 @@
         stack[stack.length - 1] = { path: targetWheel.path, key: targetKey };
         setSelected(targetWheel.path, targetKey);
         persist();
-        emit("lateral");
+        emit("lateral", sign);
         return true;
       }
 
@@ -453,7 +497,7 @@
           && !oldTruncated;
         if (same) return false;
         clearSearchState(raw);
-        emit("search-exit");
+        emit("search-exit", 0);
         return true;
       }
 
@@ -520,7 +564,7 @@
       searchSelectedKey = nextSelectedKey;
       searchTotal = nextTotal;
       searchTruncated = nextTruncated;
-      emit("search");
+      emit("search", 0);
       return true;
     }
 
@@ -584,7 +628,7 @@
         clearSearchState("");
         if (oldQuery !== "" && onSearchChange) onSearchChange("");
         persist();
-        emit("launch");
+        emit("launch", 0);
         return game;
       }
 
@@ -612,7 +656,7 @@
         || stackChanged;
 
       persist();
-      if (stateChanged) emit("launch");
+      if (stateChanged) emit("launch", 0);
       return game;
     }
 
@@ -643,7 +687,7 @@
         stack.push({ path: item.targetPath, key: childKey });
         setSelected(item.targetPath, childKey);
         persist();
-        emit("push");
+        emit("push", 1);
         return { activated: true, kind: "category", item };
       }
 
@@ -660,7 +704,7 @@
       if (isSearching() || query !== "") {
         clearSearchState("");
         if (onSearchChange) onSearchChange("");
-        emit("search-exit");
+        emit("search-exit", 0);
         return "search";
       }
       if (stack.length > 1) {
@@ -669,7 +713,7 @@
         const entry = currentEntry();
         if (entry) setSelected(entry.path, entry.key);
         persist();
-        emit("pop");
+        emit("pop", -1);
         return "pop";
       }
       return "root";
@@ -702,8 +746,14 @@
       }
       normalizeCurrentEntry();
       persist();
-      if (hadSearch || hadSearchResults || truncated) emit("pop");
+      if (hadSearch || hadSearchResults || truncated) emit("pop", -1);
       return true;
+    }
+
+    function consumeStartEffect() {
+      const effect = startEffect;
+      startEffect = null;
+      return effect;
     }
 
     function getModel() {
@@ -727,7 +777,7 @@
       }
       if (changed) {
         persist();
-        emit("refresh");
+        emit("refresh", 0);
       }
       return changed;
     }
@@ -745,6 +795,7 @@
       setSearch,
       goTo,
       getSnapshot,
+      consumeStartEffect,
       getModel,
       persist,
       refresh,

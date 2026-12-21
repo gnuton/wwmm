@@ -305,6 +305,7 @@ function makeController(options = {}) {
     store,
     hopPage: options.hopPage,
     searchLimit: options.searchLimit,
+    startSinglePlatform: options.startSinglePlatform,
     onChange(snapshot) {
       changes.push(snapshot);
       if (options.onChange) options.onChange(snapshot);
@@ -1504,6 +1505,174 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.equal(snap.wheelPath, "/");
   assert.equal(snap.selectedKey, "sega");
   assert.ok(snap.selectedItem);
+}
+
+// 13. Direction metadata for navigation, wraps, search and refresh.
+{
+  const h = makeController();
+  assert.equal(h.controller.getSnapshot().direction, 0);
+  assert.equal(h.controller.move(1), true);
+  assert.equal(h.changes.at(-1).direction, 1);
+  assert.equal(h.controller.move(-1), true);
+  assert.equal(h.changes.at(-1).direction, -1);
+  assert.equal(h.controller.move(-1), true, "wrap from first to last follows action direction");
+  assert.equal(h.changes.at(-1).direction, -1);
+  assert.equal(h.changes.at(-1).selectedIndex, 4);
+  assert.equal(h.controller.move(1), true, "wrap from last to first follows action direction");
+  assert.equal(h.changes.at(-1).direction, 1);
+  assert.equal(h.changes.at(-1).selectedIndex, 0);
+  assert.equal(h.controller.selectKey("gb"), true);
+  assert.equal(h.changes.at(-1).direction, 1);
+  assert.equal(h.controller.selectKey("sega"), true);
+  assert.equal(h.changes.at(-1).direction, -1);
+  const hh = makeController({ hopPage: 2 });
+  assert.equal(hh.controller.hop(1), true);
+  assert.equal(hh.changes.at(-1).direction, 1);
+  assert.equal(hh.changes.at(-1).transition, "hop");
+  assert.equal(hh.controller.hop(-1), true);
+  assert.equal(hh.changes.at(-1).direction, -1);
+  assert.equal(h.controller.activate().kind, "category");
+  assert.equal(h.changes.at(-1).direction, 1);
+  assert.equal(h.changes.at(-1).transition, "push");
+  assert.equal(h.controller.back(), "pop");
+  assert.equal(h.changes.at(-1).direction, -1);
+  assert.equal(h.controller.setSearch("contra"), true);
+  assert.equal(h.changes.at(-1).direction, 0);
+  assert.equal(h.changes.at(-1).transition, "search");
+  assert.equal(h.controller.move(1), true);
+  assert.equal(h.changes.at(-1).direction, 1);
+  assert.equal(h.changes.at(-1).transition, "move");
+  assert.equal(h.controller.move(-1), true);
+  assert.equal(h.changes.at(-1).direction, -1);
+  assert.equal(h.controller.back(), "search");
+  assert.equal(h.changes.at(-1).direction, 0);
+  assert.equal(h.changes.at(-1).transition, "search-exit");
+}
+
+// 14. Fresh single-platform boot lands on the letter wheel at A and flags the intro.
+{
+  const singlePlatforms = {
+    schemaVersion: 1,
+    platforms: [fixturePlatforms.platforms.find((platform) => platform.id === "mame")],
+  };
+  const singleRegistry = PlatformRegistry.create(singlePlatforms);
+  const singleRaw = rawFixtureEntries
+    .filter((raw) => raw.platform === "mame")
+    .concat([
+      { id: "alpha", platform: "mame", title: "Alpha" },
+      { id: "beta", platform: "mame", title: "Beta" },
+      { id: "delta", platform: "mame", title: "Delta" },
+    ]);
+  const singleEntries = singleRaw.map((raw) => normalizeFixture(raw, singleRegistry));
+  const singleModel = MenuModel.buildMenu({ entries: singleEntries, registry: singleRegistry });
+  const h = makeController({ model: singleModel, startSinglePlatform: true });
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.level, "letter");
+  assert.equal(snap.wheelPath, "/mame");
+  assert.equal(snap.selectedKey, "A");
+  assert.equal(snap.startEffect, "letter-intro");
+  assert.equal(snap.direction, 0);
+  assert.equal(snap.stackDepth, 2);
+  assert.equal(h.changes.length, 0, "boot landing emits no action change");
+  assert.deepEqual(h.store.read().stack.map((entry) => entry.key), ["mame", "A"]);
+  assert.ok(h.storage.writes.length >= 1, "boot landing persists restored position");
+  assert.equal(h.controller.consumeStartEffect(), "letter-intro");
+  assert.equal(h.controller.consumeStartEffect(), null, "start effect is consumed once");
+  assert.equal(h.controller.getSnapshot().startEffect, null, "snapshot stops advertising consumed effect");
+
+  assert.equal(h.controller.move(1), true);
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.selectedKey, "B");
+  assert.equal(snap.direction, 1);
+  assert.equal(snap.startEffect, null);
+
+  const restored = makeController({ model: singleModel, startSinglePlatform: true, storage: h.storage });
+  snap = restored.controller.getSnapshot();
+  assert.equal(snap.level, "letter");
+  assert.equal(snap.selectedKey, "B");
+  assert.equal(snap.startEffect, null);
+}
+
+// 14b. Single-platform landing ignores favorites, works without A, and respects saved root state.
+{
+  const singlePlatforms = {
+    schemaVersion: 1,
+    platforms: [fixturePlatforms.platforms.find((platform) => platform.id === "mame")],
+  };
+  const singleRegistry = PlatformRegistry.create(singlePlatforms);
+  const raws = [
+    { id: "beta", platform: "mame", title: "Beta" },
+    { id: "gamma", platform: "mame", title: "Gamma" },
+    { id: "delta", platform: "mame", title: "Delta" },
+  ];
+  const entriesNoA = raws.map((raw) => normalizeFixture(raw, singleRegistry));
+  const noAModel = MenuModel.buildMenu({ entries: entriesNoA, registry: singleRegistry });
+  const noA = makeController({ model: noAModel, startSinglePlatform: true });
+  assert.equal(noA.controller.getSnapshot().wheelPath, "/mame");
+  assert.equal(noA.controller.getSnapshot().selectedKey, "B", "missing A falls back to first letter");
+  assert.equal(noA.controller.getSnapshot().startEffect, "letter-intro");
+
+  const withFavorites = MenuModel.buildMenu({
+    entries: entriesNoA,
+    registry: singleRegistry,
+    favorites: ["mame:beta"],
+  });
+  const fav = makeController({ model: withFavorites, startSinglePlatform: true });
+  assert.equal(fav.controller.getSnapshot().wheelPath, "/mame", "favorites root category does not block landing");
+
+  const multi = makeController({ model, startSinglePlatform: true });
+  assert.equal(multi.controller.getSnapshot().wheelPath, "/");
+  assert.equal(multi.controller.getSnapshot().startEffect, null);
+
+  const rootStorage = createMemoryStorage();
+  rootStorage.setItem(MenuStore.STORAGE_KEY, JSON.stringify({
+    version: 1,
+    stack: [{ path: "/", key: "mame" }],
+    selectedByPath: { "/": "mame" },
+  }));
+  rootStorage.writes.length = 0;
+  const savedRoot = makeController({
+    model: singleModelForRoot(),
+    store: MenuStore.createStore(rootStorage),
+    storage: rootStorage,
+    startSinglePlatform: true,
+  });
+  assert.equal(savedRoot.controller.getSnapshot().startEffect, null);
+  assert.equal(savedRoot.controller.getSnapshot().wheelPath, "/", "saved root is restored instead of auto-landing");
+  assert.equal(savedRoot.controller.getSnapshot().selectedKey, "mame");
+  assert.equal(rootStorage.writes.length, 0);
+
+  function singleModelForRoot() {
+    const singleReg = PlatformRegistry.create(singlePlatforms);
+    const singleRaw = rawFixtureEntries
+      .filter((raw) => raw.platform === "mame")
+      .concat([{ id: "alpha", platform: "mame", title: "Alpha" }]);
+    return MenuModel.buildMenu({
+      entries: singleRaw.map((raw) => normalizeFixture(raw, singleReg)),
+      registry: singleReg,
+    });
+  }
+}
+
+// 15. Two-item wheels honor preferred neighbour-click direction.
+{
+  const twoRegistry = PlatformRegistry.create({
+    schemaVersion: 1,
+    platforms: [fixturePlatforms.platforms.find((platform) => platform.id === "gb")],
+  });
+  const twoEntries = [
+    { id: "run-a", platform: "gb", title: "Run A" },
+    { id: "run-b", platform: "gb", title: "Run B" },
+  ].map((raw) => normalizeFixture(raw, twoRegistry));
+  const twoModel = MenuModel.buildMenu({ entries: twoEntries, registry: twoRegistry });
+  const h = makeController({ model: twoModel });
+  assert.equal(h.controller.activate().kind, "category");
+  assert.equal(h.controller.activate().kind, "category");
+  assert.equal(h.controller.getSnapshot().selectedKey, "gb:run-a");
+  assert.equal(h.controller.selectKey("gb:run-b", -1), true);
+  assert.equal(h.changes.at(-1).direction, -1, "prev neighbour in a two-item wheel animates as previous");
+  assert.equal(h.controller.selectKey("gb:run-a", 1), true);
+  assert.equal(h.changes.at(-1).direction, 1, "next neighbour in a two-item wheel animates as next");
 }
 
 console.log("menu-controller tests passed");

@@ -10,6 +10,32 @@
   const SWIPE_THRESHOLD_PX = 44;
   const SWIPE_MOVE_SLOP_PX = 10;
   const SUPPRESS_CLICK_MS = 400;
+  const SWIPE_COMMIT_FRACTION = 0.25;
+  const SWIPE_FLICK_VELOCITY = 0.35;
+  const SWIPE_FLICK_MIN_PX = 18;
+  const SWIPE_VELOCITY_WINDOW_MS = 80;
+
+  const MOTION = Object.freeze({
+    titleMs: 240,
+    sceneMs: 380,
+    monitorMs: 300,
+    monitorDelayMs: 40,
+    driftMs: 180,
+    driftDelayMs: 50,
+    driftPx: 10,
+    snapMinMs: 120,
+    snapMaxMs: 220,
+    commitMinMs: 120,
+    commitMaxMs: 240,
+    easeOut: "cubic-bezier(.22,.8,.25,1)",
+    easeRoll: "cubic-bezier(.2,.75,.25,1)",
+    introStepMs: 140,
+    introHoldMs: 120,
+    introSettleMs: 60,
+    introMaxMs: 580,
+    letterStepMs: 200,
+    scenePanPercent: 2.5,
+  });
 
   const TITLE_SHORT_MAX = 16;
   const TITLE_MEDIUM_MAX = 32;
@@ -223,6 +249,79 @@
   }
 
   /** Previous/next items, wrapping circularly; null neighbours for fewer than 2 items. */
+  function clampNumber(value, min, max) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  /**
+   * Visual-only intro sequence for a letter target: up to two available
+   * following alphabet letters (never wrapping through "#"), shown backwards,
+   * ending with the real target. ["A","B","C"] -> ["C","B","A"].
+   */
+  function letterIntroSequence(items, targetKey) {
+    const target = cleanText(targetKey).toUpperCase();
+    if (target === "" || !/^[A-Z]$/.test(target)) return target === "" ? [] : [target];
+    const keys = new Set();
+    for (const item of Array.isArray(items) ? items : []) {
+      const key = itemKeyString(item).toUpperCase();
+      if (/^[A-Z]$/.test(key)) keys.add(key);
+    }
+    keys.add(target);
+    const targetIndex = target.charCodeAt(0) - 65;
+    const previews = [];
+    for (let offset = 1; offset <= 2; offset += 1) {
+      const index = targetIndex + offset;
+      if (index >= 26) break;
+      const letter = String.fromCharCode(65 + index);
+      if (keys.has(letter)) previews.push(letter);
+    }
+    previews.reverse();
+    previews.push(target);
+    return previews;
+  }
+
+  /**
+   * Pure release decision shared by pointer and touch gestures.
+   * dx<0 (swipe left) means next (+1); dx>0 means previous (-1).
+   */
+  function resolveSwipeRelease(input) {
+    const raw = input && typeof input === "object" ? input : {};
+    const dx = Number.isFinite(raw.dx) ? raw.dx : 0;
+    const dy = Number.isFinite(raw.dy) ? raw.dy : 0;
+    const width = Number.isFinite(raw.width) && raw.width > 0 ? raw.width : 320;
+    const vx = Number.isFinite(raw.velocityX) ? raw.velocityX : 0;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (Math.max(absX, absY) < SWIPE_MOVE_SLOP_PX) {
+      return { axis: "none", direction: 0, commit: false, progress: 0, snap: false };
+    }
+    if (absX > absY) {
+      const progress = clampNumber(-dx / width, -1, 1);
+      const direction = progress >= 0 ? 1 : -1;
+      const threshold = Math.max(SWIPE_THRESHOLD_PX, SWIPE_COMMIT_FRACTION * width);
+      const flick = Math.abs(vx) >= SWIPE_FLICK_VELOCITY
+        && ((vx < 0 && dx < 0) || (vx > 0 && dx > 0))
+        && absX >= SWIPE_FLICK_MIN_PX;
+      const commit = absX >= threshold || flick;
+      return {
+        axis: "horizontal",
+        direction,
+        commit,
+        progress: commit ? direction : progress,
+        snap: true,
+      };
+    }
+    return {
+      axis: "vertical",
+      direction: dy < 0 ? 1 : -1,
+      commit: Math.max(absX, absY) >= SWIPE_THRESHOLD_PX,
+      progress: 0,
+      snap: false,
+    };
+  }
+
   function neighborItems(items, index) {
     if (!Array.isArray(items) || items.length < 2) return { prev: null, next: null };
     const length = items.length;
@@ -647,6 +746,7 @@
     const glyphEl = resolveElement("stage-glyph", ["glyph", "glyphEl"], ["glyph", "glyphEl", "stageGlyph"]);
     const monitorEl = resolveElement("game-monitor", ["monitor", "monitorEl", "gameMonitor"], ["monitor", "monitorEl", "gameMonitor"]);
     const gameShotEl = resolveElement("game-shot", ["gameShot", "gameShotEl", "shot", "shotEl"], ["gameShot", "gameShotEl", "shot", "shotEl"]);
+    const gameShotNextEl = resolveElement("game-shot-next", ["gameShotNext", "gameShotNextEl"], ["gameShotNext", "gameShotNextEl"]);
     const monitorCaptionEl = resolveElement("monitor-caption", ["monitorCaption", "monitorCaptionEl", "caption", "captionEl"], ["monitorCaption", "monitorCaptionEl", "caption", "captionEl"]);
     const monitorCountEl = resolveElement("monitor-count", ["monitorCount", "monitorCountEl", "countEl"], ["monitorCount", "monitorCountEl", "countEl"]);
     const hintEl = resolveElement("stage-hint", ["hint", "hintEl"], ["hint", "hintEl", "stageHint"]);
@@ -674,6 +774,7 @@
     let sceneToken = 0;
     let sceneCleanup = null;
     const preloadedSceneUrls = new Set();
+    const preloadedShotUrls = new Set();
 
     // The static HTML marks the hero layer active before the first render.
     for (const initialLayer of [sceneImgA, sceneImgB]) {
@@ -690,12 +791,34 @@
     let monitorToken = 0;
     let monitorCleanup = null;
 
-    // ---- Input state -----------------------------------------------------
+    // ---- Input / motion state -------------------------------------------
     const stageListeners = [];
     let wheelAccum = 0;
     let swipe = null;
     let suppressClick = false;
     let suppressClickTimer = null;
+    let renderedCtx = null;
+    let pendingScrubCommit = null;
+    let scrubPreview = null;
+    let scrubSnapMotion = null;
+    let titleMotion = null;
+    let titleFocusRestore = false;
+    let scrubApplying = false;
+    let letterIntroState = null;
+    let letterRollState = null;
+    let letterWrapEl = null;
+    let sceneMotion = null;
+    let sceneReleaseMotion = null;
+    let scenePreviewState = null;
+    let scenePreviewToken = 0;
+    let monitorMotion = null;
+    let monitorReleaseMotion = null;
+    let monitorPreviewState = null;
+    let monitorPreviewToken = 0;
+    let monitorFrontEl = gameShotEl || null;
+    let monitorFrontUrl = null;
+    let monitorFrontShown = false;
+    const activeMotionHandles = new Set();
 
     function focusStage() {
       if (destroyed || !stage || typeof stage.focus !== "function") return;
@@ -748,6 +871,237 @@
       return button;
     }
 
+    function motionAllowed() {
+      try {
+        const rootEl = doc && doc.documentElement;
+        if (rootEl) {
+          let value = "";
+          if (rootEl.dataset && typeof rootEl.dataset.motion === "string") value = rootEl.dataset.motion;
+          else if (typeof rootEl.getAttribute === "function") value = rootEl.getAttribute("data-motion") || "";
+          if (value === "reduce") return false;
+          if (value === "full") return true;
+        }
+        if (win && typeof win.matchMedia === "function") {
+          return !win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        }
+      } catch (error) {
+        // Fall through to allowed motion.
+      }
+      return true;
+    }
+
+    function clearMotionTimer(timer) {
+      if (timer === null || timer === undefined || !timerClear) return;
+      try {
+        timerClear(timer);
+      } catch (error) {
+        // Ignore timer cleanup errors.
+      }
+    }
+
+    function runAnimation(target, frames, options, onDone) {
+      const opts = options && typeof options === "object" ? options : {};
+      const duration = Number.isFinite(opts.duration) ? Math.max(0, opts.duration) : 0;
+      const delay = Number.isFinite(opts.delay) ? Math.max(0, opts.delay) : 0;
+      const easing = typeof opts.easing === "string" ? opts.easing : "linear";
+      let settled = false;
+      let animation = null;
+      let timer = null;
+      const handle = {
+        cancel() {
+          if (settled) return;
+          settled = true;
+          clearMotionTimer(timer);
+          activeMotionHandles.delete(handle);
+          if (animation) {
+            try { animation.cancel(); } catch (error) { /* ignore */ }
+          }
+        },
+        finish() {
+          complete(true);
+        },
+      };
+      function complete(natural) {
+        if (settled) return;
+        settled = true;
+        clearMotionTimer(timer);
+        activeMotionHandles.delete(handle);
+        if (animation) {
+          try { animation.cancel(); } catch (error) { /* ignore */ }
+        }
+        if (typeof onDone === "function") {
+          try { onDone(!!natural); } catch (error) { /* ignore animation callback errors */ }
+        }
+      }
+      if (!motionAllowed() || duration <= 0 || !target || typeof target.animate !== "function") {
+        settled = true;
+        if (typeof onDone === "function") {
+          try { onDone(true); } catch (error) { /* ignore */ }
+        }
+        return handle;
+      }
+      try {
+        animation = target.animate(frames, { duration, delay, easing, fill: "both" });
+      } catch (error) {
+        settled = true;
+        if (typeof onDone === "function") {
+          try { onDone(true); } catch (innerError) { /* ignore */ }
+        }
+        return handle;
+      }
+      activeMotionHandles.add(handle);
+      if (animation && animation.finished && typeof animation.finished.then === "function") {
+        animation.finished.then(
+          () => complete(true),
+          () => { if (!settled) complete(false); },
+        );
+      } else if (animation) {
+        try { animation.onfinish = () => complete(true); } catch (error) { /* ignore */ }
+      }
+      if (timerSet) {
+        try {
+          timer = timerSet(() => complete(true), duration + delay + 90);
+        } catch (error) {
+          timer = null;
+        }
+      }
+      return handle;
+    }
+
+    function measureHeight(element) {
+      if (!element) return 0;
+      try {
+        const rect = typeof element.getBoundingClientRect === "function" ? element.getBoundingClientRect() : null;
+        if (rect && Number.isFinite(rect.height) && rect.height > 0) return rect.height;
+      } catch (error) { /* ignore */ }
+      const value = element.offsetHeight || element.clientHeight || 0;
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+
+    function clearInlineTransform(element) {
+      if (!element || !element.style) return;
+      try {
+        element.style.transform = "";
+        if (typeof element.style.removeProperty === "function") element.style.removeProperty("transform");
+      } catch (error) { /* ignore */ }
+    }
+
+    function setInlineTransform(element, value) {
+      if (!element || !element.style) return;
+      try { element.style.transform = value; } catch (error) { /* ignore */ }
+    }
+
+    function forceStyleFlush(element) {
+      if (!element) return;
+      try { void element.offsetWidth; } catch (error) { /* ignore */ }
+      try {
+        if (win && typeof win.getComputedStyle === "function") {
+          const computed = win.getComputedStyle(element);
+          if (computed) void computed.opacity;
+        }
+      } catch (error) { /* ignore */ }
+    }
+
+    function currentTransformValue(element, fallback) {
+      if (!element) return fallback;
+      try {
+        const view = win && typeof win.getComputedStyle === "function" ? win : null;
+        if (view) {
+          const computed = view.getComputedStyle(element);
+          if (computed && computed.transform && computed.transform !== "none") return computed.transform;
+        }
+      } catch (error) { /* ignore */ }
+      try {
+        if (element.style && element.style.transform) return element.style.transform;
+      } catch (error) { /* ignore */ }
+      return fallback;
+    }
+
+    function clearAllMotion() {
+      for (const handle of Array.from(activeMotionHandles)) {
+        try { handle.cancel(); } catch (error) { /* ignore */ }
+      }
+      activeMotionHandles.clear();
+      if (titleMotion) {
+        const motion = titleMotion;
+        titleMotion = null;
+        if (motion.cancel) motion.cancel();
+      }
+      if (sceneMotion) {
+        const motion = sceneMotion;
+        sceneMotion = null;
+        if (motion.cancel) motion.cancel();
+      }
+      if (monitorMotion) {
+        const motion = monitorMotion;
+        monitorMotion = null;
+        if (motion.cancel) motion.cancel();
+      }
+      if (sceneReleaseMotion) {
+        const motion = sceneReleaseMotion;
+        sceneReleaseMotion = null;
+        if (motion.handle) {
+          try { motion.handle.cancel(); } catch (error) { /* ignore */ }
+        }
+      }
+      if (monitorReleaseMotion) {
+        const motion = monitorReleaseMotion;
+        monitorReleaseMotion = null;
+        if (motion.handle) {
+          try { motion.handle.cancel(); } catch (error) { /* ignore */ }
+        }
+      }
+      titleTrack && clearInlineTransform(titleTrack);
+      if (titleViewport && titleViewport.style) {
+        try { titleViewport.style.height = ""; } catch (error) { /* ignore */ }
+      }
+    }
+
+    // ---- Persistent title reel / monitor layers --------------------------
+    let titleViewport = null;
+    let titleTrack = null;
+    let titleSlots = null;
+    try {
+      if (doc && typeof doc.createElement === "function") {
+        titleViewport = createElement("span");
+        titleViewport.className = "title-viewport";
+        setAttributeSafe(titleViewport, "data-swipe-surface", "true");
+        titleTrack = createElement("span");
+        titleTrack.className = "title-track";
+        titleSlots = {
+          prev: createElement("span"),
+          current: createElement("span"),
+          next: createElement("span"),
+        };
+        for (const name of ["prev", "current", "next"]) {
+          titleSlots[name].className = `title-slot is-${name}`;
+          if (name !== "current") setAttributeSafe(titleSlots[name], "aria-hidden", "true");
+          titleTrack.appendChild(titleSlots[name]);
+        }
+        titleViewport.appendChild(titleTrack);
+      }
+    } catch (error) {
+      titleViewport = null;
+      titleTrack = null;
+      titleSlots = null;
+    }
+
+    for (const shotLayer of [gameShotEl, gameShotNextEl]) {
+      if (!shotLayer) continue;
+      try { shotLayer.loading = "eager"; } catch (error) { /* ignore */ }
+    }
+    if (gameShotEl && gameShotNextEl) {
+      try {
+        if (gameShotEl.parentNode && typeof gameShotEl.parentNode.insertBefore === "function"
+            && gameShotNextEl.parentNode !== gameShotEl.parentNode) {
+          const glass = gameShotEl.nextSibling || null;
+          gameShotEl.parentNode.insertBefore(gameShotNextEl, glass);
+        }
+        setHidden(gameShotNextEl, true);
+        setAttributeSafe(gameShotNextEl, "aria-hidden", "true");
+      } catch (error) { /* ignore */ }
+    }
+
     // ---- Sentence --------------------------------------------------------
 
     function appendDoneToken(parent, tokenKind, text, path, ariaLabel) {
@@ -759,6 +1113,7 @@
       if (typeof button.addEventListener === "function") {
         button.addEventListener("click", (event) => {
           if (destroyed) return;
+          finishLetterIntro();
           stopEvent(event);
           focusStage();
           if (onGoTo && typeof path === "string" && path !== "") onGoTo(path);
@@ -775,6 +1130,7 @@
       if (typeof button.addEventListener === "function") {
         button.addEventListener("click", (event) => {
           if (destroyed) return;
+          finishLetterIntro();
           stopEvent(event);
           focusStage();
           if (handler) handler();
@@ -792,7 +1148,11 @@
     }
 
     function buildSentence(ctx) {
+      letterWrapEl = null;
       if (!sentenceEl) return;
+      if (titleViewport && titleViewport.parentNode === sentenceEl) {
+        try { sentenceEl.removeChild(titleViewport); } catch (error) { /* ignore */ }
+      }
       clearElement(sentenceEl);
       const frag = typeof doc.createDocumentFragment === "function" ? doc.createDocumentFragment() : null;
       const host = frag || sentenceEl;
@@ -830,14 +1190,18 @@
           );
         }
         if (ctx.letter !== "") {
-          appendActiveToken(
-            host,
+          const wrap = makeSpan("sentence-letter-reel", "");
+          append(wrap);
+          const letterButton = appendActiveToken(
+            wrap,
             "sentence-token is-active is-letter is-glyph",
             "letter",
             ctx.letter,
             `Browse ${ctx.letter} games`,
             onActivate,
           );
+          setAttributeSafe(letterButton, "data-letter", ctx.letter);
+          letterWrapEl = wrap;
         }
       } else if (level === "game") {
         if (platformId !== "") {
@@ -861,28 +1225,22 @@
         }
         if (ctx.selectedItem) {
           appendSentenceBreak(host);
-          const title = ctx.title || "Untitled";
-          appendActiveToken(
-            host,
-            "sentence-token is-active is-title",
-            "game",
-            title,
-            `Play ${title}`,
-            onActivate,
-          );
+          if (titleViewport) {
+            append(titleViewport);
+          } else {
+            const title = ctx.title || "Untitled";
+            appendActiveToken(host, "sentence-token is-active is-title", "game", title, `Play ${title}`, onActivate);
+          }
         }
       } else if (level === "search") {
         appendSentenceBreak(host);
         if (ctx.items.length > 0 && ctx.selectedItem) {
-          const title = ctx.title || "Untitled";
-          appendActiveToken(
-            host,
-            "sentence-token is-active is-title",
-            "game",
-            title,
-            `Play ${title}`,
-            onActivate,
-          );
+          if (titleViewport) {
+            append(titleViewport);
+          } else {
+            const title = ctx.title || "Untitled";
+            appendActiveToken(host, "sentence-token is-active is-title", "game", title, `Play ${title}`, onActivate);
+          }
         } else {
           const empty = makeSpan("sentence-token is-empty", "No matches");
           setAttributeSafe(empty, "aria-hidden", "false");
@@ -891,6 +1249,244 @@
       }
 
       if (frag) sentenceEl.appendChild(frag);
+    }
+
+    // ---- Title reel ------------------------------------------------------
+
+    function titleContext(ctx) {
+      return !!(ctx && ctx.selectedIsGame && (ctx.level === "game" || ctx.level === "search"));
+    }
+
+    function titleTextForCtx(ctx) {
+      return cleanText(ctx && ctx.title) || "Untitled";
+    }
+
+    function resetTitleViewportVisuals() {
+      if (titleTrack) clearInlineTransform(titleTrack);
+      if (titleViewport && titleViewport.style) {
+        try { titleViewport.style.height = ""; } catch (error) { /* ignore */ }
+      }
+      if (titleViewport) setAttributeSafe(titleViewport, "aria-busy", "false");
+    }
+
+    function createTitleButton(text) {
+      const button = makeButton("sentence-token is-active is-title", text);
+      setAttributeSafe(button, "data-token", "game");
+      setAttributeSafe(button, "aria-label", `Play ${text}`);
+      setAttributeSafe(button, "title", `Play ${text}`);
+      if (typeof button.addEventListener === "function") {
+        button.addEventListener("click", (event) => {
+          if (destroyed) return;
+          finishLetterIntro();
+          stopEvent(event);
+          focusStage();
+          if (onActivate) onActivate();
+        });
+      }
+      return button;
+    }
+
+    function createTitlePreview(text) {
+      const preview = makeSpan("sentence-token is-active is-title title-preview", text);
+      setAttributeSafe(preview, "aria-hidden", "true");
+      try { preview.inert = true; } catch (error) { /* ignore */ }
+      return preview;
+    }
+
+    function setTitleSlot(slot, content, hidden) {
+      if (!slot) return;
+      clearElement(slot);
+      setHidden(slot, !!hidden);
+      if (content) slot.appendChild(content);
+    }
+
+    function elementContainsNode(parent, node) {
+      let current = node;
+      while (current) {
+        if (current === parent) return true;
+        current = current.parentNode || current.parentElement || null;
+      }
+      return false;
+    }
+
+    function titleCurrentHasFocus() {
+      if (!titleSlots || !titleSlots.current || !doc) return false;
+      const active = doc.activeElement;
+      if (!active) return false;
+      return elementContainsNode(titleSlots.current, active);
+    }
+
+    function focusTitleButton(button) {
+      if (!button || typeof button.focus !== "function") return;
+      try {
+        button.focus({ preventScroll: true });
+      } catch (error) {
+        try { button.focus(); } catch (innerError) { /* ignore */ }
+      }
+    }
+
+    function shouldRestoreTitleFocus() {
+      if (!titleFocusRestore || !doc) return false;
+      const active = doc.activeElement;
+      if (!active || active === doc.body) return true;
+      return titleCurrentHasFocus();
+    }
+
+    function populateTitleRest(ctx, suppressFocusRestore) {
+      if (!titleSlots || !titleViewport) return;
+      if (!titleContext(ctx)) {
+        titleFocusRestore = false;
+        resetTitleViewportVisuals();
+        return;
+      }
+      const restoreFocus = !suppressFocusRestore && shouldRestoreTitleFocus();
+      if (!suppressFocusRestore) titleFocusRestore = false;
+      const title = titleTextForCtx(ctx);
+      const newCurrent = createTitleButton(title);
+      setTitleSlot(titleSlots.current, newCurrent, false);
+      let prevItem = null;
+      let nextItem = null;
+      if (Array.isArray(ctx.items) && ctx.items.length > 1 && ctx.selectedIndex >= 0) {
+        const pair = neighborItems(ctx.items, ctx.selectedIndex);
+        prevItem = pair.prev;
+        nextItem = pair.next;
+      }
+      const prevText = prevItem ? (gameTitleFor(prevItem, gameFromItem(prevItem)) || "Untitled") : "";
+      const nextText = nextItem ? (gameTitleFor(nextItem, gameFromItem(nextItem)) || "Untitled") : "";
+      setTitleSlot(titleSlots.prev, createTitlePreview(prevText), !prevItem);
+      setTitleSlot(titleSlots.next, createTitlePreview(nextText), !nextItem);
+      resetTitleViewportVisuals();
+      if (restoreFocus) focusTitleButton(newCurrent);
+    }
+
+    function cancelTitleAnimation(prevCtx, preserveFocusRestore) {
+      if (titleMotion) {
+        const motion = titleMotion;
+        titleMotion = null;
+        try {
+          for (const handle of motion.handles) handle.cancel();
+        } catch (error) { /* ignore */ }
+      }
+      resetTitleViewportVisuals();
+      if (prevCtx && titleContext(prevCtx) && titleSlots) populateTitleRest(prevCtx, !!preserveFocusRestore);
+    }
+
+    function titleTransformFor(progress) {
+      return `translate3d(${(-progress * 100).toFixed(4)}%, 0, 0)`;
+    }
+
+    function transitionTitle(prevCtx, ctx, snapshot, handoff, priorTitleHeight) {
+      if (!titleSlots || !titleTrack || !titleViewport) return;
+      if (!titleContext(ctx)) {
+        titleFocusRestore = false;
+        resetTitleViewportVisuals();
+        return;
+      }
+      const transition = snapshot && snapshot.transition;
+      const rawDirection = snapshot && snapshot.direction;
+      const direction = rawDirection === 1 ? 1 : (rawDirection === -1 ? -1 : 0);
+      const slideAllowed = transition === "move" || transition === "hop" || transition === "lateral";
+      const previousTitle = titleContext(prevCtx);
+      const sameKey = previousTitle && prevCtx.selectedKey === ctx.selectedKey;
+      if (!previousTitle || sameKey || direction === 0 || !slideAllowed) {
+        populateTitleRest(ctx);
+        return;
+      }
+
+      const prevPair = neighborItems(prevCtx.items, prevCtx.selectedIndex);
+      const adjacent = direction > 0
+        ? !!(prevPair.next && prevPair.next.key === ctx.selectedKey)
+        : !!(prevPair.prev && prevPair.prev.key === ctx.selectedKey);
+      const handoffValid = !!(handoff
+        && handoff.direction === direction
+        && handoff.expectedKey === ctx.selectedKey
+        && adjacent
+        && Number.isFinite(handoff.progress));
+      const targetProgress = direction;
+      const startProgress = handoffValid ? clampNumber(handoff.progress, -1, 1) : 0;
+      const oldHeight = Number.isFinite(priorTitleHeight) && priorTitleHeight > 0
+        ? priorTitleHeight
+        : measureHeight(titleViewport);
+
+      const motion = {
+        handles: [],
+        cancel() {
+          for (const handle of motion.handles) handle.cancel();
+        },
+      };
+      titleMotion = motion;
+      setAttributeSafe(titleViewport, "aria-busy", "true");
+      resetTitleViewportVisuals();
+      setAttributeSafe(titleViewport, "aria-busy", "true");
+
+      let startP = startProgress;
+      let endP = targetProgress;
+      let targetHeight = 0;
+
+      if (adjacent) {
+        targetHeight = measureHeight(titleSlots[direction > 0 ? "next" : "prev"]);
+      } else {
+        const title = titleTextForCtx(ctx);
+        const outgoing = createTitlePreview(titleTextForCtx(prevCtx));
+        const newCurrent = createTitleButton(title);
+        const pair = neighborItems(ctx.items, ctx.selectedIndex);
+        const prevText = pair.prev ? (gameTitleFor(pair.prev, gameFromItem(pair.prev)) || "Untitled") : "";
+        const nextText = pair.next ? (gameTitleFor(pair.next, gameFromItem(pair.next)) || "Untitled") : "";
+        if (direction > 0) {
+          setTitleSlot(titleSlots.prev, outgoing, false);
+          setTitleSlot(titleSlots.current, newCurrent, false);
+          setTitleSlot(titleSlots.next, createTitlePreview(nextText), !pair.next);
+          startP = -1;
+          endP = 0;
+        } else {
+          setTitleSlot(titleSlots.prev, createTitlePreview(prevText), !pair.prev);
+          setTitleSlot(titleSlots.current, newCurrent, false);
+          setTitleSlot(titleSlots.next, outgoing, false);
+          startP = 1;
+          endP = 0;
+        }
+        targetHeight = measureHeight(titleViewport);
+      }
+
+      const animateHeight = motionAllowed()
+        && oldHeight > 0
+        && targetHeight > 0
+        && Math.abs(targetHeight - oldHeight) > 1;
+      if (animateHeight) {
+        try { titleViewport.style.height = `${oldHeight}px`; } catch (error) { /* ignore */ }
+      }
+
+      const fromTransform = titleTransformFor(startP);
+      const toTransform = titleTransformFor(endP);
+      setInlineTransform(titleTrack, fromTransform);
+
+      const remaining = Math.abs(endP - startP);
+      const duration = handoffValid
+        ? clampNumber(120 + 140 * remaining, MOTION.commitMinMs, MOTION.commitMaxMs)
+        : MOTION.titleMs;
+
+      function finish() {
+        if (titleMotion !== motion) return;
+        titleMotion = null;
+        populateTitleRest(ctx);
+      }
+
+      if (animateHeight) {
+        const hHandle = runAnimation(
+          titleViewport,
+          [{ height: `${oldHeight}px` }, { height: `${targetHeight}px` }],
+          { duration, easing: MOTION.easeOut },
+          () => {},
+        );
+        motion.handles.push(hHandle);
+      }
+      const handle = runAnimation(
+        titleTrack,
+        [{ transform: fromTransform }, { transform: toTransform }],
+        { duration, easing: MOTION.easeOut },
+        finish,
+      );
+      motion.handles.push(handle);
     }
 
     // ---- Rail ------------------------------------------------------------
@@ -903,13 +1499,14 @@
       return "Options";
     }
 
-    function wireRailButton(button, key) {
+    function wireRailButton(button, key, direction) {
       if (typeof button.addEventListener !== "function") return;
       button.addEventListener("click", (event) => {
         if (destroyed) return;
+        finishLetterIntro();
         stopEvent(event);
         if (typeof key === "string" && key !== "") {
-          if (onSelect) onSelect(key);
+          if (onSelect) onSelect(key, direction === 1 || direction === -1 ? direction : 0);
           focusStage();
         }
       });
@@ -942,7 +1539,7 @@
       const titleSpan = makeSpan("neighbor-title", title);
       button.appendChild(kicker);
       button.appendChild(titleSpan);
-      wireRailButton(button, key);
+      wireRailButton(button, key, isPrev ? -1 : 1);
       return button;
     }
 
@@ -1113,11 +1710,15 @@
       if (ctx.level === "letter") text = ctx.letter;
       else if (ctx.level === "platform") text = ctx.platformActiveName;
       if (text !== "") {
-        glyphEl.textContent = text;
+        clearElement(glyphEl);
+        const live = makeSpan("stage-glyph-live", text);
+        glyphEl.appendChild(live);
+        removeClass(glyphEl, "is-intro-active");
         setHidden(glyphEl, false);
         setAttributeSafe(glyphEl, "aria-hidden", "true");
       } else {
-        glyphEl.textContent = "";
+        clearElement(glyphEl);
+        removeClass(glyphEl, "is-intro-active");
         setHidden(glyphEl, true);
       }
     }
@@ -1151,6 +1752,252 @@
       }
     }
 
+    function clearScenePreviewListeners() {
+      if (scenePreviewState && scenePreviewState.cleanup) {
+        const cleanup = scenePreviewState.cleanup;
+        scenePreviewState.cleanup = null;
+        try { cleanup(); } catch (error) { /* ignore */ }
+      }
+    }
+
+    function scenePanScale(t, amount) {
+      const clamped = clampNumber(t, 0, 1);
+      return 1 + amount * Math.sin(Math.PI * clamped);
+    }
+
+    function sceneStyleFor(layer, direction, t) {
+      const d = direction >= 0 ? 1 : -1;
+      const clamped = clampNumber(t, 0, 1);
+      const scale = scenePanScale(clamped, 0.04).toFixed(4);
+      if (layer === activeSceneLayer) {
+        return {
+          opacity: String(1 - clamped),
+          transform: `translate3d(${(-d * clamped * MOTION.scenePanPercent).toFixed(3)}%, 0, 0) scale(${scale})`,
+        };
+      }
+      return {
+        opacity: String(clamped),
+        transform: `translate3d(${(d * (1 - clamped) * MOTION.scenePanPercent).toFixed(3)}%, 0, 0) scale(${scale})`,
+      };
+    }
+
+    function sceneFallbackStyle(progress) {
+      const p = clampNumber(progress, -1, 1);
+      const t = Math.abs(p);
+      const d = p >= 0 ? 1 : -1;
+      // Fallback has no opacity handoff; keep monotonic overscan ahead of the pan so
+      // no background edge shows even near full progress or at release start.
+      const scale = (1 + 0.045 * t).toFixed(4);
+      return {
+        opacity: "1",
+        transform: `translate3d(${(-d * t * 0.8 * MOTION.scenePanPercent).toFixed(3)}%, 0, 0) scale(${scale})`,
+      };
+    }
+
+    function sceneFramesFor(layer, direction, fromT, toT) {
+      const a = sceneStyleFor(layer, direction, fromT);
+      const b = sceneStyleFor(layer, direction, (fromT + toT) / 2);
+      const c = sceneStyleFor(layer, direction, toT);
+      return [
+        { opacity: a.opacity, transform: a.transform },
+        { opacity: b.opacity, transform: b.transform, offset: 0.5 },
+        { opacity: c.opacity, transform: c.transform },
+      ];
+    }
+
+    function sceneFallbackFrames(progress) {
+      const p = clampNumber(progress, -1, 1);
+      const start = sceneFallbackStyle(p);
+      const mid = sceneFallbackStyle(p / 2);
+      return [
+        { opacity: "1", transform: start.transform },
+        { opacity: "1", transform: mid.transform, offset: 0.5 },
+        { opacity: "1", transform: "translate3d(0, 0, 0) scale(1)" },
+      ];
+    }
+
+    function clearSingleSceneLayerMotion(layer) {
+      if (!layer) return;
+      try { layer.style.opacity = ""; } catch (error) { /* ignore */ }
+      clearInlineTransform(layer);
+      removeClass(layer, "is-motion");
+    }
+
+    function clearSceneLayerMotion() {
+      // Clear inline styles while transition is still disabled, commit that style, then remove the guard.
+      for (const layer of [sceneImgA, sceneImgB]) {
+        if (!layer) continue;
+        try { layer.style.opacity = ""; } catch (error) { /* ignore */ }
+        clearInlineTransform(layer);
+      }
+      for (const layer of [sceneImgA, sceneImgB]) {
+        if (layer) forceStyleFlush(layer);
+      }
+      for (const layer of [sceneImgA, sceneImgB]) {
+        if (!layer) continue;
+        removeClass(layer, "is-motion");
+      }
+    }
+
+    function swapSceneActive(previous, incoming) {
+      if (previous && previous !== incoming) {
+        removeClass(previous, "is-active");
+        setHidden(previous, true);
+      }
+      if (incoming) {
+        setHidden(incoming, false);
+        addClass(incoming, "is-active");
+        setAttributeSafe(incoming, "aria-hidden", "true");
+        activeSceneLayer = incoming;
+      }
+    }
+
+    function swapSceneActiveInstant(previous, incoming) {
+      for (const layer of [sceneImgA, sceneImgB]) {
+        if (layer) addClass(layer, "is-motion");
+      }
+      swapSceneActive(previous, incoming);
+      clearSceneLayerMotion();
+    }
+
+    function cancelSceneMotion(finalize) {
+      if (sceneMotion) {
+        const motion = sceneMotion;
+        sceneMotion = null;
+        for (const handle of motion.handles) handle.cancel();
+        if (finalize && motion.incoming) swapSceneActive(motion.previous, motion.incoming);
+      }
+      clearSceneLayerMotion();
+    }
+
+    function cancelSceneReleaseMotion(clearStyles) {
+      if (sceneReleaseMotion) {
+        const motion = sceneReleaseMotion;
+        sceneReleaseMotion = null;
+        if (motion.handle) {
+          try { motion.handle.cancel(); } catch (error) { /* ignore */ }
+        }
+      }
+      if (clearStyles && !sceneMotion) clearSceneLayerMotion();
+    }
+
+    function startSceneReleaseFromHandoff(handoff) {
+      if (!handoff || !Number.isFinite(handoff.progress) || !activeSceneLayer) return;
+      const p = clampNumber(handoff.progress, -1, 1);
+      if (Math.abs(p) < 0.001) return;
+      cancelSceneReleaseMotion(false);
+      const layer = activeSceneLayer;
+      if (!motionAllowed()) {
+        if (!sceneMotion) clearSceneLayerMotion();
+        return;
+      }
+      const from = sceneFallbackStyle(p);
+      const duration = clampNumber(120 + 180 * (1 - Math.abs(p)), MOTION.commitMinMs, MOTION.commitMaxMs);
+      addClass(layer, "is-motion");
+      try { layer.style.opacity = "1"; } catch (error) { /* ignore */ }
+      setInlineTransform(layer, from.transform);
+      const motion = { layer, handle: null };
+      sceneReleaseMotion = motion;
+      motion.handle = runAnimation(
+        layer,
+        sceneFallbackFrames(p),
+        { duration, easing: MOTION.easeOut },
+        () => {
+          if (sceneReleaseMotion !== motion) return;
+          sceneReleaseMotion = null;
+          if (sceneMotion) return;
+          try { layer.style.opacity = ""; } catch (error) { /* ignore */ }
+          clearInlineTransform(layer);
+          removeClass(layer, "is-motion");
+          if (layer === activeSceneLayer) {
+            setHidden(layer, false);
+            addClass(layer, "is-active");
+          }
+        },
+      );
+    }
+
+    function animateSceneSwap(previous, incoming, direction, startT, duration, onDone) {
+      if (!incoming) return null;
+      const d = direction >= 0 ? 1 : -1;
+      if (!motionAllowed() || duration <= 0 || !previous || previous === incoming || direction === 0) {
+        cancelSceneReleaseMotion(false);
+        cancelSceneMotion(false);
+        swapSceneActiveInstant(previous, incoming);
+        if (typeof onDone === "function") onDone();
+        return null;
+      }
+      const releasingPrevious = !!(sceneReleaseMotion && sceneReleaseMotion.layer === previous);
+      const baseFromOut = sceneStyleFor(previous, d, startT);
+      const releaseTransform = releasingPrevious ? currentTransformValue(previous, baseFromOut.transform) : "";
+      cancelSceneReleaseMotion(true);
+      cancelSceneMotion(true);
+      if (sceneMotion) return null;
+      setHidden(incoming, false);
+      removeClass(incoming, "is-active");
+      addClass(previous, "is-motion");
+      addClass(incoming, "is-motion");
+      const fromIn = sceneStyleFor(incoming, d, startT);
+      const fromOut = releasingPrevious
+        ? { opacity: "1", transform: releaseTransform }
+        : baseFromOut;
+      const toOut = sceneStyleFor(previous, d, 1);
+      try {
+        previous.style.opacity = fromOut.opacity;
+        setInlineTransform(previous, fromOut.transform);
+        incoming.style.opacity = fromIn.opacity;
+        setInlineTransform(incoming, fromIn.transform);
+      } catch (error) { /* ignore */ }
+      const motion = { handles: [], previous, incoming, onDone };
+      sceneMotion = motion;
+      function complete() {
+        if (sceneMotion !== motion) return;
+        sceneMotion = null;
+        swapSceneActive(previous, incoming);
+        clearSceneLayerMotion();
+        if (typeof onDone === "function") onDone();
+      }
+      let remaining = 2;
+      function oneDone() {
+        remaining -= 1;
+        if (remaining <= 0) complete();
+      }
+      const framesIn = sceneFramesFor(incoming, d, startT, 1);
+      const framesOut = releasingPrevious
+        ? [
+            { opacity: fromOut.opacity, transform: fromOut.transform },
+            { opacity: "0.5", transform: toOut.transform, offset: 0.5 },
+            { opacity: toOut.opacity, transform: toOut.transform },
+          ]
+        : sceneFramesFor(previous, d, startT, 1);
+      const hIn = runAnimation(incoming, framesIn, { duration, easing: MOTION.easeOut }, oneDone);
+      if (sceneMotion !== motion) return hIn;
+      const hOut = runAnimation(previous, framesOut, { duration, easing: MOTION.easeOut }, oneDone);
+      motion.handles.push(hIn, hOut);
+      return motion;
+    }
+
+    function clearSceneResponsiveSources(layer) {
+      if (!layer) return;
+      let removed = false;
+      try {
+        if (typeof layer.removeAttribute === "function") {
+          layer.removeAttribute("srcset");
+          layer.removeAttribute("sizes");
+          removed = true;
+        }
+      } catch (error) {
+        removed = false;
+      }
+      if (removed) return;
+      try {
+        if ("srcset" in layer) layer.srcset = "";
+      } catch (error) { /* ignore */ }
+      try {
+        if ("sizes" in layer) layer.sizes = "";
+      } catch (error) { /* ignore */ }
+    }
+
     function buildSceneCandidates(game) {
       const candidates = [];
       function add(url) {
@@ -1172,7 +2019,7 @@
       return candidates;
     }
 
-    function loadSceneAttempt(layer, candidates, index, token) {
+    function loadSceneAttempt(layer, candidates, index, token, direction) {
       if (destroyed || token !== sceneToken) return;
       if (!layer || index >= candidates.length) {
         if (layer) {
@@ -1186,9 +2033,9 @@
       const url = candidates[index];
       clearSceneListeners();
 
-      // The incoming layer must be ready to crossfade in, never already active.
       if (layer !== activeSceneLayer) {
         removeClass(layer, "is-active");
+        clearSingleSceneLayerMotion(layer);
       }
       setHidden(layer, false);
       setAttributeSafe(layer, "alt", "");
@@ -1229,11 +2076,16 @@
         cleanup();
         if (destroyed || token !== sceneToken) return;
         const previous = activeSceneLayer;
-        if (previous && previous !== layer) removeClass(previous, "is-active");
-        setHidden(layer, false);
-        addClass(layer, "is-active");
-        setAttributeSafe(layer, "aria-hidden", "true");
-        activeSceneLayer = layer;
+        if (previous && previous !== layer) {
+          const dir = direction === 1 ? 1 : (direction === -1 ? -1 : 0);
+          if (dir !== 0 && motionAllowed()) {
+            animateSceneSwap(previous, layer, dir, 0, MOTION.sceneMs);
+            return;
+          }
+          swapSceneActiveInstant(previous, layer);
+          return;
+        }
+        swapSceneActiveInstant(null, layer);
       }
 
       function handleError() {
@@ -1243,7 +2095,7 @@
         if (destroyed || token !== sceneToken) return;
         removeClass(layer, "is-active");
         if (index + 1 < candidates.length) {
-          loadSceneAttempt(layer, candidates, index + 1, token);
+          loadSceneAttempt(layer, candidates, index + 1, token, direction);
         } else {
           setAttributeSafe(layer, "aria-hidden", "true");
           setHidden(layer, true);
@@ -1266,6 +2118,7 @@
         // Ignore handler assignment errors.
       }
 
+      clearSceneResponsiveSources(layer);
       try {
         layer.src = url;
       } catch (error) {
@@ -1278,19 +2131,283 @@
       }
     }
 
-    function updateScene(ctx) {
+    function resetScenePreview() {
+      cancelSceneReleaseMotion(false);
+      if (sceneMotion) cancelSceneMotion(true);
+      clearScenePreviewListeners();
+      scenePreviewState = null;
+      scenePreviewToken += 1;
+      clearSceneLayerMotion();
+      if (activeSceneLayer) {
+        addClass(activeSceneLayer, "is-active");
+        setHidden(activeSceneLayer, false);
+      }
+      const other = chooseSceneLayer();
+      if (other && other !== activeSceneLayer) {
+        removeClass(other, "is-active");
+        setHidden(other, true);
+      }
+    }
+
+    function prepareScenePreview(url) {
+      const desired = cleanText(url);
+      if (!desired) return null;
+      // Never disturb an in-flight primary load; the title can still scrub without image previews.
+      if (sceneCleanup) return null;
+      const activeUrl = activeSceneLayer
+        ? (cleanText(getAttributeSafe(activeSceneLayer, "src")) || cleanText(activeSceneLayer.src))
+        : "";
+      if (desired === activeUrl) return { url: desired, layer: activeSceneLayer, ready: true, same: true };
+      if (scenePreviewState && scenePreviewState.url === desired && scenePreviewState.layer) return scenePreviewState;
+      if (sceneMotion) cancelSceneMotion(true);
+      clearScenePreviewListeners();
+      scenePreviewToken += 1;
+      const layer = chooseSceneLayer();
+      if (!layer || layer === activeSceneLayer) return null;
+      const token = scenePreviewToken;
+      const state = { url: desired, layer, ready: false, token, cleanup: null, same: false };
+      scenePreviewState = state;
+      removeClass(layer, "is-active");
+      clearSingleSceneLayerMotion(layer);
+      setHidden(layer, false);
+      setAttributeSafe(layer, "alt", "");
+      setAttributeSafe(layer, "aria-hidden", "true");
+      setAttributeSafe(layer, "referrerpolicy", "no-referrer");
+      setAttributeSafe(layer, "decoding", "async");
+      let settled = false;
+      function cleanup() {
+        try {
+          if (typeof layer.removeEventListener === "function") {
+            layer.removeEventListener("load", handlePreviewLoad);
+            layer.removeEventListener("error", handlePreviewError);
+          }
+        } catch (error) { /* ignore */ }
+        try {
+          if (layer.onload === handlePreviewLoad) layer.onload = null;
+          if (layer.onerror === handlePreviewError) layer.onerror = null;
+        } catch (error) { /* ignore */ }
+        if (state.cleanup === cleanup) state.cleanup = null;
+      }
+      function handlePreviewLoad() {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (destroyed || token !== scenePreviewToken || scenePreviewState !== state) return;
+        state.ready = true;
+        if (!isScrubPreviewActive()) {
+          clearSingleSceneLayerMotion(layer);
+          setHidden(layer, true);
+          return;
+        }
+        refreshScrubVisualsFromPreview();
+      }
+      function handlePreviewError() {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (destroyed || token !== scenePreviewToken || scenePreviewState !== state) return;
+        state.ready = false;
+        state.failed = true;
+      }
+      state.cleanup = cleanup;
+      try {
+        if (typeof layer.addEventListener === "function") {
+          layer.addEventListener("load", handlePreviewLoad);
+          layer.addEventListener("error", handlePreviewError);
+        }
+      } catch (error) { /* ignore */ }
+      try { layer.onload = handlePreviewLoad; layer.onerror = handlePreviewError; } catch (error) { /* ignore */ }
+      clearSceneResponsiveSources(layer);
+      try { layer.src = desired; } catch (error) { handlePreviewError(); return state; }
+      if (layer.complete && typeof layer.naturalWidth === "number" && layer.naturalWidth > 0) {
+        handlePreviewLoad();
+      }
+      return state;
+    }
+
+    function applyScenePreviewProgress(progress) {
+      const p = clampNumber(progress, -1, 1);
+      const t = Math.abs(p);
+      const d = p >= 0 ? 1 : -1;
+      if (activeSceneLayer) addClass(activeSceneLayer, "is-motion");
+      const state = scenePreviewState;
+      const canShowIncoming = !!(state && state.ready && state.layer && state.layer !== activeSceneLayer && !state.same);
+      if (!canShowIncoming) {
+        if (activeSceneLayer) {
+          const fallback = sceneFallbackStyle(p);
+          try { activeSceneLayer.style.opacity = fallback.opacity; } catch (error) { /* ignore */ }
+          setInlineTransform(activeSceneLayer, fallback.transform);
+        }
+        return;
+      }
+      const incoming = state.layer;
+      addClass(incoming, "is-motion");
+      setHidden(incoming, false);
+      const outStyle = sceneStyleFor(activeSceneLayer, d, t);
+      const inStyle = sceneStyleFor(incoming, d, t);
+      try {
+        activeSceneLayer.style.opacity = outStyle.opacity;
+        incoming.style.opacity = inStyle.opacity;
+      } catch (error) { /* ignore */ }
+      setInlineTransform(activeSceneLayer, outStyle.transform);
+      setInlineTransform(incoming, inStyle.transform);
+    }
+
+    function commitScenePreview(handoff, desiredUrl) {
+      const state = scenePreviewState;
+      if (!state || !state.ready || !state.layer || state.layer === activeSceneLayer || state.url !== desiredUrl) return false;
+      if (!handoff || !Number.isFinite(handoff.progress)) return false;
+      const incoming = state.layer;
+      const previous = activeSceneLayer;
+      if (!previous) return false;
+      cancelSceneReleaseMotion(false);
+      clearScenePreviewListeners();
+      sceneDesiredUrl = desiredUrl;
+      sceneToken += 1;
+      const token = sceneToken;
+      if (!motionAllowed()) {
+        swapSceneActiveInstant(previous, incoming);
+        scenePreviewState = null;
+        scenePreviewToken += 1;
+        return true;
+      }
+      const startT = Math.abs(clampNumber(handoff.progress, -1, 1));
+      const d = handoff.direction >= 0 ? 1 : -1;
+      const duration = clampNumber(120 + 180 * (1 - startT), MOTION.commitMinMs, MOTION.sceneMs);
+      addClass(previous, "is-motion");
+      addClass(incoming, "is-motion");
+      const fromIn = sceneStyleFor(incoming, d, startT);
+      const toIn = sceneStyleFor(incoming, d, 1);
+      const fromOut = sceneStyleFor(previous, d, startT);
+      const toOut = sceneStyleFor(previous, d, 1);
+      try {
+        previous.style.opacity = fromOut.opacity;
+        setInlineTransform(previous, fromOut.transform);
+        incoming.style.opacity = fromIn.opacity;
+        setInlineTransform(incoming, fromIn.transform);
+      } catch (error) { /* ignore */ }
+      const motion = { handles: [], previous, incoming };
+      sceneMotion = motion;
+      let remaining = 2;
+      function oneDone() {
+        remaining -= 1;
+        if (remaining > 0 || sceneMotion !== motion) return;
+        sceneMotion = null;
+        if (token !== sceneToken || destroyed) return;
+        swapSceneActive(previous, incoming);
+        clearSceneLayerMotion();
+        scenePreviewState = null;
+        scenePreviewToken += 1;
+      }
+      const framesIn = sceneFramesFor(incoming, d, startT, 1);
+      const framesOut = sceneFramesFor(previous, d, startT, 1);
+      const hIn = runAnimation(incoming, framesIn, { duration, easing: MOTION.easeOut }, oneDone);
+      if (sceneMotion !== motion) return true;
+      const hOut = runAnimation(previous, framesOut, { duration, easing: MOTION.easeOut }, oneDone);
+      motion.handles.push(hIn, hOut);
+      return true;
+    }
+
+    function animateSceneSnapback(startProgress, duration, onDone) {
+      const state = scenePreviewState;
+      const canShowIncoming = !!(state && state.ready && state.layer && state.layer !== activeSceneLayer && !state.same);
+      if (!motionAllowed() || duration <= 0) {
+        resetScenePreview();
+        if (typeof onDone === "function") onDone();
+        return [];
+      }
+      if (!canShowIncoming) {
+        if (!activeSceneLayer) {
+          resetScenePreview();
+          if (typeof onDone === "function") onDone();
+          return [];
+        }
+        const previous = activeSceneLayer;
+        const fromOut = sceneFallbackStyle(startProgress);
+        addClass(previous, "is-motion");
+        try { previous.style.opacity = "1"; } catch (error) { /* ignore */ }
+        setInlineTransform(previous, fromOut.transform);
+        const handle = runAnimation(
+          previous,
+          sceneFallbackFrames(startProgress),
+          { duration, easing: MOTION.easeOut },
+          () => {
+            if (scenePreviewState) {
+              resetScenePreview();
+            } else {
+              clearSingleSceneLayerMotion(previous);
+              if (previous === activeSceneLayer) {
+                addClass(previous, "is-active");
+                setHidden(previous, false);
+              }
+            }
+            if (typeof onDone === "function") onDone();
+          },
+        );
+        return [handle];
+      }
+      const incoming = state.layer;
+      const previous = activeSceneLayer;
+      const d = startProgress >= 0 ? 1 : -1;
+      const startT = Math.abs(clampNumber(startProgress, -1, 1));
+      addClass(previous, "is-motion");
+      addClass(incoming, "is-motion");
+      let remaining = 2;
+      function oneDone() {
+        remaining -= 1;
+        if (remaining <= 0) {
+          resetScenePreview();
+          if (typeof onDone === "function") onDone();
+        }
+      }
+      const hIn = runAnimation(incoming, sceneFramesFor(incoming, d, startT, 0), { duration, easing: MOTION.easeOut }, oneDone);
+      const hOut = runAnimation(previous, sceneFramesFor(previous, d, startT, 0), { duration, easing: MOTION.easeOut }, oneDone);
+      return [hIn, hOut];
+    }
+
+    function updateScene(ctx, direction, handoff) {
       const game = ctx.isGameContext ? ctx.selectedGame : null;
       const primary = game ? gameBackgroundUrl(game) : null;
       const desired = primary || heroImage;
       if (!desired) return;
-      if (desired === sceneDesiredUrl) return;
+      const dir = direction === 1 ? 1 : (direction === -1 ? -1 : 0);
+      if (handoff && commitScenePreview(handoff, desired)) return;
+      if (sceneMotion) {
+        const finalUrl = desired === sceneDesiredUrl;
+        cancelSceneMotion(true);
+        if (finalUrl) {
+          if (handoff) startSceneReleaseFromHandoff(handoff);
+          return;
+        }
+      }
+      if (desired === sceneDesiredUrl) {
+        if (scenePreviewState) resetScenePreview();
+        if (handoff) startSceneReleaseFromHandoff(handoff);
+        else if (sceneReleaseMotion) cancelSceneReleaseMotion(true);
+        return;
+      }
+      if (scenePreviewState) {
+        const previewLayer = scenePreviewState.layer;
+        clearScenePreviewListeners();
+        scenePreviewState = null;
+        scenePreviewToken += 1;
+        if (previewLayer && previewLayer !== activeSceneLayer) {
+          clearSingleSceneLayerMotion(previewLayer);
+          if (previewLayer !== activeSceneLayer) {
+            removeClass(previewLayer, "is-active");
+            setHidden(previewLayer, true);
+          }
+        }
+      }
+      if (handoff) startSceneReleaseFromHandoff(handoff);
+      else if (sceneReleaseMotion) cancelSceneReleaseMotion(true);
       sceneDesiredUrl = desired;
       sceneToken += 1;
       const token = sceneToken;
       const layer = chooseSceneLayer();
       if (!layer) return;
       const candidates = buildSceneCandidates(game);
-      loadSceneAttempt(layer, candidates, 0, token);
+      loadSceneAttempt(layer, candidates, 0, token, dir);
     }
 
     function preloadNeighborArt(ctx) {
@@ -1306,15 +2423,26 @@
         if (item.kind !== "game") continue;
         const game = gameFromItem(item);
         const url = gameBackgroundUrl(game);
-        if (!url) continue;
-        if (preloadedSceneUrls.has(url) || seenNow.has(url)) continue;
-        seenNow.add(url);
-        preloadedSceneUrls.add(url);
-        try {
-          const preload = new ImageCtor();
-          preload.src = url;
-        } catch (error) {
-          preloadedSceneUrls.delete(url);
+        if (url && !preloadedSceneUrls.has(url) && !seenNow.has(url)) {
+          seenNow.add(url);
+          preloadedSceneUrls.add(url);
+          try {
+            const preload = new ImageCtor();
+            preload.src = url;
+          } catch (error) {
+            preloadedSceneUrls.delete(url);
+          }
+        }
+        const shot = gameShotUrl(game);
+        if (shot && !preloadedShotUrls.has(shot) && !seenNow.has(`shot:${shot}`)) {
+          seenNow.add(`shot:${shot}`);
+          preloadedShotUrls.add(shot);
+          try {
+            const preload = new ImageCtor();
+            preload.src = shot;
+          } catch (error) {
+            preloadedShotUrls.delete(shot);
+          }
         }
       }
     }
@@ -1333,111 +2461,557 @@
       }
     }
 
+    function clearMonitorPreviewListeners() {
+      if (monitorPreviewState && monitorPreviewState.cleanup) {
+        const cleanup = monitorPreviewState.cleanup;
+        monitorPreviewState.cleanup = null;
+        try { cleanup(); } catch (error) { /* ignore */ }
+      }
+    }
+
+    function getMonitorBackLayer() {
+      if (!gameShotEl || !gameShotNextEl) return null;
+      if (monitorFrontEl === gameShotEl) return gameShotNextEl;
+      if (monitorFrontEl === gameShotNextEl) return gameShotEl;
+      return null;
+    }
+
+    function clearMonitorLayerStyles() {
+      for (const layer of [gameShotEl, gameShotNextEl]) {
+        if (!layer) continue;
+        clearInlineTransform(layer);
+        removeClass(layer, "is-motion");
+        removeClass(layer, "is-pending");
+      }
+    }
+
+    function clearMonitorLayerOnly(layer) {
+      if (!layer) return;
+      clearInlineTransform(layer);
+      removeClass(layer, "is-motion");
+      removeClass(layer, "is-pending");
+    }
+
+    function hideMonitorLayer(layer) {
+      if (!layer) return;
+      clearMonitorLayerOnly(layer);
+      setHidden(layer, true);
+      setAttributeSafe(layer, "aria-hidden", "true");
+      try { layer.alt = ""; } catch (error) { /* ignore */ }
+    }
+
+    function prepareMonitorLayerForLoad(layer) {
+      if (!layer) return;
+      clearMonitorLayerOnly(layer);
+      setHidden(layer, false);
+      addClass(layer, "is-pending");
+      setAttributeSafe(layer, "aria-hidden", "true");
+      setAttributeSafe(layer, "alt", "");
+      try { layer.alt = ""; } catch (error) { /* ignore */ }
+    }
+
+    function swapMonitorFront(incoming, url, altText) {
+      if (!incoming) return;
+      const previous = monitorFrontEl;
+      if (previous && previous !== incoming) hideMonitorLayer(previous);
+      clearMonitorLayerOnly(incoming);
+      setHidden(incoming, false);
+      try {
+        incoming.alt = altText || "";
+      } catch (error) { /* ignore */ }
+      setAttributeSafe(incoming, "alt", altText || "");
+      removeAttributeSafe(incoming, "aria-hidden");
+      monitorFrontEl = incoming;
+      monitorFrontUrl = url || null;
+      monitorFrontShown = true;
+      if (monitorEl) removeClass(monitorEl, "is-missing");
+    }
+
+    function cancelMonitorMotion(finalize) {
+      if (monitorMotion) {
+        const motion = monitorMotion;
+        monitorMotion = null;
+        for (const handle of motion.handles) handle.cancel();
+        if (finalize && motion.incoming) {
+          swapMonitorFront(motion.incoming, motion.url, motion.altText);
+        }
+      }
+      clearMonitorLayerStyles();
+    }
+
+    function clearMonitorReleaseVisual(layer) {
+      if (!layer) return;
+      clearInlineTransform(layer);
+      removeClass(layer, "is-motion");
+    }
+
+    function cancelMonitorReleaseMotion(clearStyles) {
+      if (monitorReleaseMotion) {
+        const motion = monitorReleaseMotion;
+        monitorReleaseMotion = null;
+        if (motion.handle) {
+          try { motion.handle.cancel(); } catch (error) { /* ignore */ }
+        }
+        if (clearStyles) clearMonitorReleaseVisual(motion.layer);
+      }
+    }
+
+    function monitorFallbackTransform(progress) {
+      const p = clampNumber(progress, -1, 1);
+      const t = Math.abs(p);
+      const d = p >= 0 ? 1 : -1;
+      return `translate3d(0, ${(-d * t * 6).toFixed(3)}%, 0)`;
+    }
+
+    function startMonitorFallbackRelease(handoff) {
+      if (!handoff || !Number.isFinite(handoff.progress) || !monitorFrontEl || !monitorFrontShown) return;
+      const p = clampNumber(handoff.progress, -1, 1);
+      if (Math.abs(p) < 0.001) return;
+      cancelMonitorReleaseMotion(true);
+      const layer = monitorFrontEl;
+      if (!motionAllowed()) {
+        if (!monitorMotion) clearMonitorReleaseVisual(layer);
+        return;
+      }
+      const from = monitorFallbackTransform(p);
+      const duration = clampNumber(120 + 180 * (1 - Math.abs(p)), MOTION.commitMinMs, MOTION.commitMaxMs);
+      addClass(layer, "is-motion");
+      setInlineTransform(layer, from);
+      const motion = { layer, handle: null };
+      monitorReleaseMotion = motion;
+      motion.handle = runAnimation(
+        layer,
+        [{ transform: from }, { transform: "translate3d(0, 0, 0)" }],
+        { duration, easing: MOTION.easeRoll },
+        () => {
+          if (monitorReleaseMotion !== motion) return;
+          monitorReleaseMotion = null;
+          if (monitorMotion) return;
+          clearMonitorReleaseVisual(layer);
+          if (layer === monitorFrontEl && monitorFrontShown) setHidden(layer, false);
+        },
+      );
+    }
+
     function hideMonitor() {
       monitorToken += 1;
+      monitorPreviewToken += 1;
       clearMonitorListeners();
+      clearMonitorPreviewListeners();
+      cancelMonitorReleaseMotion(false);
+      if (monitorMotion) {
+        const motion = monitorMotion;
+        monitorMotion = null;
+        for (const handle of motion.handles) handle.cancel();
+      }
+      monitorPreviewState = null;
       monitorAssignedUrl = null;
+      monitorFrontUrl = null;
+      monitorFrontShown = false;
       if (monitorEl) {
         setHidden(monitorEl, true);
         removeClass(monitorEl, "is-missing");
       }
-      if (gameShotEl) setHidden(gameShotEl, true);
+      hideMonitorLayer(gameShotEl);
+      hideMonitorLayer(gameShotNextEl);
+      clearMonitorLayerStyles();
     }
 
-    function startMonitorLoad(url, altText) {
-      monitorToken += 1;
-      const token = monitorToken;
-      clearMonitorListeners();
-      monitorAssignedUrl = url;
-
-      removeClass(monitorEl, "is-missing");
-      setHidden(gameShotEl, false);
-      setAttributeSafe(gameShotEl, "alt", altText);
-      setAttributeSafe(gameShotEl, "referrerpolicy", "no-referrer");
-      setAttributeSafe(gameShotEl, "decoding", "async");
-      try {
-        gameShotEl.alt = altText;
-        gameShotEl.referrerPolicy = "no-referrer";
-        gameShotEl.decoding = "async";
-      } catch (error) {
-        // Optional image properties.
-      }
-
+    function loadShotInto(layer, url, token, checkToken, onLoad, onError) {
       let settled = false;
-
       function cleanup() {
+        cleanup.settled = true;
         try {
-          if (typeof gameShotEl.removeEventListener === "function") {
-            gameShotEl.removeEventListener("load", handleLoad);
-            gameShotEl.removeEventListener("error", handleError);
+          if (typeof layer.removeEventListener === "function") {
+            layer.removeEventListener("load", handleLoad);
+            layer.removeEventListener("error", handleError);
           }
-        } catch (error) {
-          // Ignore listener cleanup errors.
-        }
+        } catch (error) { /* ignore */ }
         try {
-          if (gameShotEl.onload === handleLoad) gameShotEl.onload = null;
-          if (gameShotEl.onerror === handleError) gameShotEl.onerror = null;
-        } catch (error) {
-          // Ignore handler cleanup errors.
-        }
-        if (monitorCleanup === cleanup) monitorCleanup = null;
+          if (layer.onload === handleLoad) layer.onload = null;
+          if (layer.onerror === handleError) layer.onerror = null;
+        } catch (error) { /* ignore */ }
       }
-
       function handleLoad() {
         if (settled) return;
         settled = true;
         cleanup();
-        if (destroyed || token !== monitorToken || monitorAssignedUrl !== url) return;
-        removeClass(monitorEl, "is-missing");
-        setHidden(gameShotEl, false);
+        if (!checkToken()) return;
+        onLoad();
       }
-
       function handleError() {
         if (settled) return;
         settled = true;
         cleanup();
-        if (destroyed || token !== monitorToken || monitorAssignedUrl !== url) return;
-        addClass(monitorEl, "is-missing");
-        setHidden(gameShotEl, true);
+        if (!checkToken()) return;
+        onError();
       }
-
-      monitorCleanup = cleanup;
+      setAttributeSafe(layer, "referrerpolicy", "no-referrer");
+      setAttributeSafe(layer, "decoding", "async");
       try {
-        if (typeof gameShotEl.addEventListener === "function") {
-          gameShotEl.addEventListener("load", handleLoad);
-          gameShotEl.addEventListener("error", handleError);
+        layer.referrerPolicy = "no-referrer";
+        layer.decoding = "async";
+      } catch (error) { /* ignore */ }
+      try { layer.loading = "eager"; } catch (error) { /* ignore */ }
+      try {
+        if (typeof layer.addEventListener === "function") {
+          layer.addEventListener("load", handleLoad);
+          layer.addEventListener("error", handleError);
         }
-      } catch (error) {
-        // Ignore listener registration errors.
-      }
+      } catch (error) { /* ignore */ }
+      try { layer.onload = handleLoad; layer.onerror = handleError; } catch (error) { /* ignore */ }
       try {
-        gameShotEl.onload = handleLoad;
-        gameShotEl.onerror = handleError;
-      } catch (error) {
-        // Ignore handler assignment errors.
-      }
-
-      try {
-        if (getAttributeSafe(gameShotEl, "src") === url && typeof gameShotEl.removeAttribute === "function") {
-          gameShotEl.removeAttribute("src");
+        if (getAttributeSafe(layer, "src") === url && typeof layer.removeAttribute === "function") {
+          layer.removeAttribute("src");
         }
-      } catch (error) {
-        // Optional force reload.
-      }
-
+      } catch (error) { /* ignore */ }
       try {
-        gameShotEl.src = url;
+        layer.src = url;
       } catch (error) {
         handleError();
+        return cleanup;
+      }
+      cleanup.settled = false;
+      if (layer.complete && typeof layer.naturalWidth === "number" && layer.naturalWidth > 0) {
+        handleLoad();
+      }
+      return cleanup;
+    }
+
+    function registerMonitorCleanup(cleanup) {
+      monitorCleanup = cleanup && !cleanup.settled ? cleanup : null;
+    }
+
+    function monitorTransformFor(layer, direction, t) {
+      const d = direction >= 0 ? 1 : -1;
+      const clamped = clampNumber(t, 0, 1);
+      if (layer === monitorFrontEl) {
+        return `translate3d(0, ${(-d * clamped * 100).toFixed(3)}%, 0)`;
+      }
+      return `translate3d(0, ${(d * (1 - clamped) * 100).toFixed(3)}%, 0)`;
+    }
+
+    function animateMonitorSwap(previous, incoming, direction, startT, duration, delay, url, altText, onDone) {
+      if (!incoming) return null;
+      const noMotion = !motionAllowed()
+        || duration <= 0
+        || !previous
+        || previous === incoming
+        || direction === 0;
+      if (noMotion) {
+        cancelMonitorReleaseMotion(true);
+        cancelMonitorMotion(false);
+        swapMonitorFront(incoming, url, altText);
+        clearMonitorLayerStyles();
+        if (typeof onDone === "function") onDone();
+        return null;
+      }
+      const releasingPrevious = !!(monitorReleaseMotion && monitorReleaseMotion.layer === previous);
+      const baseFromOut = monitorTransformFor(previous, direction >= 0 ? 1 : -1, startT);
+      const releaseTransform = releasingPrevious ? currentTransformValue(previous, baseFromOut) : "";
+      cancelMonitorReleaseMotion(true);
+      cancelMonitorMotion(false);
+      if (monitorEl) removeClass(monitorEl, "is-missing");
+      setHidden(incoming, false);
+      setAttributeSafe(incoming, "aria-hidden", "true");
+      addClass(previous, "is-motion");
+      addClass(incoming, "is-motion");
+      const d = direction >= 0 ? 1 : -1;
+      const fromIn = monitorTransformFor(incoming, d, startT);
+      const toIn = monitorTransformFor(incoming, d, 1);
+      const fromOut = releasingPrevious ? releaseTransform : monitorTransformFor(previous, d, startT);
+      const toOut = monitorTransformFor(previous, d, 1);
+      setInlineTransform(previous, fromOut);
+      setInlineTransform(incoming, fromIn);
+      const motion = { handles: [], previous, incoming, url, altText };
+      monitorMotion = motion;
+      let remaining = 2;
+      function oneDone() {
+        remaining -= 1;
+        if (remaining > 0 || monitorMotion !== motion) return;
+        monitorMotion = null;
+        swapMonitorFront(incoming, url, altText);
+        clearMonitorLayerStyles();
+        if (typeof onDone === "function") onDone();
+      }
+      const hIn = runAnimation(incoming, [{ transform: fromIn }, { transform: toIn }], { duration, delay, easing: MOTION.easeRoll }, oneDone);
+      if (monitorMotion !== motion) return hIn;
+      const hOut = runAnimation(previous, [{ transform: fromOut }, { transform: toOut }], { duration, delay, easing: MOTION.easeRoll }, oneDone);
+      motion.handles.push(hIn, hOut);
+      return motion;
+    }
+
+    function startMonitorLoad(url, altText, direction) {
+      if (monitorMotion) cancelMonitorMotion(true);
+      monitorToken += 1;
+      const token = monitorToken;
+      clearMonitorListeners();
+      monitorAssignedUrl = url;
+      if (!monitorFrontShown || !monitorFrontEl) {
+        const front = monitorFrontEl || gameShotEl;
+        if (!front) return;
+        cancelMonitorReleaseMotion(true);
+        prepareMonitorLayerForLoad(front);
+        const cleanup = loadShotInto(front, url, token, () => (
+          !destroyed && token === monitorToken && monitorAssignedUrl === url
+        ), () => {
+          monitorCleanup = null;
+          swapMonitorFront(front, url, altText);
+        }, () => {
+          monitorCleanup = null;
+          hideMonitorLayer(front);
+          if (monitorEl) addClass(monitorEl, "is-missing");
+          monitorFrontShown = false;
+        });
+        registerMonitorCleanup(cleanup);
         return;
       }
+      const incoming = getMonitorBackLayer();
+      if (!incoming) {
+        const front = monitorFrontEl;
+        const ImageCtor = getImageCtor();
+        if (ImageCtor) {
+          let preloader = null;
+          try { preloader = new ImageCtor(); } catch (error) { preloader = null; }
+          if (preloader) {
+            const cleanup = loadShotInto(preloader, url, token, () => (
+              !destroyed && token === monitorToken && monitorAssignedUrl === url
+            ), () => {
+              monitorCleanup = null;
+              cancelMonitorReleaseMotion(true);
+              try { front.src = url; } catch (error) { /* ignore */ }
+              swapMonitorFront(front, url, altText);
+            }, () => {
+              monitorCleanup = null;
+              cancelMonitorReleaseMotion(true);
+              hideMonitorLayer(front);
+              if (monitorEl) addClass(monitorEl, "is-missing");
+              monitorFrontShown = false;
+              monitorFrontUrl = null;
+            });
+            registerMonitorCleanup(cleanup);
+            return;
+          }
+        }
+        const cleanup = loadShotInto(front, url, token, () => (
+          !destroyed && token === monitorToken && monitorAssignedUrl === url
+        ), () => {
+          monitorCleanup = null;
+          cancelMonitorReleaseMotion(true);
+          swapMonitorFront(front, url, altText);
+        }, () => {
+          monitorCleanup = null;
+          cancelMonitorReleaseMotion(true);
+          hideMonitorLayer(front);
+          if (monitorEl) addClass(monitorEl, "is-missing");
+          monitorFrontShown = false;
+          monitorFrontUrl = null;
+        });
+        registerMonitorCleanup(cleanup);
+        return;
+      }
+      const previous = monitorFrontEl;
+      prepareMonitorLayerForLoad(incoming);
+      const cleanup = loadShotInto(incoming, url, token, () => (
+        !destroyed && token === monitorToken && monitorAssignedUrl === url
+      ), () => {
+        monitorCleanup = null;
+        removeClass(incoming, "is-pending");
+        setHidden(incoming, false);
+        const dir = direction === 1 ? 1 : (direction === -1 ? -1 : 0);
+        animateMonitorSwap(previous, incoming, dir, 0, MOTION.monitorMs, dir !== 0 ? MOTION.monitorDelayMs : 0, url, altText);
+      }, () => {
+        monitorCleanup = null;
+        hideMonitorLayer(incoming);
+        if (monitorMotion) cancelMonitorMotion(false);
+        cancelMonitorReleaseMotion(true);
+        if (monitorEl) addClass(monitorEl, "is-missing");
+        hideMonitorLayer(previous);
+        monitorFrontShown = false;
+        monitorFrontUrl = null;
+      });
+      registerMonitorCleanup(cleanup);
+    }
 
-      if (gameShotEl.complete && typeof gameShotEl.naturalWidth === "number" && gameShotEl.naturalWidth > 0) {
-        handleLoad();
+    function resetMonitorPreview() {
+      clearMonitorPreviewListeners();
+      monitorPreviewToken += 1;
+      monitorPreviewState = null;
+      cancelMonitorReleaseMotion(false);
+      if (monitorMotion) cancelMonitorMotion(false);
+      clearMonitorLayerStyles();
+      const back = getMonitorBackLayer();
+      if (back && back !== monitorFrontEl) hideMonitorLayer(back);
+      if (monitorFrontEl && monitorFrontShown) {
+        clearMonitorLayerOnly(monitorFrontEl);
+        setHidden(monitorFrontEl, false);
       }
     }
 
-    function buildMonitor(ctx) {
+    function prepareMonitorPreview(url, altText) {
+      const desired = cleanText(url);
+      if (!desired || !monitorFrontShown || !monitorFrontEl) return null;
+      if (monitorCleanup || monitorMotion) return null;
+      if (desired === monitorFrontUrl) return { url: desired, layer: monitorFrontEl, ready: true, same: true };
+      if (monitorPreviewState && monitorPreviewState.url === desired && monitorPreviewState.layer) return monitorPreviewState;
+      clearMonitorPreviewListeners();
+      const layer = getMonitorBackLayer();
+      if (!layer || layer === monitorFrontEl) return null;
+      monitorPreviewToken += 1;
+      const token = monitorPreviewToken;
+      const state = { url: desired, layer, ready: false, token, cleanup: null, same: false, altText };
+      monitorPreviewState = state;
+      clearMonitorLayerOnly(layer);
+      setHidden(layer, false);
+      addClass(layer, "is-pending");
+      setAttributeSafe(layer, "aria-hidden", "true");
+      const cleanup = loadShotInto(layer, desired, token, () => (
+        !destroyed && token === monitorPreviewToken && monitorPreviewState === state
+      ), () => {
+        state.cleanup = null;
+        state.ready = true;
+        if (!isScrubPreviewActive()) {
+          hideMonitorLayer(layer);
+          return;
+        }
+        removeClass(layer, "is-pending");
+        setHidden(layer, false);
+        setAttributeSafe(layer, "aria-hidden", "true");
+        refreshScrubVisualsFromPreview();
+      }, () => {
+        state.cleanup = null;
+        state.failed = true;
+        state.ready = false;
+        hideMonitorLayer(layer);
+      });
+      state.cleanup = cleanup && !cleanup.settled ? cleanup : null;
+      return state;
+    }
+
+    function applyMonitorPreviewProgress(progress) {
+      if (!monitorFrontEl || !monitorFrontShown) return;
+      const p = clampNumber(progress, -1, 1);
+      const t = Math.abs(p);
+      const d = p >= 0 ? 1 : -1;
+      const state = monitorPreviewState;
+      const canShowIncoming = !!(state && state.ready && state.layer && state.layer !== monitorFrontEl && !state.same);
+      addClass(monitorFrontEl, "is-motion");
+      if (!canShowIncoming) {
+        setInlineTransform(monitorFrontEl, monitorFallbackTransform(p));
+        return;
+      }
+      const incoming = state.layer;
+      addClass(incoming, "is-motion");
+      setHidden(incoming, false);
+      setAttributeSafe(incoming, "aria-hidden", "true");
+      setInlineTransform(monitorFrontEl, monitorTransformFor(monitorFrontEl, d, t));
+      setInlineTransform(incoming, monitorTransformFor(incoming, d, t));
+    }
+
+    function commitMonitorPreview(handoff, url, altText) {
+      const state = monitorPreviewState;
+      if (!state || !state.ready || !state.layer || state.layer === monitorFrontEl || state.url !== url) return false;
+      if (!handoff || !Number.isFinite(handoff.progress)) return false;
+      const incoming = state.layer;
+      const previous = monitorFrontEl;
+      cancelMonitorReleaseMotion(true);
+      clearMonitorPreviewListeners();
+      monitorToken += 1;
+      monitorAssignedUrl = url;
+      monitorPreviewState = null;
+      monitorPreviewToken += 1;
+      if (!motionAllowed()) {
+        swapMonitorFront(incoming, url, altText);
+        clearMonitorLayerStyles();
+        return true;
+      }
+      const startT = Math.abs(clampNumber(handoff.progress, -1, 1));
+      const d = handoff.direction >= 0 ? 1 : -1;
+      const duration = clampNumber(120 + 180 * (1 - startT), MOTION.commitMinMs, MOTION.monitorMs);
+      const fromIn = monitorTransformFor(incoming, d, startT);
+      const toIn = monitorTransformFor(incoming, d, 1);
+      const fromOut = monitorTransformFor(previous, d, startT);
+      const toOut = monitorTransformFor(previous, d, 1);
+      setHidden(incoming, false);
+      addClass(previous, "is-motion");
+      addClass(incoming, "is-motion");
+      setInlineTransform(previous, fromOut);
+      setInlineTransform(incoming, fromIn);
+      const motion = { handles: [], previous, incoming, url, altText };
+      monitorMotion = motion;
+      let remaining = 2;
+      function oneDone() {
+        remaining -= 1;
+        if (remaining > 0 || monitorMotion !== motion) return;
+        monitorMotion = null;
+        swapMonitorFront(incoming, url, altText);
+        clearMonitorLayerStyles();
+      }
+      const hIn = runAnimation(incoming, [{ transform: fromIn }, { transform: toIn }], { duration, easing: MOTION.easeRoll }, oneDone);
+      if (monitorMotion !== motion) return true;
+      const hOut = runAnimation(previous, [{ transform: fromOut }, { transform: toOut }], { duration, easing: MOTION.easeRoll }, oneDone);
+      motion.handles.push(hIn, hOut);
+      return true;
+    }
+
+    function animateMonitorSnapback(startProgress, duration, onDone) {
+      const state = monitorPreviewState;
+      const canShowIncoming = !!(state && state.ready && state.layer && state.layer !== monitorFrontEl && !state.same);
+      if (!motionAllowed() || duration <= 0) {
+        resetMonitorPreview();
+        if (typeof onDone === "function") onDone();
+        return [];
+      }
+      if (!canShowIncoming) {
+        if (!monitorFrontShown || !monitorFrontEl) {
+          resetMonitorPreview();
+          if (typeof onDone === "function") onDone();
+          return [];
+        }
+        const previous = monitorFrontEl;
+        const fromOut = monitorFallbackTransform(startProgress);
+        addClass(previous, "is-motion");
+        setInlineTransform(previous, fromOut);
+        const handle = runAnimation(
+          previous,
+          [{ transform: fromOut }, { transform: "translate3d(0, 0, 0)" }],
+          { duration, easing: MOTION.easeRoll },
+          () => {
+            if (monitorPreviewState) {
+              resetMonitorPreview();
+            } else {
+              clearMonitorLayerOnly(previous);
+              if (previous === monitorFrontEl && monitorFrontShown) {
+                setHidden(previous, false);
+              }
+            }
+            if (typeof onDone === "function") onDone();
+          },
+        );
+        return [handle];
+      }
+      const incoming = state.layer;
+      const previous = monitorFrontEl;
+      const d = startProgress >= 0 ? 1 : -1;
+      const startT = Math.abs(clampNumber(startProgress, -1, 1));
+      const fromIn = monitorTransformFor(incoming, d, startT);
+      const toIn = monitorTransformFor(incoming, d, 0);
+      const fromOut = monitorTransformFor(previous, d, startT);
+      const toOut = monitorTransformFor(previous, d, 0);
+      let remaining = 2;
+      function oneDone() {
+        remaining -= 1;
+        if (remaining <= 0) {
+          resetMonitorPreview();
+          if (typeof onDone === "function") onDone();
+        }
+      }
+      const hIn = runAnimation(incoming, [{ transform: fromIn }, { transform: toIn }], { duration, easing: MOTION.easeRoll }, oneDone);
+      const hOut = runAnimation(previous, [{ transform: fromOut }, { transform: toOut }], { duration, easing: MOTION.easeRoll }, oneDone);
+      return [hIn, hOut];
+    }
+
+    function buildMonitor(ctx, direction, handoff) {
       const title = ctx.title;
       if (monitorEl) setData(monitorEl, "initials", initialsFor(title));
 
@@ -1456,16 +3030,27 @@
 
       if (!gameShotEl) return;
       const altText = `${title || "Game"} in-game screenshot`;
+      if (handoff && commitMonitorPreview(handoff, shotUrl, altText)) return;
       if (monitorAssignedUrl === shotUrl) {
-        setAttributeSafe(gameShotEl, "alt", altText);
-        try {
-          gameShotEl.alt = altText;
-        } catch (error) {
-          // Optional image property.
+        if (monitorMotion) cancelMonitorMotion(true);
+        if (monitorPreviewState) resetMonitorPreview();
+        const back = getMonitorBackLayer();
+        if (back && back !== monitorFrontEl) hideMonitorLayer(back);
+        if (monitorFrontEl && monitorFrontShown) {
+          setAttributeSafe(monitorFrontEl, "alt", altText);
+          try { monitorFrontEl.alt = altText; } catch (error) { /* ignore */ }
+          if (handoff) startMonitorFallbackRelease(handoff);
+          else if (!monitorMotion && !monitorReleaseMotion) {
+            clearMonitorLayerOnly(monitorFrontEl);
+            setHidden(monitorFrontEl, false);
+          }
         }
         return;
       }
-      startMonitorLoad(shotUrl, altText);
+      if (monitorPreviewState) resetMonitorPreview();
+      if (handoff) startMonitorFallbackRelease(handoff);
+      else if (monitorReleaseMotion) cancelMonitorReleaseMotion(true);
+      startMonitorLoad(shotUrl, altText, direction);
     }
 
     // ---- Input: wheel / swipe -------------------------------------------
@@ -1520,6 +3105,8 @@
       if (event.ctrlKey) return;
       if (isWheelIgnoredTarget(event.target)) return;
       if (!onStep) return;
+      finishLetterIntro();
+      if (scrubSnapMotion || scrubPreview) clearScrubVisuals();
       preventEvent(event);
 
       let deltaY = Number(event.deltaY);
@@ -1550,16 +3137,253 @@
       state.captured = false;
     }
 
-    function startSwipe(pointerId, x, y, captureEl) {
-      let captured = false;
-      if (captureEl && pointerId !== undefined && typeof captureEl.setPointerCapture === "function") {
+    function clockNow() {
+      try {
+        if (win && win.performance && typeof win.performance.now === "function") {
+          const value = win.performance.now();
+          if (Number.isFinite(value)) return value;
+        }
+        if (typeof performance !== "undefined" && performance && typeof performance.now === "function") {
+          const value = performance.now();
+          if (Number.isFinite(value)) return value;
+        }
+      } catch (error) { /* ignore */ }
+      return Date.now();
+    }
+
+    function isTitleSwipeSurface(target) {
+      if (!target || !titleViewport) return false;
+      let node = target;
+      for (let depth = 0; node && depth < 8; depth += 1) {
+        if (node === titleViewport || node === titleTrack) return true;
+        if (typeof node.closest === "function") {
+          try {
+            if (node.closest("[data-swipe-surface]")) return true;
+          } catch (error) { /* ignore */ }
+        }
+        node = node.parentNode || node.parentElement || null;
+      }
+      return false;
+    }
+
+    function canScrubNow() {
+      if (!onStep || !titleViewport || !titleTrack || !renderedCtx) return false;
+      if (!motionAllowed()) return false;
+      if (!titleContext(renderedCtx)) return false;
+      if (!Array.isArray(renderedCtx.items) || renderedCtx.items.length < 2) return false;
+      if (!renderedCtx.selectedItem) return false;
+      const pair = neighborItems(renderedCtx.items, renderedCtx.selectedIndex);
+      return !!(pair.prev || pair.next);
+    }
+
+    function neighborForDirection(direction) {
+      if (!canScrubNow()) return null;
+      const pair = neighborItems(renderedCtx.items, renderedCtx.selectedIndex);
+      const item = direction >= 0 ? pair.next : pair.prev;
+      if (!item || item.kind !== "game") return null;
+      return item;
+    }
+
+    function currentTitleWidth() {
+      if (!titleViewport) return 320;
+      let width = 0;
+      try { width = Number(titleViewport.clientWidth) || 0; } catch (error) { width = 0; }
+      if (!width && typeof titleViewport.getBoundingClientRect === "function") {
         try {
-          captureEl.setPointerCapture(pointerId);
-          captured = true;
-        } catch (error) {
-          captured = false;
+          const rect = titleViewport.getBoundingClientRect();
+          if (rect && Number.isFinite(rect.width)) width = rect.width;
+        } catch (error) { width = 0; }
+      }
+      if (!width && stage) {
+        try { width = Number(stage.clientWidth) || 0; } catch (error) { width = 0; }
+      }
+      return width > 0 ? width : 320;
+    }
+
+    function cancelScrubSnapback() {
+      if (scrubSnapMotion) {
+        const motion = scrubSnapMotion;
+        scrubSnapMotion = null;
+        for (const handle of motion.handles) {
+          try { handle.cancel(); } catch (error) { /* ignore */ }
         }
       }
+    }
+
+    function clearScrubVisuals() {
+      cancelScrubSnapback();
+      scrubPreview = null;
+      if (titleTrack) clearInlineTransform(titleTrack);
+      if (titleViewport) setAttributeSafe(titleViewport, "aria-busy", "false");
+      cancelSceneReleaseMotion(false);
+      cancelMonitorReleaseMotion(false);
+      if (scenePreviewState) {
+        resetScenePreview();
+      } else {
+        if (activeSceneLayer) {
+          clearSingleSceneLayerMotion(activeSceneLayer);
+          addClass(activeSceneLayer, "is-active");
+          setHidden(activeSceneLayer, false);
+        }
+        const otherScene = chooseSceneLayer();
+        if (otherScene && otherScene !== activeSceneLayer && !sceneCleanup && !sceneMotion) {
+          clearSingleSceneLayerMotion(otherScene);
+          removeClass(otherScene, "is-active");
+          setHidden(otherScene, true);
+        }
+      }
+      if (monitorPreviewState) {
+        resetMonitorPreview();
+      } else {
+        if (monitorReleaseMotion) cancelMonitorReleaseMotion(true);
+        if (monitorFrontEl && monitorFrontShown) {
+          clearMonitorLayerOnly(monitorFrontEl);
+          setHidden(monitorFrontEl, false);
+        }
+      }
+    }
+
+    function isScrubPreviewActive() {
+      return !!(scrubPreview
+        && swipe
+        && swipe.scrubActive
+        && !scrubSnapMotion
+        && !sceneReleaseMotion
+        && !monitorReleaseMotion);
+    }
+
+    function refreshScrubVisualsFromPreview() {
+      if (!isScrubPreviewActive() || scrubApplying) return;
+      applyScrubVisuals(scrubPreview.progress);
+    }
+
+    function applyScrubVisuals(progress) {
+      if (scrubApplying) return;
+      scrubApplying = true;
+      try {
+        applyScrubVisualsInner(progress);
+      } finally {
+        scrubApplying = false;
+      }
+    }
+
+    function applyScrubVisualsInner(progress) {
+      if (!titleTrack || !renderedCtx) return;
+      const p = clampNumber(progress, -1, 1);
+      if (p === 0) {
+        clearScrubVisuals();
+        return;
+      }
+      const direction = p > 0 ? 1 : -1;
+      const neighbor = neighborForDirection(direction);
+      if (!neighbor) {
+        clearScrubVisuals();
+        return;
+      }
+      const neighborKey = itemKeyString(neighbor);
+      if (!scrubPreview || scrubPreview.direction !== direction || scrubPreview.neighborKey !== neighborKey) {
+        const game = gameFromItem(neighbor);
+        const sceneUrl = game ? (gameBackgroundUrl(game) || "") : "";
+        const shotUrl = game ? (gameShotUrl(game) || "") : "";
+        const altText = `${gameTitleFor(neighbor, game) || "Game"} in-game screenshot`;
+        if ((!scrubPreview || scrubPreview.direction !== direction) && scenePreviewState && scenePreviewState.url !== sceneUrl) {
+          const previewLayer = scenePreviewState.layer;
+          clearScenePreviewListeners();
+          scenePreviewState = null;
+          scenePreviewToken += 1;
+          if (previewLayer && previewLayer !== activeSceneLayer) {
+            clearSingleSceneLayerMotion(previewLayer);
+            removeClass(previewLayer, "is-active");
+            setHidden(previewLayer, true);
+          }
+        }
+        if ((!scrubPreview || scrubPreview.direction !== direction) && monitorPreviewState && monitorPreviewState.url !== shotUrl) {
+          const previewLayer = monitorPreviewState.layer;
+          clearMonitorPreviewListeners();
+          monitorPreviewState = null;
+          monitorPreviewToken += 1;
+          if (previewLayer && previewLayer !== monitorFrontEl) hideMonitorLayer(previewLayer);
+        }
+        scrubPreview = {
+          direction,
+          progress: p,
+          neighborKey,
+          expectedKey: neighborKey,
+          sceneUrl,
+          monitorUrl: shotUrl,
+        };
+        prepareScenePreview(sceneUrl);
+        prepareMonitorPreview(shotUrl, altText);
+      } else {
+        scrubPreview.progress = p;
+      }
+      setInlineTransform(titleTrack, titleTransformFor(p));
+      setAttributeSafe(titleViewport, "aria-busy", "true");
+      applyScenePreviewProgress(p);
+      applyMonitorPreviewProgress(p);
+    }
+
+    function updateScrubDirectionPreview(dx, width) {
+      if (!swipe || !swipe.scrubActive) return;
+      const p = clampNumber(-dx / width, -1, 1);
+      if (p === 0) {
+        clearScrubVisuals();
+        return;
+      }
+      applyScrubVisuals(p);
+    }
+
+    function snapbackScrub(progress) {
+      const p = clampNumber(progress, -1, 1);
+      if (!motionAllowed() || Math.abs(p) < 0.001) {
+        clearScrubVisuals();
+        return;
+      }
+      cancelScrubSnapback();
+      const duration = clampNumber(120 + 100 * Math.abs(p), MOTION.snapMinMs, MOTION.snapMaxMs);
+      const motion = { handles: [], pending: 3 };
+      scrubSnapMotion = motion;
+      function partDone() {
+        motion.pending -= 1;
+        if (motion.pending > 0) return;
+        if (scrubSnapMotion === motion) {
+          scrubSnapMotion = null;
+          scrubPreview = null;
+        }
+      }
+      const from = titleTransformFor(p);
+      const to = titleTransformFor(0);
+      const titleHandle = runAnimation(
+        titleTrack,
+        [{ transform: from }, { transform: to }],
+        { duration, easing: MOTION.easeOut },
+        () => {
+          if (scrubSnapMotion !== motion) return;
+          clearInlineTransform(titleTrack);
+          if (titleViewport) setAttributeSafe(titleViewport, "aria-busy", "false");
+          partDone();
+        },
+      );
+      motion.handles.push(titleHandle);
+      const sceneHandles = animateSceneSnapback(p, duration, partDone);
+      if (Array.isArray(sceneHandles)) motion.handles.push(...sceneHandles);
+      const monitorHandles = animateMonitorSnapback(p, duration, partDone);
+      if (Array.isArray(monitorHandles)) motion.handles.push(...monitorHandles);
+    }
+
+    function captureSwipePointer(state) {
+      if (!state || state.captured || !state.captureEl || state.pointerId === undefined) return;
+      if (typeof state.captureEl.setPointerCapture !== "function") return;
+      try {
+        state.captureEl.setPointerCapture(state.pointerId);
+        state.captured = true;
+      } catch (error) {
+        state.captured = false;
+      }
+    }
+
+    function startSwipe(pointerId, x, y, captureEl) {
+      const now = clockNow();
       swipe = {
         pointerId,
         startX: Number.isFinite(x) ? x : 0,
@@ -1567,19 +3391,70 @@
         lastX: Number.isFinite(x) ? x : 0,
         lastY: Number.isFinite(y) ? y : 0,
         maxDist: 0,
+        axis: null,
+        scrubActive: false,
+        direction: 0,
+        width: 320,
+        samples: [{ x: Number.isFinite(x) ? x : 0, t: now }],
         captureEl: captureEl || null,
-        captured,
+        captured: false,
       };
+    }
+
+    function velocityXFromSwipe(state) {
+      if (!state || !Array.isArray(state.samples) || state.samples.length < 2) return 0;
+      const last = state.samples[state.samples.length - 1];
+      let first = state.samples[0];
+      for (let index = state.samples.length - 2; index >= 0; index -= 1) {
+        const sample = state.samples[index];
+        if (last.t - sample.t > SWIPE_VELOCITY_WINDOW_MS) break;
+        first = sample;
+      }
+      const dt = last.t - first.t;
+      if (!(dt > 0)) return 0;
+      return (last.x - first.x) / dt;
     }
 
     function updateSwipe(x, y) {
       if (!swipe) return;
-      if (Number.isFinite(x)) swipe.lastX = x;
-      if (Number.isFinite(y)) swipe.lastY = y;
-      const dx = Math.abs(swipe.lastX - swipe.startX);
-      const dy = Math.abs(swipe.lastY - swipe.startY);
-      const dist = Math.max(dx, dy);
+      const nx = Number.isFinite(x) ? x : swipe.lastX;
+      const ny = Number.isFinite(y) ? y : swipe.lastY;
+      swipe.lastX = nx;
+      swipe.lastY = ny;
+      const now = clockNow();
+      const samples = swipe.samples;
+      samples.push({ x: nx, t: now });
+      while (samples.length > 2 && now - samples[0].t > SWIPE_VELOCITY_WINDOW_MS * 2) samples.shift();
+      const dx = nx - swipe.startX;
+      const dy = ny - swipe.startY;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      const dist = Math.max(absX, absY);
       if (dist > swipe.maxDist) swipe.maxDist = dist;
+      if (!swipe.axis && dist >= SWIPE_MOVE_SLOP_PX) {
+        if (absX > absY) {
+          swipe.axis = "horizontal";
+          swipe.width = currentTitleWidth();
+          swipe.scrubActive = canScrubNow();
+          captureSwipePointer(swipe);
+          if (swipe.scrubActive) {
+            if (titleMotion) cancelTitleAnimation(renderedCtx);
+            if (sceneMotion) cancelSceneMotion(true);
+            if (monitorMotion) cancelMonitorMotion(true);
+            if (sceneReleaseMotion) cancelSceneReleaseMotion(true);
+            if (monitorReleaseMotion) cancelMonitorReleaseMotion(true);
+            addClass(stage, "is-dragging");
+          }
+        } else {
+          swipe.axis = "vertical";
+        }
+      }
+      if (swipe.axis === "horizontal" && swipe.scrubActive) {
+        const width = swipe.width || currentTitleWidth();
+        const p = clampNumber(-dx / width, -1, 1);
+        swipe.direction = p >= 0 ? 1 : -1;
+        updateScrubDirectionPreview(dx, width);
+      }
     }
 
     function finishSwipe(x, y) {
@@ -1590,32 +3465,64 @@
       updateSwipe(state.lastX, state.lastY);
       swipe = null;
       releasePointerCapture(state);
+      removeClass(stage, "is-dragging");
 
       const dx = state.lastX - state.startX;
       const dy = state.lastY - state.startY;
-      const absX = Math.abs(dx);
-      const absY = Math.abs(dy);
-      if (Math.max(absX, absY, state.maxDist) < SWIPE_THRESHOLD_PX) return;
-      if (absX === 0 && absY === 0) return;
-
-      armSuppressClick();
-      let direction;
-      if (absX >= absY) {
-        direction = dx < 0 ? 1 : -1; // swipe left = next, right = previous
-      } else {
-        direction = dy < 0 ? 1 : -1; // swipe up = next, down = previous
+      const velocityX = velocityXFromSwipe(state);
+      const width = state.width || currentTitleWidth();
+      const decision = resolveSwipeRelease({ dx, dy, width, velocityX });
+      if (state.axis === "horizontal" || (decision.axis === "vertical" && decision.commit)) {
+        armSuppressClick();
       }
-      if (onStep) onStep(direction);
+
+      if (state.scrubActive) {
+        const preview = scrubPreview;
+        if (decision.axis === "horizontal" && decision.commit && preview && preview.neighborKey && onStep) {
+          pendingScrubCommit = {
+            direction: decision.direction,
+            progress: clampNumber(preview.progress, -1, 1),
+            expectedKey: preview.expectedKey,
+          };
+          try {
+            onStep(decision.direction);
+          } catch (error) {
+            // Fall through to snapback below.
+          }
+          if (pendingScrubCommit) {
+            pendingScrubCommit = null;
+            snapbackScrub(preview ? preview.progress : decision.progress);
+          }
+          return;
+        }
+        snapbackScrub(preview ? preview.progress : 0);
+        return;
+      }
+
+      if (decision.axis === "none" || !decision.commit) return;
+      if (titleContext(renderedCtx) && Array.isArray(renderedCtx.items) && renderedCtx.items.length < 2) return;
+      if (onStep) onStep(decision.direction);
+    }
+
+    function cancelActiveSwipe() {
+      if (!swipe) return;
+      const state = swipe;
+      swipe = null;
+      releasePointerCapture(state);
+      removeClass(stage, "is-dragging");
+      if (state.scrubActive) snapbackScrub(scrubPreview ? scrubPreview.progress : 0);
     }
 
     function handlePointerDown(event) {
       if (destroyed || !event) return;
       if (event.isPrimary === false) return;
       if (event.pointerType === "mouse" && typeof event.button === "number" && event.button !== 0) return;
+      finishLetterIntro();
       clearSuppressClick();
-      if (isInteractiveTarget(event.target)) return;
+      if (isInteractiveTarget(event.target) && !isTitleSwipeSurface(event.target)) return;
       wheelAccum = 0;
-      if (swipe) releasePointerCapture(swipe);
+      if (swipe) cancelActiveSwipe();
+      if (scrubSnapMotion || scrubPreview) clearScrubVisuals();
       const captureEl = typeof stage.setPointerCapture === "function" ? stage : null;
       startSwipe(
         event.pointerId,
@@ -1632,7 +3539,7 @@
         Number.isFinite(event.clientX) ? event.clientX : swipe.lastX,
         Number.isFinite(event.clientY) ? event.clientY : swipe.lastY,
       );
-      if (swipe.maxDist > SWIPE_MOVE_SLOP_PX) preventEvent(event);
+      if (swipe.axis === "horizontal") preventEvent(event);
     }
 
     function handlePointerUp(event) {
@@ -1646,9 +3553,21 @@
     function handlePointerCancel(event) {
       if (!swipe) return;
       if (event && event.pointerId !== undefined && swipe.pointerId !== undefined && event.pointerId !== swipe.pointerId) return;
-      const state = swipe;
-      swipe = null;
-      releasePointerCapture(state);
+      cancelActiveSwipe();
+    }
+
+    function handleLostPointerCapture(event) {
+      if (!swipe) return;
+      if (event && event.pointerId !== undefined && swipe.pointerId !== undefined && event.pointerId !== swipe.pointerId) return;
+      // Transferring capture from the original target to the stage fires a bubbling
+      // lostpointercapture on the target; ignore it unless the stage itself lost capture.
+      if (!swipe.captured) return;
+      if (event && event.target && swipe.captureEl && event.target !== swipe.captureEl) return;
+      cancelActiveSwipe();
+    }
+
+    function handleDragStart(event) {
+      if (swipe && swipe.axis === "horizontal") preventEvent(event);
     }
 
     function touchPoint(event, listName) {
@@ -1661,8 +3580,9 @@
       if (destroyed || !event) return;
       const touches = event.touches;
       if (!touches || touches.length !== 1) return;
+      finishLetterIntro();
       clearSuppressClick();
-      if (isInteractiveTarget(event.target)) return;
+      if (isInteractiveTarget(event.target) && !isTitleSwipeSurface(event.target)) return;
       const point = touchPoint(event, "touches");
       if (!point) return;
       wheelAccum = 0;
@@ -1674,7 +3594,7 @@
       const point = touchPoint(event, "touches");
       if (!point) return;
       updateSwipe(point.clientX, point.clientY);
-      if (swipe.maxDist > SWIPE_MOVE_SLOP_PX) preventEvent(event);
+      if (swipe.axis === "horizontal") preventEvent(event);
     }
 
     function handleTouchEnd(event) {
@@ -1687,10 +3607,7 @@
     }
 
     function handleTouchCancel() {
-      if (!swipe) return;
-      const state = swipe;
-      swipe = null;
-      releasePointerCapture(state);
+      cancelActiveSwipe();
     }
 
     function registerStageListener(type, handler, options) {
@@ -1714,11 +3631,246 @@
       stageListeners.push({ type, handler, options: usedOptions });
     }
 
+    // ---- Letter intro / letter reel --------------------------------------
+
+    function railButtonForKey(key) {
+      if (!railEl) return null;
+      const target = String(key || "");
+      if (!target) return null;
+      let nodes = [];
+      try {
+        if (typeof railEl.querySelectorAll === "function") nodes = Array.from(railEl.querySelectorAll(".rail-item"));
+        else if (railEl.children && typeof railEl.children.length === "number") nodes = Array.from(railEl.children);
+        else if (railEl.childNodes && typeof railEl.childNodes.length === "number") nodes = Array.from(railEl.childNodes);
+      } catch (error) { nodes = []; }
+      for (const node of nodes) {
+        if (!node || typeof node.getAttribute !== "function") continue;
+        if (getAttributeSafe(node, "data-key") === target) return node;
+      }
+      return null;
+    }
+
+    function clearRailPreview() {
+      if (!railEl) return;
+      let nodes = [];
+      try {
+        if (typeof railEl.querySelectorAll === "function") nodes = Array.from(railEl.querySelectorAll(".is-intro-preview"));
+        else if (railEl.children && typeof railEl.children.length === "number") nodes = Array.from(railEl.children);
+      } catch (error) { nodes = []; }
+      for (const node of nodes) removeClass(node, "is-intro-preview");
+    }
+
+    function setRailPreview(key) {
+      if (!railEl) return;
+      clearRailPreview();
+      const button = railButtonForKey(key);
+      if (button) addClass(button, "is-intro-preview");
+    }
+
+    function createLetterFx(initialLetter) {
+      let sentenceOverlay = null;
+      let glyphOverlay = null;
+      if (letterWrapEl) {
+        sentenceOverlay = makeSpan(
+          "sentence-token is-active is-letter is-glyph letter-intro-overlay letter-intro-sentence",
+          initialLetter,
+        );
+        setAttributeSafe(sentenceOverlay, "aria-hidden", "true");
+        letterWrapEl.appendChild(sentenceOverlay);
+        addClass(letterWrapEl, "is-intro-active");
+      }
+      if (glyphEl && !glyphEl.hidden) {
+        glyphOverlay = makeSpan("stage-glyph-intro letter-intro-overlay stage-glyph-letter", initialLetter);
+        setAttributeSafe(glyphOverlay, "aria-hidden", "true");
+        glyphEl.appendChild(glyphOverlay);
+        addClass(glyphEl, "is-intro-active");
+      }
+      if (!sentenceOverlay && !glyphOverlay && !railEl) return null;
+      if (railEl) addClass(railEl, "is-intro-active");
+      return {
+        sentenceOverlay,
+        glyphOverlay,
+        railActive: !!railEl,
+        timers: [],
+        handles: [],
+      };
+    }
+
+    function cleanupLetterFx(state) {
+      if (!state) return;
+      for (const timer of state.timers || []) clearMotionTimer(timer);
+      state.timers = [];
+      for (const handle of state.handles || []) {
+        try { handle.cancel(); } catch (error) { /* ignore */ }
+      }
+      state.handles = [];
+      if (state.sentenceOverlay && state.sentenceOverlay.parentNode) {
+        try { state.sentenceOverlay.parentNode.removeChild(state.sentenceOverlay); } catch (error) { /* ignore */ }
+      }
+      if (state.glyphOverlay && state.glyphOverlay.parentNode) {
+        try { state.glyphOverlay.parentNode.removeChild(state.glyphOverlay); } catch (error) { /* ignore */ }
+      }
+      if (letterWrapEl) removeClass(letterWrapEl, "is-intro-active");
+      if (glyphEl) removeClass(glyphEl, "is-intro-active");
+      if (railEl) removeClass(railEl, "is-intro-active");
+      clearRailPreview();
+    }
+
+    function setLetterFxText(state, letter) {
+      if (state.sentenceOverlay) state.sentenceOverlay.textContent = letter;
+      if (state.glyphOverlay) state.glyphOverlay.textContent = letter;
+    }
+
+    function animateLetterIn(state, duration, direction, onDone) {
+      const nodes = [state.sentenceOverlay, state.glyphOverlay].filter(Boolean);
+      if (!motionAllowed() || duration <= 0 || nodes.length === 0) {
+        if (typeof onDone === "function") onDone();
+        return;
+      }
+      const d = direction === -1 ? -1 : 1;
+      const startY = d > 0 ? ".18em" : "-.18em";
+      const frames = [
+        { opacity: "0", transform: `translate3d(0, ${startY}, 0) scale(.98)` },
+        { opacity: "1", transform: "translate3d(0, 0, 0) scale(1)" },
+      ];
+      let remaining = nodes.length;
+      let completed = false;
+      function oneDone() {
+        if (completed) return;
+        remaining -= 1;
+        if (remaining > 0) return;
+        completed = true;
+        if (typeof onDone === "function") onDone();
+      }
+      for (const node of nodes) {
+        const handle = runAnimation(node, frames, { duration, easing: MOTION.easeOut }, oneDone);
+        state.handles.push(handle);
+      }
+    }
+
+    function animateLetterOut(state, duration, direction) {
+      if (!motionAllowed() || duration <= 0) return;
+      const d = direction === -1 ? -1 : 1;
+      const endY = d > 0 ? "-.18em" : ".18em";
+      const frames = [
+        { opacity: "1", transform: "translate3d(0, 0, 0)" },
+        { opacity: "0", transform: `translate3d(0, ${endY}, 0)` },
+      ];
+      for (const node of [state.sentenceOverlay, state.glyphOverlay]) {
+        if (!node) continue;
+        const handle = runAnimation(node, frames, { duration, easing: MOTION.easeOut }, () => {});
+        state.handles.push(handle);
+      }
+    }
+
+    function finishLetterIntro() {
+      if (!letterIntroState) return false;
+      const state = letterIntroState;
+      letterIntroState = null;
+      cleanupLetterFx(state);
+      return true;
+    }
+
+    function finishLetterRoll() {
+      if (!letterRollState) return false;
+      const state = letterRollState;
+      letterRollState = null;
+      cleanupLetterFx(state);
+      return true;
+    }
+
+    function startLetterIntro(snapshot) {
+      if (destroyed || !motionAllowed() || letterIntroState || !renderedCtx) return false;
+      const ctx = renderedCtx;
+      if (ctx.level !== "letter" || !ctx.letter) return false;
+      const targetKey = itemKeyString(ctx.selectedItem) || ctx.letter;
+      const sequence = letterIntroSequence(ctx.items, targetKey);
+      if (!Array.isArray(sequence) || sequence.length < 2) return false;
+      finishLetterRoll();
+      const state = createLetterFx(sequence[0]);
+      if (!state) return false;
+      state.sequence = sequence;
+      letterIntroState = state;
+      setRailPreview(sequence[0]);
+      animateLetterIn(state, MOTION.introStepMs * 0.8);
+
+      let at = MOTION.introHoldMs;
+      for (let index = 1; index < sequence.length; index += 1) {
+        ((stepIndex, stepAt) => {
+          const timer = timerSet ? timerSet(() => {
+            if (letterIntroState !== state || destroyed) return;
+            const letter = sequence[stepIndex];
+            setLetterFxText(state, letter);
+            setRailPreview(itemKeyString(
+              ctx.items.find((item) => itemKeyString(item).toUpperCase() === String(letter).toUpperCase())
+              || { key: letter },
+            ) || letter);
+            animateLetterIn(state, MOTION.introStepMs * 0.85);
+          }, stepAt) : null;
+          if (timer !== null && timer !== undefined) state.timers.push(timer);
+        })(index, at);
+        at += MOTION.introStepMs + MOTION.introHoldMs;
+      }
+      const finishAt = Math.max(at - MOTION.introHoldMs + MOTION.introSettleMs, MOTION.introHoldMs + MOTION.introStepMs);
+      const finishTimer = timerSet ? timerSet(() => {
+        if (letterIntroState === state) finishLetterIntro();
+      }, finishAt) : null;
+      if (finishTimer !== null && finishTimer !== undefined) state.timers.push(finishTimer);
+      return true;
+    }
+
+    function startLetterRoll(prevCtx, ctx, direction) {
+      if (destroyed || !motionAllowed() || !prevCtx || !ctx) return false;
+      if (prevCtx.level !== "letter" || ctx.level !== "letter") return false;
+      if (!prevCtx.letter || !ctx.letter || prevCtx.letter === ctx.letter) return false;
+      finishLetterIntro();
+      finishLetterRoll();
+      const state = createLetterFx(prevCtx.letter);
+      if (!state) return false;
+      state.from = prevCtx.letter;
+      state.to = ctx.letter;
+      state.direction = direction === -1 ? -1 : 1;
+      letterRollState = state;
+      setRailPreview(prevCtx.selectedKey || prevCtx.letter);
+      const outDuration = Math.round(MOTION.letterStepMs * 0.45);
+      animateLetterOut(state, outDuration, state.direction);
+      const timer = timerSet ? timerSet(() => {
+        if (letterRollState !== state || destroyed) return;
+        setLetterFxText(state, state.to);
+        setRailPreview(ctx.selectedKey || ctx.letter);
+        animateLetterIn(state, Math.max(40, MOTION.letterStepMs - outDuration), state.direction, () => {
+          if (letterRollState === state) finishLetterRoll();
+        });
+      }, outDuration) : null;
+      if (timer !== null && timer !== undefined) state.timers.push(timer);
+      return true;
+    }
+
+    function animateDrift(element, direction, delay) {
+      if (!element || !motionAllowed()) return;
+      const d = direction >= 0 ? 1 : -1;
+      const offset = d * MOTION.driftPx;
+      const frames = [
+        { opacity: "0.35", transform: `translate3d(${offset}px, 0, 0)` },
+        { opacity: "1", transform: "translate3d(0, 0, 0)" },
+      ];
+      runAnimation(element, frames, { duration: MOTION.driftMs, delay, easing: MOTION.easeOut }, () => {});
+    }
+
     // ---- Render ----------------------------------------------------------
 
     function render(snapshot) {
       if (destroyed) return;
       const snap = snapshot && typeof snapshot === "object" ? snapshot : {};
+      const prevCtx = renderedCtx;
+      const rawHandoff = pendingScrubCommit;
+      pendingScrubCommit = null;
+      const hasActiveScrub = !!(swipe && swipe.scrubActive);
+      if (hasActiveScrub) cancelActiveSwipe();
+      if (letterRollState) finishLetterRoll();
+      const restoreFocusAtStart = titleCurrentHasFocus() || titleFocusRestore;
+      if (titleMotion) cancelTitleAnimation(prevCtx, true);
+      if (restoreFocusAtStart) titleFocusRestore = true;
       const level = resolveLevel(snap);
       const items = resolveItems(snap);
       const selectedIndex = resolveSelectedIndex(snap, items);
@@ -1796,6 +3948,20 @@
         searchTotal,
       };
 
+      const sameLetterIntroContext = !!(letterIntroState
+        && !hasActiveScrub
+        && !rawHandoff
+        && prevCtx
+        && prevCtx.level === "letter"
+        && ctx.level === "letter"
+        && prevCtx.selectedKey === ctx.selectedKey
+        && (snap.direction === undefined || snap.direction === 0));
+      if (letterIntroState && sameLetterIntroContext) {
+        renderedCtx = ctx;
+        return;
+      }
+      if (letterIntroState) finishLetterIntro();
+
       // Root/stage data contract.
       setData(root, "level", level);
       setData(root, "scene", selectedGame ? "game" : "hero");
@@ -1803,6 +3969,9 @@
       const titleForLength = level === "platform"
         ? platformName
         : (level === "letter" ? letterText : title);
+      const priorTitleHeight = titleViewport && prevCtx && titleContext(prevCtx)
+        ? measureHeight(titleViewport)
+        : 0;
       setData(stage, "titleLength", titleLengthFor(titleForLength));
 
       // Accent hue: deterministic for games, platform-derived elsewhere.
@@ -1826,6 +3995,14 @@
       setStyleVar(root, "--accent-h", hue);
       setStyleVar(root, "--accent-h2", hue2);
 
+      const direction = snap.direction === 1 ? 1 : (snap.direction === -1 ? -1 : 0);
+      let handoff = null;
+      if (rawHandoff && rawHandoff.expectedKey === ctx.selectedKey && rawHandoff.direction === direction) {
+        handoff = rawHandoff;
+      } else if (rawHandoff || scrubPreview || scrubSnapMotion) {
+        clearScrubVisuals();
+      }
+
       // Managed elements.
       buildSentence(ctx);
       buildRail(ctx);
@@ -1833,23 +4010,104 @@
       buildHint(ctx);
       buildGlyph(ctx);
       if (actionsEl) setHidden(actionsEl, !selectedIsGame);
-      buildMonitor(ctx);
-      updateScene(ctx);
+      buildMonitor(ctx, direction, handoff);
+      updateScene(ctx, direction, handoff);
+      transitionTitle(prevCtx, ctx, snap, handoff, priorTitleHeight);
       preloadNeighborArt(ctx);
+
+      if (prevCtx
+          && prevCtx.level === "letter"
+          && ctx.level === "letter"
+          && prevCtx.letter !== ctx.letter
+          && direction !== 0
+          && (snap.transition === "move" || snap.transition === "hop")) {
+        startLetterRoll(prevCtx, ctx, direction);
+      }
+
+      const selectionChanged = !prevCtx
+        || prevCtx.level !== ctx.level
+        || prevCtx.selectedKey !== ctx.selectedKey;
+      if (selectionChanged
+          && direction !== 0
+          && (snap.transition === "move" || snap.transition === "hop" || snap.transition === "lateral")) {
+        animateDrift(railEl, direction, MOTION.driftDelayMs);
+        animateDrift(metaEl, direction, MOTION.driftDelayMs);
+      }
+
+      if (handoff) scrubPreview = null;
+      renderedCtx = ctx;
+    }
+
+    function cancelMotion() {
+      finishLetterIntro();
+      finishLetterRoll();
+      cancelScrubSnapback();
+      pendingScrubCommit = null;
+      scrubPreview = null;
+      if (swipe) {
+        const state = swipe;
+        swipe = null;
+        releasePointerCapture(state);
+      }
+      if (titleMotion) {
+        const motion = titleMotion;
+        titleMotion = null;
+        try { motion.cancel(); } catch (error) { /* ignore */ }
+        resetTitleViewportVisuals();
+        if (renderedCtx && titleContext(renderedCtx) && titleSlots) populateTitleRest(renderedCtx);
+      }
+      if (sceneReleaseMotion) cancelSceneReleaseMotion(true);
+      if (monitorReleaseMotion) cancelMonitorReleaseMotion(true);
+      if (sceneMotion) cancelSceneMotion(true);
+      if (monitorMotion) cancelMonitorMotion(true);
+      if (scenePreviewState) resetScenePreview();
+      else clearSceneLayerMotion();
+      if (monitorPreviewState) resetMonitorPreview();
+      else if (monitorFrontEl && monitorFrontShown) clearMonitorLayerOnly(monitorFrontEl);
+      resetTitleViewportVisuals();
+      clearAllMotion();
+      clearSceneLayerMotion();
+      if (monitorPreviewState || !monitorCleanup) {
+        if (!monitorMotion) clearMonitorLayerStyles();
+      }
+      removeClass(stage, "is-dragging");
     }
 
     function destroy() {
       if (destroyed) return;
       destroyed = true;
+      finishLetterIntro();
+      finishLetterRoll();
+      cancelScrubSnapback();
+      pendingScrubCommit = null;
+      scrubPreview = null;
+      scrubApplying = false;
+      titleFocusRestore = false;
+      cancelSceneReleaseMotion(false);
+      cancelMonitorReleaseMotion(false);
       sceneToken += 1;
       monitorToken += 1;
+      scenePreviewToken += 1;
+      monitorPreviewToken += 1;
       clearSceneListeners();
+      clearScenePreviewListeners();
+      scenePreviewState = null;
       clearMonitorListeners();
+      clearMonitorPreviewListeners();
+      monitorPreviewState = null;
+      clearAllMotion();
+      if (titleSlots) {
+        for (const slot of [titleSlots.prev, titleSlots.current, titleSlots.next]) clearElement(slot);
+      }
+      resetTitleViewportVisuals();
+      clearSceneLayerMotion();
+      clearMonitorLayerStyles();
       clearSuppressClickTimer();
       if (swipe) {
         releasePointerCapture(swipe);
         swipe = null;
       }
+      removeClass(stage, "is-dragging");
       wheelAccum = 0;
       for (const listener of stageListeners) {
         try {
@@ -1878,6 +4136,8 @@
     registerStageListener("pointermove", handlePointerMove, { passive: false });
     registerStageListener("pointerup", handlePointerUp, { passive: true });
     registerStageListener("pointercancel", handlePointerCancel, { passive: true });
+    registerStageListener("lostpointercapture", handleLostPointerCapture, { passive: true });
+    registerStageListener("dragstart", handleDragStart, { passive: false });
     registerStageListener("click", handleStageClick, true);
 
     const hasPointerEvents = !!(win && typeof win.PointerEvent !== "undefined");
@@ -1891,12 +4151,18 @@
     return {
       render,
       focus: focusStage,
+      startLetterIntro,
+      finishIntro: finishLetterIntro,
+      cancelMotion,
       destroy,
     };
   }
 
   const StageView = {
     createStageView,
+    letterIntroSequence,
+    resolveSwipeRelease,
+    MOTION,
     platformDisplayLabel,
     hueForKey,
     platformHue,

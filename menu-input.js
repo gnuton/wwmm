@@ -300,6 +300,7 @@
       ? opts.focusTarget
       : null;
     const isBlockedCallback = typeof opts.isBlocked === "function" ? opts.isBlocked : null;
+    const beforeInput = typeof opts.beforeInput === "function" ? opts.beforeInput : null;
     const repeatDelay = toDelay(opts.repeatDelay, DEFAULTS.repeatDelay);
     const repeatRate = toDelay(opts.repeatRate, DEFAULTS.repeatRate);
     const hopRepeatDelay = toDelay(opts.hopRepeatDelay, DEFAULTS.hopRepeatDelay);
@@ -344,6 +345,25 @@
     function callController(method) {
       if (!controller || typeof controller[method] !== "function") return undefined;
       return controller[method].apply(controller, Array.prototype.slice.call(arguments, 1));
+    }
+
+    function notifyBeforeInput() {
+      if (!beforeInput) return;
+      try {
+        beforeInput();
+      } catch (error) {
+        // Input routing must continue even if an intro/UI interrupt fails.
+      }
+    }
+
+    function dispatchController(method) {
+      notifyBeforeInput();
+      return callController.apply(null, arguments);
+    }
+
+    function focusSearchWithInput() {
+      notifyBeforeInput();
+      return focusSearchInput();
     }
 
     function preventDefault(event) {
@@ -478,36 +498,36 @@
 
       if (command === "move-prev") {
         preventDefault(event);
-        callController("move", -1);
+        dispatchController("move", -1);
         focusWheel();
         return;
       }
       if (command === "move-next") {
         preventDefault(event);
-        callController("move", 1);
+        dispatchController("move", 1);
         focusWheel();
         return;
       }
       if (command === "hop-prev") {
         preventDefault(event);
-        callController("hop", -1);
+        dispatchController("hop", -1);
         focusWheel();
         return;
       }
       if (command === "hop-next") {
         preventDefault(event);
-        callController("hop", 1);
+        dispatchController("hop", 1);
         focusWheel();
         return;
       }
       if (command === "activate") {
         preventDefault(event);
-        callController("activate");
+        dispatchController("activate");
         focusWheel();
         return;
       }
       if (command === "back") {
-        const result = callController("back");
+        const result = dispatchController("back");
         if (result === "root") return;
         preventDefault(event);
         focusWheel();
@@ -515,7 +535,7 @@
       }
       if (command === "search") {
         preventDefault(event);
-        focusSearchInput();
+        focusSearchWithInput();
       }
     }
 
@@ -539,7 +559,7 @@
           lastRemoteNavAt = now;
         }
         preventDefault(event);
-        callController("move", key === "ArrowUp" ? -1 : 1);
+        dispatchController("move", key === "ArrowUp" ? -1 : 1);
         return;
       }
 
@@ -547,14 +567,14 @@
         if (event.repeat || event.shiftKey) return;
         if (!canActivateSearchResult()) return;
         preventDefault(event);
-        callController("activate");
+        dispatchController("activate");
         return;
       }
 
       if (key === "Escape") {
         if (event.repeat) return;
         preventDefault(event);
-        const result = callController("back");
+        const result = dispatchController("back");
         if (result === "search" || result === "pop" || result === "root") {
           blurSearchInput();
           focusWheel();
@@ -639,7 +659,7 @@
         if (dir !== 0) {
           if (isMove) nextMoveRepeat = now + delay;
           else nextHopRepeat = now + delay;
-          callController(isMove ? "move" : "hop", dir);
+          dispatchController(isMove ? "move" : "hop", dir);
         } else if (isMove) {
           nextMoveRepeat = 0;
         } else {
@@ -658,7 +678,7 @@
       if (now >= nextAt) {
         if (isMove) nextMoveRepeat = now + rate;
         else nextHopRepeat = now + rate;
-        callController(isMove ? "move" : "hop", dir);
+        dispatchController(isMove ? "move" : "hop", dir);
       }
     }
 
@@ -669,7 +689,7 @@
     }
 
     function handleGamepadBack() {
-      const result = callController("back");
+      const result = dispatchController("back");
       if (result === "pop" || result === "search") {
         if (!isSearchActive()) focusWheel();
       }
@@ -708,9 +728,9 @@
       const prevSearch = edgeState.search;
       updateEdges(state);
 
-      if (state.activate && !prevActivate) callController("activate");
+      if (state.activate && !prevActivate) dispatchController("activate");
       if (state.back && !prevBack) handleGamepadBack();
-      if (state.search && !prevSearch) focusSearchInput();
+      if (state.search && !prevSearch) focusSearchWithInput();
     }
 
     function schedulePoll() {

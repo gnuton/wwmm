@@ -828,7 +828,11 @@
 
   function bindInput() {
     if (searchInput) {
+      searchInput.addEventListener("focus", () => {
+        if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
+      });
       searchInput.addEventListener("input", () => {
+        if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
         if (controller) controller.setSearch(searchInput.value);
       });
     }
@@ -1753,6 +1757,9 @@
       applyAppearance(appearance);
       syncAppearanceControls();
       writeStoredAppearance(appearance);
+      if (appearance.reduceMotion && stageView && typeof stageView.cancelMotion === "function") {
+        stageView.cancelMotion();
+      }
     }
 
     applyAppearance(appearance);
@@ -1786,6 +1793,9 @@
             appearance.reduceMotion = !!(event && typeof event.matches === "boolean" ? event.matches : mq.matches);
             applyAppearance(appearance);
             syncAppearanceControls();
+            if (appearance.reduceMotion && stageView && typeof stageView.cancelMotion === "function") {
+              stageView.cancelMotion();
+            }
           };
           if (typeof mq.addEventListener === "function") mq.addEventListener("change", onMotionChange);
           else if (typeof mq.addListener === "function") mq.addListener(onMotionChange);
@@ -1863,6 +1873,7 @@
 
     function openSettings(options) {
       if (!settingsView) return;
+      if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
       const o = options && typeof options === "object" ? options : {};
       const fromPlayer = !!o.fromPlayer;
       const section = typeof o.section === "string" && o.section.trim() ? o.section.trim() : "controls";
@@ -2002,7 +2013,10 @@
       document.addEventListener("keydown", onSettingsKeyDown);
     }
 
-    if (settingsBtn) settingsBtn.addEventListener("click", () => openSettings({}));
+    if (settingsBtn) settingsBtn.addEventListener("click", () => {
+      if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
+      openSettings({});
+    });
     if (settingsBackBtn) settingsBackBtn.addEventListener("click", closeSettings);
     if (playerControlsBtn) {
       playerControlsBtn.addEventListener("click", () => openSettings({ section: "controls", fromPlayer: true, returnFocus: playerControlsBtn }));
@@ -2061,14 +2075,15 @@
         root,
         stage,
         heroImage: "assets/arcade-hero.webp",
-        onSelect: (key) => {
-          if (controller) controller.selectKey(key);
+        onSelect: (key, direction) => {
+          if (controller) controller.selectKey(key, direction);
         },
         onActivate: () => {
           if (controller) controller.activate();
         },
         onStep: (delta) => {
-          if (controller) controller.moveBy(delta);
+          if (!controller) return false;
+          return controller.moveBy(delta);
         },
         onGoTo: (path) => {
           if (!controller) return;
@@ -2115,6 +2130,7 @@
       controller = MenuController.createMenuController({
         model,
         store,
+        startSinglePlatform: true,
         onChange: (snapshot) => {
           currentSnapshot = snapshot;
           renderMenu(snapshot);
@@ -2126,6 +2142,14 @@
       });
       currentSnapshot = controller.getSnapshot();
       renderMenu(currentSnapshot);
+      const startEffect = typeof controller.consumeStartEffect === "function"
+        ? controller.consumeStartEffect()
+        : (currentSnapshot && currentSnapshot.startEffect);
+      if (startEffect === "letter-intro"
+          && stageView
+          && typeof stageView.startLetterIntro === "function") {
+        stageView.startLetterIntro(currentSnapshot);
+      }
       menuInput = MenuInput.createMenuInput({
         controller,
         searchInput,
@@ -2133,6 +2157,9 @@
           if (stageView && typeof stageView.focus === "function") stageView.focus();
         },
         isBlocked: isMenuBlocked,
+        beforeInput: () => {
+          if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
+        },
       });
       updateCatalogMeta(entries);
       setStatus("");
