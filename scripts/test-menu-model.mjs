@@ -722,4 +722,39 @@ assert.equal(allManyTotal.total, 300);
 assert.equal(allManyTotal.limit, 400);
 assert.equal(allManyTotal.truncated, false);
 
+// 13. Favorites pseudo-platform and dynamic favorite updates.
+{
+  const favModel = buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra", "nes:contra", "atari:missing"],
+  });
+  const root = favModel.getRoot();
+  assert.equal(root.items[0].key, MenuModel.FAVORITES_KEY);
+  assert.equal(root.items[0].label, "Favorites");
+  assert.equal(root.items[0].meta, "2 games saved locally");
+  assert.equal(root.items[0].targetPath, MenuModel.FAVORITES_PATH);
+  assert.deepEqual(root.items.slice(1).map((item) => item.key), ["sega", "mame", "gb", "nes"]);
+  const favoritesWheel = favModel.getWheel(MenuModel.FAVORITES_PATH);
+  assert.equal(favoritesWheel.level, "game");
+  assert.equal(favoritesWheel.platformId, "favorites");
+  assert.equal(favoritesWheel.platformLabel, "Favorites");
+  assert.equal(favoritesWheel.favorites, true);
+  assert.deepEqual(favoritesWheel.items.map((item) => item.gameKey), ["mame:contra", "nes:contra"]);
+  assert.ok(favoritesWheel.items.every((item) => item.bucket === ""));
+  assert.equal(favModel.isFavorite("mame:contra"), true);
+  assert.equal(favModel.isFavorite("sega:sonic-a"), false);
+  assert.equal(favModel.getGameLocation("mame:contra").wheelPath, "/mame/C");
+
+  favModel.setFavoriteKeys(new Set(["sega:sonic-a", "unknown:game"]));
+  assert.deepEqual(favModel.getFavoriteKeys(), ["sega:sonic-a"]);
+  assert.equal(favModel.getRoot().items[0].meta, "1 game saved locally");
+  assert.deepEqual(favModel.getWheel(MenuModel.FAVORITES_PATH).items.map((item) => item.gameKey), ["sega:sonic-a"]);
+
+  favModel.setFavoriteKeys([]);
+  assert.equal(favModel.getWheel(MenuModel.FAVORITES_PATH), null);
+  assert.deepEqual(favModel.getRoot().items.map((item) => item.key), ["sega", "mame", "gb", "nes"]);
+  assert.deepEqual(favModel.getFavoriteKeys(), []);
+}
+
 console.log("menu-model tests passed");

@@ -1429,4 +1429,81 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.equal(h.controller.getSnapshot().selectedKey, null);
 }
 
+// 12. Favorites wheel navigation, hop fallback, and launch.
+{
+  const favoritesModel = MenuModel.buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra", "nes:contra"],
+  });
+  const h = makeController({ model: favoritesModel, hopPage: 5 });
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.items[0].key, MenuModel.FAVORITES_KEY);
+  assert.equal(h.controller.activate().kind, "category");
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.wheelPath, MenuModel.FAVORITES_PATH);
+  assert.equal(snap.level, "game");
+  assert.equal(snap.count, 2);
+  assert.deepEqual(snap.items.map((item) => item.gameKey), ["mame:contra", "nes:contra"]);
+  assert.equal(snap.selectedKey, "mame:contra");
+  assert.equal(snap.breadcrumb[0].path, "/");
+  assert.equal(h.controller.hop(1), true, "hop pages within favorites instead of jumping letters");
+  assert.equal(h.controller.getSnapshot().selectedKey, "nes:contra");
+  const activated = h.controller.activate();
+  assert.equal(activated.kind, "game");
+  assert.equal(activated.game.gameKey, "nes:contra");
+  assert.equal(h.launches.length, 1);
+}
+
+// 12b. Dynamic favorite removal repairs stack and selection via refresh().
+{
+  const favoritesModel = MenuModel.buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra", "nes:contra"],
+  });
+  const h = makeController({ model: favoritesModel });
+  assert.equal(h.controller.activate().kind, "category");
+  assert.equal(h.controller.getSnapshot().wheelPath, MenuModel.FAVORITES_PATH);
+  assert.equal(h.controller.getSnapshot().selectedKey, "mame:contra");
+
+  favoritesModel.setFavoriteKeys(["nes:contra"]);
+  assert.equal(h.controller.refresh(), true);
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.wheelPath, MenuModel.FAVORITES_PATH);
+  assert.equal(snap.selectedKey, "nes:contra");
+  assert.equal(snap.transition, "refresh");
+
+  favoritesModel.setFavoriteKeys([]);
+  assert.equal(h.controller.refresh(), true);
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.wheelPath, "/");
+  assert.equal(snap.level, "platform");
+  assert.equal(snap.selectedKey, "sega");
+  assert.equal(snap.count, 5);
+  assert.ok(snap.selectedItem);
+}
+
+// 12c. Dynamic favorite removal while searching still repairs the hidden stack.
+{
+  const favoritesModel = MenuModel.buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra"],
+  });
+  const h = makeController({ model: favoritesModel });
+  assert.equal(h.controller.activate().kind, "category");
+  h.controller.setSearch("contra");
+  assert.equal(h.controller.getSnapshot().searching, true);
+  favoritesModel.setFavoriteKeys([]);
+  assert.equal(h.controller.refresh(), true);
+  assert.equal(h.controller.getSnapshot().searching, true);
+  h.controller.setSearch("");
+  const snap = h.controller.getSnapshot();
+  assert.equal(snap.searching, false);
+  assert.equal(snap.wheelPath, "/");
+  assert.equal(snap.selectedKey, "sega");
+  assert.ok(snap.selectedItem);
+}
+
 console.log("menu-controller tests passed");

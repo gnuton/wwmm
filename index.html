@@ -51,6 +51,7 @@
         <p id="stage-meta" class="stage-meta"></p>
         <div id="stage-actions" class="stage-actions" hidden>
           <button class="play-cta" id="play-btn" type="button"><span>Play</span><span class="play-cta-key" aria-hidden="true">↵</span></button>
+          <button class="favorite-cta" id="favorite-btn" type="button" aria-pressed="false" title="Save this ROM locally on this device"><span class="favorite-cta-icon" id="favorite-btn-icon" aria-hidden="true">☆</span><span id="favorite-btn-label">Favorite</span></button>
           <label class="file-link" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually"><span>Pick ROM file…</span><input id="play-rom-input" type="file" accept=".zip,.7z" hidden></label>
           <span class="action-note" id="preview-note">No ROMs bundled. Use files you own.</span>
         </div>
@@ -323,7 +324,7 @@
                 </div>
                 <div class="about-block">
                   <h4 class="about-heading">No ROMs bundled</h4>
-                  <p>No ROMs are bundled, downloaded or linked by this app. Play only ROMs you own and may legally use. Local files stay in your browser and are never uploaded.</p>
+                  <p>No ROMs are bundled. Play and Favorites use the configured web source or local files you own; only use ROMs you may legally use. Local files and favorites stay in your browser and are never uploaded.</p>
                 </div>
                 <div class="about-block">
                   <h4 class="about-heading">Controls &amp; emulator</h4>
@@ -405,6 +406,7 @@
   <script src="game-controls-core.cjs"></script>
   <script src="touch-controls.cjs"></script>
   <script src="game-controls.js"></script>
+  <script src="favorites.js"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>
 </body>

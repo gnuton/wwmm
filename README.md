@@ -23,6 +23,7 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `platform-registry.cjs` - validates platform definitions, aliases, allowed cores, ROM extensions, and local ROM directories
 - `menu-model.js` - builds Platform → Letter → Game menus and the cross-platform search index
 - `menu-store.js` - persists menu path/selection in `localStorage`
+- `favorites.js` - IndexedDB local ROM cache for favorites (metadata + Blob storage), download progress, persistent-storage request
 - `menu-controller.js` - menu navigation state (move/hop/open/back/search/restore)
 - `menu-input.js` - keyboard/gamepad input router (held-key repeat, deadzone, edge detection, TV remote keycodes)
 - `device.cjs` - platform/capability detection (PC, phone/tablet, Steam Deck, webOS/Tizen/Fire TV/Android TV), gamepad family/mapping checks, safe pad selection, trackball auto-enable rule, and device hints
@@ -122,12 +123,23 @@ Typing in the search box searches across all platforms (title, developer/manufac
 - **Esc** (or gamepad B) clears the query and returns focus to the stage, restoring the prior menu and its selection. The next Esc backs out of the restored menu.
 - Launching from search — Enter/A, or **Play** / **Pick ROM file…** — also clears the search and navigates the menu to that game's real Platform → Letter → Game path, so returning to the library restores that path rather than the search view.
 
+### Favorites (local ROM cache)
+
+Select a game and press **Favorite** next to **Play** to keep its ROM locally in the browser:
+
+- The app downloads the ROM from the configured `romUrl` (or copies it from the platform's `localDirs`) with progress shown in the button and status note. If no source can be fetched, it opens the file picker and stores the chosen local file as the favorite.
+- The ROM Blob and metadata are stored in **IndexedDB** on this device. The button switches to **★ Saved locally**, and **Play** uses that saved copy before trying the web source or local folder.
+- When at least one favorite exists, a **Favorites** entry appears at the top of the platform menu with a single wheel of saved games. It updates immediately as favorites are added or removed.
+- Pressing **Saved locally** again deletes the favorite and its stored ROM. Browser storage persistence is requested on first save, but clearing site data or storage pressure can still remove favorites; quota errors are reported in the status line.
+- Favorites only cache the ROM. EmulatorJS and its cores still load from the CDN, so fully offline play additionally needs those assets cached by the browser.
+
 ### Local ROMs and launch order
 
-1. If the selected entry has a configured remote `romUrl` (most current MAME entries), **Play** tries that web source first. There is no automatic local-directory probe in that case; if the remote load fails, use **Pick ROM file…**.
-2. If the entry has no remote URL (local-only entries), the app probes the platform's `localDirs` in order using `HEAD` (falling back to a ranged `GET` if the server rejects `HEAD`). For MAME that is `./roms/<romFileName>` then `./roms/mame/<romFileName>`; future platforms probe whatever `localDirs` lists, e.g. `./roms/nes/<romFileName>` for `localDirs: ["roms/nes"]`.
-3. **Pick ROM file…** always lets you supply a local ROM file for the selected game (the file picker's `accept` filter comes from the platform's `romExtensions`).
-4. Missing optional local ROMs produce 404/`HEAD` probe messages in the browser console; that noise is expected.
+1. If the selected entry is a **Favorite** with a saved ROM, **Play** loads the local IndexedDB copy first.
+2. If the selected entry has a configured remote `romUrl` (most current MAME entries), **Play** tries that web source next. There is no automatic local-directory probe in that case; if the remote load fails, use **Pick ROM file…**.
+3. If the entry has no remote URL (local-only entries), the app probes the platform's `localDirs` in order using `HEAD` (falling back to a ranged `GET` if the server rejects `HEAD`). For MAME that is `./roms/<romFileName>` then `./roms/mame/<romFileName>`; future platforms probe whatever `localDirs` lists, e.g. `./roms/nes/<romFileName>` for `localDirs: ["roms/nes"]`.
+4. **Pick ROM file…** always lets you supply a local ROM file for the selected game (the file picker's `accept` filter comes from the platform's `romExtensions`).
+5. Missing optional local ROMs produce 404/`HEAD` probe messages in the browser console; that noise is expected.
 
 Local ROM files are gitignored (`/roms/` in `.gitignore`) and no ROMs are bundled. Example layout:
 
@@ -295,7 +307,8 @@ Platform fields:
 
 ## Notes / limitations
 
-- **EmulatorJS lifecycle**: after a game is loaded, returning to library reloads the page for a clean state. The menu path/selection is restored from `localStorage`; playing a different local ROM requires selecting it (and picking the file) again after reload.
+- **EmulatorJS lifecycle**: after a game is loaded, returning to library reloads the page for a clean state. The menu path/selection is restored from `localStorage`; saved **Favorites** also survive reloads, while a manually picked file must be picked again unless it was saved as a favorite.
+- **Favorites storage**: favorites use IndexedDB and are per browser/profile/origin. Private windows and site-data clearing remove them, and very large ROM sets are subject to browser quota. Unfavoriting deletes the stored Blob.
 - **Compatibility**: not every MAME ROM set works with the web arcade core or without parent/bios dependencies; errors are shown in-player. Future platforms depend on their configured EmulatorJS core and matching ROM files.
 - **CORS/remote ROM URLs**: remote `romUrl` is only kept by the builder for verified/legal entries whose playable mode resolves to `remote` (`playable: "remote"`, or omitted with a `romUrl`); otherwise the builder strips `romUrl` and marks the entry local. Entries with `romUrl` are attempted remote-first (no automatic local fallback); local-only entries probe configured `localDirs`. Remote hosts must allow browser CORS.
 - **Control metadata**: the Controls presets and how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.

@@ -14,22 +14,144 @@
   const playBtn = $("#play-btn");
   const playInput = $("#play-rom-input");
   const pickLabel = $("#pick-rom-label");
+  const favoriteBtn = $("#favorite-btn");
+  const favoriteBtnIcon = $("#favorite-btn-icon");
+  const favoriteBtnLabel = $("#favorite-btn-label");
   const defaultPickTitle = pickLabel && typeof pickLabel.getAttribute === "function"
     ? (pickLabel.getAttribute("title") || "Pick a local ROM file manually")
     : "Pick a local ROM file manually";
 
   const APPEARANCE_STORAGE_KEY = "wwwmame.appearance.v1";
+  const FAVORITES_PATH = (window.MenuModel && window.MenuModel.FAVORITES_PATH) || "/favorites";
 
   let currentSnapshot = null;
   let controller = null;
+  let model = null;
   let stageView = null;
   let menuInput = null;
   let registry = null;
   let pendingPickerGame = null;
+  let pendingFavoriteGame = null;
   let launchAttemptToken = 0;
+  let favoritesStore = null;
+  let favoritesSupported = false;
+  let favoriteKeys = new Set();
+  let favoriteMetas = new Map();
+  let favoriteBusyKey = null;
+  let favoriteProgress = null;
+  let favoriteAbort = null;
+  const recentPickedFiles = new Map();
 
   function setStatus(text) {
     if (statusEl) statusEl.textContent = text;
+  }
+
+  function getFavoritesApi() {
+    try { return window.Favorites || null; } catch (_) { return null; }
+  }
+
+  function formatFavoriteBytes(bytes) {
+    const api = getFavoritesApi();
+    if (api && typeof api.formatBytes === "function") return api.formatBytes(bytes);
+    return "";
+  }
+
+  function favoriteStatusForGame(game) {
+    const key = selectedGameKey();
+    return {
+      key,
+      favorited: !!(key && favoriteKeys.has(key)),
+      busy: !!(key && favoriteBusyKey === key),
+    };
+  }
+
+  function updateFavoriteUi() {
+    if (!favoriteBtn) return;
+    const game = getSelectedGame();
+    const title = game ? (game.title || game.id || "game") : "";
+    const status = favoriteStatusForGame(game);
+    const anyBusy = !!favoriteBusyKey;
+    const canCancel = status.busy && !!favoriteAbort;
+    const disabled = !game || !favoritesSupported || (anyBusy && !canCancel);
+    favoriteBtn.disabled = disabled;
+    favoriteBtn.classList.toggle("is-active", status.favorited && !status.busy);
+    favoriteBtn.classList.toggle("is-busy", status.busy);
+    favoriteBtn.setAttribute("aria-pressed", status.favorited ? "true" : "false");
+
+    let label = "Favorite";
+    let icon = status.favorited ? "★" : "☆";
+    let titleText = "Save this ROM locally on this device";
+    if (!favoritesSupported) {
+      label = "Favorite";
+      titleText = "Favorites storage is unavailable in this browser";
+    } else if (status.busy) {
+      icon = "…";
+      const progress = favoriteProgress;
+      if (progress && progress.total > 0) {
+        const percent = Math.max(0, Math.min(100, Math.round((progress.loaded / progress.total) * 100)));
+        label = `Saving ${percent}%`;
+      } else if (progress && progress.loaded > 0) {
+        label = `Saving ${formatFavoriteBytes(progress.loaded)}`;
+      } else {
+        label = "Saving…";
+      }
+      titleText = canCancel ? "Cancel saving this ROM locally" : "Saving ROM locally…";
+    } else if (status.favorited) {
+      label = "Saved locally";
+      titleText = "Remove this saved ROM from this device";
+    }
+
+    if (favoriteBtnLabel) favoriteBtnLabel.textContent = label;
+    if (favoriteBtnIcon) favoriteBtnIcon.textContent = icon;
+    favoriteBtn.title = titleText;
+    if (game) {
+      const accessibleLabel = status.busy && canCancel
+        ? `${label} — cancel saving ${title} locally`
+        : status.favorited
+          ? `${label} — remove ${title} from favorites`
+          : `${label} — save ${title} locally`;
+      favoriteBtn.setAttribute("aria-label", accessibleLabel);
+    } else {
+      favoriteBtn.setAttribute("aria-label", "Favorite selected game");
+    }
+  }
+
+  function updatePreviewNote() {
+    if (!previewNoteEl) return;
+    const item = currentSnapshot && currentSnapshot.selectedItem;
+    const isGame = !!(item && item.kind === "game");
+    if (!isGame) {
+      previewNoteEl.textContent = "No ROMs bundled. Use files you own.";
+      return;
+    }
+    const g = item.game || {};
+    const status = favoriteStatusForGame(g);
+    if (status.busy) {
+      const name = g.romFileName || g.title || "ROM";
+      const progress = favoriteProgress;
+      if (progress && progress.total > 0) {
+        previewNoteEl.textContent = `Saving ${name} locally… ${formatFavoriteBytes(progress.loaded)} of ${formatFavoriteBytes(progress.total)}`;
+      } else if (progress && progress.loaded > 0) {
+        previewNoteEl.textContent = `Saving ${name} locally… ${formatFavoriteBytes(progress.loaded)}`;
+      } else {
+        previewNoteEl.textContent = `Saving ${name} locally…`;
+      }
+      return;
+    }
+    if (status.favorited) {
+      const meta = favoriteMetas.get(status.key);
+      const size = meta && meta.size > 0 ? ` (${formatFavoriteBytes(meta.size)})` : "";
+      previewNoteEl.textContent = `★ Saved locally${size} — Play uses this copy; no ROM download needed.`;
+      return;
+    }
+    previewNoteEl.textContent = g.romUrl
+      ? "No ROMs bundled — Play uses the configured web source, or pick your own ROM file."
+      : "No ROMs bundled — Play checks the local ROM folder, or pick your own ROM file.";
+  }
+
+  function refreshFavoriteUi() {
+    updateFavoriteUi();
+    updatePreviewNote();
   }
 
   function escapeHtml(s) {
@@ -262,7 +384,10 @@
         : "";
       if (level === "platform") {
         const meta = selectedItem && selectedItem.meta ? String(selectedItem.meta) : "";
-        text = `Let's play ${platform}.${meta ? " " + meta + "." : ""} Press Enter to choose a letter.`;
+        const action = selectedItem && selectedItem.platformId === "favorites"
+          ? "Press Enter to open saved games."
+          : "Press Enter to choose a letter.";
+        text = `Let's play ${platform}.${meta ? " " + meta + "." : ""} ${action}`;
       } else if (level === "letter") {
         const gameCount = selectedItem && Number.isFinite(selectedItem.gameCount)
           ? selectedItem.gameCount
@@ -280,6 +405,290 @@
     }
     if (!text) return;
     if (wheelLiveEl.textContent !== text) wheelLiveEl.textContent = text;
+  }
+
+  function applyModelFavorites() {
+    if (model && typeof model.setFavoriteKeys === "function") {
+      model.setFavoriteKeys(Array.from(favoriteKeys));
+    }
+    if (!controller) return;
+    const changed = typeof controller.refresh === "function" ? controller.refresh() : false;
+    if (!changed) {
+      currentSnapshot = controller.getSnapshot();
+      renderMenu(currentSnapshot);
+    }
+  }
+
+  async function loadFavorites() {
+    favoritesStore = null;
+    favoritesSupported = false;
+    favoriteKeys = new Set();
+    favoriteMetas = new Map();
+    const api = getFavoritesApi();
+    if (!api || typeof api.createStore !== "function") return;
+    try {
+      favoritesStore = api.createStore();
+      favoritesSupported = !!favoritesStore.isSupported();
+    } catch (error) {
+      console.warn("Could not initialize favorite storage", error);
+      favoritesStore = null;
+      favoritesSupported = false;
+      return;
+    }
+    if (!favoritesSupported) return;
+    try {
+      const metas = await favoritesStore.list();
+      for (const meta of metas) {
+        if (!meta || typeof meta.gameKey !== "string" || !meta.gameKey) continue;
+        favoriteKeys.add(meta.gameKey);
+        favoriteMetas.set(meta.gameKey, meta);
+      }
+    } catch (error) {
+      console.warn("Could not read favorite ROMs", error);
+      favoritesSupported = false;
+    }
+  }
+
+  async function probeLocalRomUrl(info, signal) {
+    for (const localUrl of info.localUrls || []) {
+      if (signal && signal.aborted) {
+        const aborted = new Error("Aborted");
+        aborted.name = "AbortError";
+        throw aborted;
+      }
+      try {
+        const requestOptions = { method: "HEAD", cache: "no-store" };
+        if (signal) requestOptions.signal = signal;
+        const res = await fetch(localUrl, requestOptions);
+        if (res.ok) return localUrl;
+        if (res.status === 405 || res.status === 501) {
+          const rangeOptions = { method: "GET", cache: "no-store", headers: { Range: "bytes=0-0" } };
+          if (signal) rangeOptions.signal = signal;
+          const res2 = await fetch(localUrl, rangeOptions);
+          if (res2.ok || res2.status === 206) return localUrl;
+        }
+      } catch (error) {
+        if (error && error.name === "AbortError") throw error;
+      }
+    }
+    return "";
+  }
+
+  async function storeFavorite(prepared, blob) {
+    const api = getFavoritesApi();
+    const key = preparedGameKey(prepared);
+    const info = prepared.info || {};
+    const game = prepared.game || {};
+    const title = game.title || game.id || "game";
+    const meta = await favoritesStore.put(key, blob, {
+      title,
+      romFileName: info.romFileName || game.romFileName || "",
+      type: blob.type || "",
+      savedAt: Date.now(),
+    });
+    favoriteKeys.add(key);
+    favoriteMetas.set(key, meta);
+    if (api && typeof api.requestPersistentStorage === "function") {
+      try { await api.requestPersistentStorage(); } catch (_) { /* best effort */ }
+    }
+    return meta;
+  }
+
+  function openFavoritePicker(prepared) {
+    if (!playInput || playInput.disabled) return;
+    pendingPickerGame = null;
+    pendingFavoriteGame = prepared.game;
+    if (prepared.info && prepared.info.accept) playInput.accept = prepared.info.accept;
+    setStatus(`Choose a local ROM file to save ${prepared.game.title || prepared.game.id || "game"} as a favorite.`);
+    playInput.click();
+  }
+
+  async function savePickedFavorite(game, file) {
+    const api = getFavoritesApi();
+    if (!favoritesStore || !favoritesSupported) {
+      setStatus("Favorites storage is unavailable in this browser.");
+      return;
+    }
+    if (favoriteBusyKey) {
+      setStatus("Another favorite is still saving. Try again in a moment.");
+      return;
+    }
+    let prepared;
+    try {
+      prepared = prepareGameLaunch(game);
+    } catch (error) {
+      setStatus(`Cannot favorite ${game && game.title ? game.title : "game"}: ${launchErrorMessage(error)}`);
+      return;
+    }
+    const key = preparedGameKey(prepared);
+    const title = prepared.game.title || prepared.game.id || "game";
+    favoriteBusyKey = key;
+    favoriteProgress = { loaded: Number(file.size) || 0, total: Number(file.size) || 0 };
+    favoriteAbort = null;
+    refreshFavoriteUi();
+    setStatus(`Saving ${title} locally…`);
+    try {
+      const meta = await storeFavorite(prepared, file);
+      favoriteBusyKey = null;
+      favoriteProgress = null;
+      applyModelFavorites();
+      refreshFavoriteUi();
+      setStatus(`Saved ${title} locally (${api && api.formatBytes ? api.formatBytes(meta.size) : meta.size + " bytes"}). Play will use the saved copy.`);
+    } catch (error) {
+      if (api && typeof api.isQuotaExceededError === "function" && api.isQuotaExceededError(error)) {
+        setStatus(`Could not save ${title}: browser storage is full. Remove a favorite or free disk space.`);
+      } else {
+        setStatus(`Could not save favorite ${title}: ${launchErrorMessage(error)}`);
+      }
+    } finally {
+      if (favoriteBusyKey === key) {
+        favoriteBusyKey = null;
+        favoriteProgress = null;
+        favoriteAbort = null;
+        refreshFavoriteUi();
+      }
+    }
+  }
+
+  async function toggleFavorite() {
+    const api = getFavoritesApi();
+    if (!favoritesStore || !favoritesSupported) {
+      setStatus("Favorites storage is unavailable in this browser.");
+      return;
+    }
+    if (favoriteBusyKey) {
+      if (favoriteAbort && favoriteBusyKey === selectedGameKey()) {
+        favoriteAbort.abort();
+        setStatus("Cancelling favorite save…");
+      }
+      return;
+    }
+    const g = getSelectedGame();
+    if (!g) return;
+    const title = g.title || g.id || "game";
+    let prepared;
+    try {
+      prepared = prepareGameLaunch(g);
+    } catch (error) {
+      setStatus(`Cannot favorite ${title}: ${launchErrorMessage(error)}`);
+      return;
+    }
+    const key = preparedGameKey(prepared);
+    if (!key) return;
+
+    if (favoriteKeys.has(key)) {
+      favoriteBusyKey = key;
+      favoriteProgress = null;
+      favoriteAbort = null;
+      refreshFavoriteUi();
+      setStatus(`Removing ${title} from favorites…`);
+      try {
+        await favoritesStore.remove(key);
+        favoriteKeys.delete(key);
+        favoriteMetas.delete(key);
+        favoriteBusyKey = null;
+        applyModelFavorites();
+        refreshFavoriteUi();
+        setStatus(`Removed ${title} from favorites and deleted the saved ROM.`);
+      } catch (error) {
+        setStatus(`Could not remove favorite ${title}: ${launchErrorMessage(error)}`);
+      } finally {
+        if (favoriteBusyKey === key) {
+          favoriteBusyKey = null;
+          favoriteProgress = null;
+          favoriteAbort = null;
+          refreshFavoriteUi();
+        }
+      }
+      return;
+    }
+
+    favoriteBusyKey = key;
+    favoriteProgress = { loaded: 0, total: 0 };
+    favoriteAbort = typeof AbortController === "function" ? new AbortController() : null;
+    refreshFavoriteUi();
+    setStatus(`Saving ${title} locally…`);
+    const signal = favoriteAbort ? favoriteAbort.signal : null;
+    let succeeded = false;
+    try {
+      let blob = recentPickedFiles.get(key) || null;
+      if (!blob) {
+        let sourceUrl = g.romUrl || "";
+        if (!sourceUrl) sourceUrl = await probeLocalRomUrl(prepared.info || {}, signal);
+        if (signal && signal.aborted) {
+          const aborted = new Error("Aborted");
+          aborted.name = "AbortError";
+          throw aborted;
+        }
+        if (!sourceUrl) {
+          favoriteBusyKey = null;
+          favoriteProgress = null;
+          favoriteAbort = null;
+          refreshFavoriteUi();
+          if (selectionMatchesPrepared(prepared)) {
+            openFavoritePicker(prepared);
+          } else {
+            setStatus(`No local ROM source found for ${title}. Select it again and choose Favorite to save a file.`);
+          }
+          return;
+        }
+        try {
+          blob = await api.downloadRom(sourceUrl, {
+            signal,
+            onProgress: (progress) => {
+              if (favoriteBusyKey !== key) return;
+              favoriteProgress = progress;
+              refreshFavoriteUi();
+            },
+          });
+        } catch (error) {
+          if (error && error.name === "AbortError") throw error;
+          if (signal && signal.aborted) throw error;
+          favoriteBusyKey = null;
+          favoriteProgress = null;
+          favoriteAbort = null;
+          refreshFavoriteUi();
+          if (selectionMatchesPrepared(prepared)) {
+            setStatus(`Could not download ${title}: ${launchErrorMessage(error)}. Choose a local ROM file to save as favorite.`);
+            openFavoritePicker(prepared);
+          } else {
+            setStatus(`Could not download ${title}: ${launchErrorMessage(error)}.`);
+          }
+          return;
+        }
+      }
+      if (signal && signal.aborted) {
+        const aborted = new Error("Aborted");
+        aborted.name = "AbortError";
+        throw aborted;
+      }
+      favoriteAbort = null;
+      favoriteProgress = null;
+      refreshFavoriteUi();
+      const meta = await storeFavorite(prepared, blob);
+      succeeded = true;
+      favoriteBusyKey = null;
+      favoriteProgress = null;
+      favoriteAbort = null;
+      applyModelFavorites();
+      refreshFavoriteUi();
+      setStatus(`Saved ${title} locally (${api && api.formatBytes ? api.formatBytes(meta.size) : meta.size + " bytes"}). Play will use the saved copy.`);
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        setStatus("Favorite save cancelled.");
+      } else if (api && typeof api.isQuotaExceededError === "function" && api.isQuotaExceededError(error)) {
+        setStatus(`Could not save ${title}: browser storage is full. Remove a favorite or free disk space.`);
+      } else {
+        setStatus(`Could not save favorite ${title}: ${launchErrorMessage(error)}`);
+      }
+    } finally {
+      if (!succeeded && favoriteBusyKey === key) {
+        favoriteBusyKey = null;
+        favoriteProgress = null;
+        favoriteAbort = null;
+        refreshFavoriteUi();
+      }
+    }
   }
 
   function renderMenu(snapshot) {
@@ -304,16 +713,8 @@
     setGameActionsEnabled(isGame);
     if (isGame) setPickerAcceptForGame(item, item.game);
     else setPickerAcceptForGame(null, null);
-    if (previewNoteEl) {
-      if (isGame) {
-        const g = item.game || {};
-        previewNoteEl.textContent = g.romUrl
-          ? "No ROMs bundled — Play uses the configured web source, or pick your own ROM file."
-          : "No ROMs bundled — Play checks the local ROM folder, or pick your own ROM file.";
-      } else {
-        previewNoteEl.textContent = "No ROMs bundled. Use files you own.";
-      }
-    }
+    updateFavoriteUi();
+    updatePreviewNote();
   }
 
   function launchPreparedGame(preparedGame, file) {
@@ -350,6 +751,30 @@
     if (attempt !== launchAttemptToken) return;
     const { info } = prepared;
     const launchGame = prepared.game;
+
+    // Saved favorite: launch from the local IndexedDB copy first.
+    if (favoritesStore && favoritesSupported) {
+      const key = preparedGameKey(prepared);
+      if (key && favoriteKeys.has(key)) {
+        setStatus(`Loading saved favorite ${title}…`);
+        try {
+          const blob = await favoritesStore.getRom(key);
+          if (attempt !== launchAttemptToken) return;
+          if (!launchAttemptIsCurrent(attempt, prepared)) return;
+          if (blob) {
+            Player.launch(launchGame, blob);
+            return;
+          }
+          favoriteKeys.delete(key);
+          favoriteMetas.delete(key);
+          try { await favoritesStore.remove(key); } catch (_) { /* ignore stale cleanup */ }
+          applyModelFavorites();
+          if (!launchAttemptIsCurrent(attempt, prepared)) return;
+        } catch (error) {
+          console.warn("Could not load saved favorite", error);
+        }
+      }
+    }
 
     // Web ROM source (same pattern as the original SF2 page): pass URL directly to EmulatorJS.
     if (g.romUrl) {
@@ -412,13 +837,23 @@
       playBtn.addEventListener("click", () => { tryAutoPlay(); });
     }
 
+    if (favoriteBtn) {
+      favoriteBtn.addEventListener("click", () => { toggleFavorite(); });
+    }
+
     if (playInput) {
       playInput.addEventListener("change", (e) => {
         const file = e.target && e.target.files && e.target.files[0];
         const preparedGame = pendingPickerGame;
+        const favoriteGame = pendingFavoriteGame;
         pendingPickerGame = null;
-        if (file && preparedGame) {
+        pendingFavoriteGame = null;
+        if (file && favoriteGame) {
           launchAttemptToken += 1;
+          savePickedFavorite(favoriteGame, file);
+        } else if (file && preparedGame) {
+          launchAttemptToken += 1;
+          recentPickedFiles.set(gameKeyFor(preparedGame), file);
           launchPreparedGame(preparedGame, file);
         }
         playInput.value = "";
@@ -426,6 +861,7 @@
 
       playInput.addEventListener("cancel", () => {
         pendingPickerGame = null;
+        pendingFavoriteGame = null;
         playInput.value = "";
       });
     }
@@ -444,6 +880,7 @@
         }
         launchAttemptToken += 1;
         pendingPickerGame = null;
+        pendingFavoriteGame = null;
         const committed = controller.commitSelectedGame();
         if (!isGameRecord(committed)) {
           event.preventDefault();
@@ -1657,12 +2094,13 @@
     const testpadHandle = bindTestpad();
     bindSettings({ helpHandle, testpadHandle });
     bindPWA();
+    await loadFavorites();
     try {
       await Catalog.load();
       registry = window.PlatformRegistry.getCurrent();
       if (!registry) throw new Error("Platform registry is unavailable");
       const entries = typeof Catalog.getAll === "function" ? Catalog.getAll() : [];
-      const model = MenuModel.buildMenu({ entries, registry });
+      model = MenuModel.buildMenu({ entries, registry, favorites: Array.from(favoriteKeys) });
       const store = MenuStore.createStore(MenuStore.getDefaultStorage());
       stageView = createStageView();
       controller = MenuController.createMenuController({

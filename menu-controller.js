@@ -387,6 +387,9 @@
         const gameEntry = currentEntry();
         const letterEntry = stack[stack.length - 2];
         const letterWheel = getWheel(letterEntry.path);
+        if (!letterWheel || letterWheel.level !== "letter") {
+          return moveVisible(sign * hopPage, true);
+        }
         const letterItems = wheelItems(letterWheel);
         if (letterItems.length <= 1) return false;
         let letterIndex = -1;
@@ -707,6 +710,28 @@
       return model;
     }
 
+    function refresh() {
+      let changed = false;
+      while (stack.length > 1 && !getWheel(currentEntry().path)) {
+        stack.pop();
+        changed = true;
+      }
+      const entry = currentEntry();
+      if (entry) {
+        const wheel = getWheel(entry.path);
+        if (wheel && !isValidKey(wheel, entry.key)) {
+          entry.key = firstKey(wheel);
+          setSelected(entry.path, entry.key);
+          changed = true;
+        }
+      }
+      if (changed) {
+        persist();
+        emit("refresh");
+      }
+      return changed;
+    }
+
     initialize();
 
     return {
@@ -722,6 +747,7 @@
       getSnapshot,
       getModel,
       persist,
+      refresh,
     };
   }
 
