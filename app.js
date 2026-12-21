@@ -105,14 +105,12 @@
     if (favoriteBtnIcon) favoriteBtnIcon.textContent = icon;
     favoriteBtn.title = titleText;
     if (game) {
-      favoriteBtn.setAttribute(
-        "aria-label",
-        status.busy && canCancel
-          ? `Cancel saving ${title} locally`
-          : status.favorited
-            ? `Remove ${title} from favorites and delete the saved ROM`
-            : `Add ${title} to favorites and save the ROM locally`,
-      );
+      const accessibleLabel = status.busy && canCancel
+        ? `${label} — cancel saving ${title} locally`
+        : status.favorited
+          ? `${label} — remove ${title} from favorites`
+          : `${label} — save ${title} locally`;
+      favoriteBtn.setAttribute("aria-label", accessibleLabel);
     } else {
       favoriteBtn.setAttribute("aria-label", "Favorite selected game");
     }
@@ -386,7 +384,10 @@
         : "";
       if (level === "platform") {
         const meta = selectedItem && selectedItem.meta ? String(selectedItem.meta) : "";
-        text = `Let's play ${platform}.${meta ? " " + meta + "." : ""} Press Enter to choose a letter.`;
+        const action = selectedItem && selectedItem.platformId === "favorites"
+          ? "Press Enter to open saved games."
+          : "Press Enter to choose a letter.";
+        text = `Let's play ${platform}.${meta ? " " + meta + "." : ""} ${action}`;
       } else if (level === "letter") {
         const gameCount = selectedItem && Number.isFinite(selectedItem.gameCount)
           ? selectedItem.gameCount
@@ -411,22 +412,11 @@
       model.setFavoriteKeys(Array.from(favoriteKeys));
     }
     if (!controller) return;
-    const before = controller.getSnapshot();
-    if (before.wheelPath === FAVORITES_PATH && favoriteKeys.size === 0) {
-      const moved = controller.goTo("/");
-      if (!moved) {
-        currentSnapshot = controller.getSnapshot();
-        renderMenu(currentSnapshot);
-      }
-      return;
+    const changed = typeof controller.refresh === "function" ? controller.refresh() : false;
+    if (!changed) {
+      currentSnapshot = controller.getSnapshot();
+      renderMenu(currentSnapshot);
     }
-    const after = controller.getSnapshot();
-    if (after.wheelPath === FAVORITES_PATH && !after.selectedItem && after.items.length > 0) {
-      controller.selectKey(after.items[0].key);
-      return;
-    }
-    currentSnapshot = after;
-    renderMenu(after);
   }
 
   async function loadFavorites() {
@@ -667,6 +657,14 @@
           return;
         }
       }
+      if (signal && signal.aborted) {
+        const aborted = new Error("Aborted");
+        aborted.name = "AbortError";
+        throw aborted;
+      }
+      favoriteAbort = null;
+      favoriteProgress = null;
+      refreshFavoriteUi();
       const meta = await storeFavorite(prepared, blob);
       succeeded = true;
       favoriteBusyKey = null;

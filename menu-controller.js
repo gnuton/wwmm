@@ -710,6 +710,28 @@
       return model;
     }
 
+    function refresh() {
+      let changed = false;
+      while (stack.length > 1 && !getWheel(currentEntry().path)) {
+        stack.pop();
+        changed = true;
+      }
+      const entry = currentEntry();
+      if (entry) {
+        const wheel = getWheel(entry.path);
+        if (wheel && !isValidKey(wheel, entry.key)) {
+          entry.key = firstKey(wheel);
+          setSelected(entry.path, entry.key);
+          changed = true;
+        }
+      }
+      if (changed) {
+        persist();
+        emit("refresh");
+      }
+      return changed;
+    }
+
     initialize();
 
     return {
@@ -725,6 +747,7 @@
       getSnapshot,
       getModel,
       persist,
+      refresh,
     };
   }
 

@@ -229,6 +229,21 @@ await assert.rejects(() => store.put("mame:x", null, { title: "bad" }), /Blob is
     /HTTP 404/,
   );
   await assert.rejects(() => downloadRom("", { fetchImpl: fakeFetch }), /ROM URL is required/);
+
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    () => downloadRom("https://example.test/aborted.zip", {
+      signal: controller.signal,
+      fetchImpl: async (_url, options) => {
+        assert.equal(options.signal, controller.signal);
+        const error = new Error("Aborted");
+        error.name = "AbortError";
+        throw error;
+      },
+    }),
+    (error) => error && error.name === "AbortError",
+  );
 }
 
 // 6. Fallback when response has no streaming body.

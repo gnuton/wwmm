@@ -1455,4 +1455,55 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.equal(h.launches.length, 1);
 }
 
+// 12b. Dynamic favorite removal repairs stack and selection via refresh().
+{
+  const favoritesModel = MenuModel.buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra", "nes:contra"],
+  });
+  const h = makeController({ model: favoritesModel });
+  assert.equal(h.controller.activate().kind, "category");
+  assert.equal(h.controller.getSnapshot().wheelPath, MenuModel.FAVORITES_PATH);
+  assert.equal(h.controller.getSnapshot().selectedKey, "mame:contra");
+
+  favoritesModel.setFavoriteKeys(["nes:contra"]);
+  assert.equal(h.controller.refresh(), true);
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.wheelPath, MenuModel.FAVORITES_PATH);
+  assert.equal(snap.selectedKey, "nes:contra");
+  assert.equal(snap.transition, "refresh");
+
+  favoritesModel.setFavoriteKeys([]);
+  assert.equal(h.controller.refresh(), true);
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.wheelPath, "/");
+  assert.equal(snap.level, "platform");
+  assert.equal(snap.selectedKey, "sega");
+  assert.equal(snap.count, 5);
+  assert.ok(snap.selectedItem);
+}
+
+// 12c. Dynamic favorite removal while searching still repairs the hidden stack.
+{
+  const favoritesModel = MenuModel.buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra"],
+  });
+  const h = makeController({ model: favoritesModel });
+  assert.equal(h.controller.activate().kind, "category");
+  h.controller.setSearch("contra");
+  assert.equal(h.controller.getSnapshot().searching, true);
+  favoritesModel.setFavoriteKeys([]);
+  assert.equal(h.controller.refresh(), true);
+  assert.equal(h.controller.getSnapshot().searching, true);
+  h.controller.setSearch("");
+  const snap = h.controller.getSnapshot();
+  assert.equal(snap.searching, false);
+  assert.equal(snap.wheelPath, "/");
+  assert.equal(snap.selectedKey, "sega");
+  assert.ok(snap.selectedItem);
+}
+
 console.log("menu-controller tests passed");

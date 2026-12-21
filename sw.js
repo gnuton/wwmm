@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arcade-launcher-v15';
+const CACHE_NAME = 'arcade-launcher-v16';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -15,7 +15,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   // Same-origin: network-first with cache fallback. Cross-origin: network-only.
-  if (url.origin !== self.location.origin) {
+  // Skip ROM files and explicit no-store requests so favorites are not duplicated in Cache Storage.
+  if (url.origin !== self.location.origin || event.request.cache === 'no-store' || /\/roms(?:\/|$)/.test(url.pathname)) {
     event.respondWith(fetch(event.request));
     return;
   }
