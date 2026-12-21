@@ -191,6 +191,7 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 - On touch-primary devices (coarse pointer, no mouse), touch controls are enabled automatically and a per-game layout is chosen from the game's control metadata: D-pad + 0–4 buttons (e.g. Pac-Man, 1942), a 6-button fighter layout (Street Fighter), or an analog stick layout for trackball/spinner/paddle games. On-screen **Coin** and **Start** are always included.
 - Pairing a gamepad still works; the controller is preferred for in-game mapping while the touch layout stays available.
 - The How-to-play card names the active touch layout before the ROM loads. The EmulatorJS menu bar button is hidden on touch to avoid the empty-zone menu bug.
+- On touch/small screens the in-game HUD collapses into a small top-right menu button so the game stays unobstructed; tap it for Library, Game Controls, Test Pad, Controls, and Fullscreen (hidden when the browser has no element fullscreen support). Tapping the game or pressing Back closes the menu.
 
 ### TV browsers
 

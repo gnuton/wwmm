@@ -40,6 +40,7 @@
     error: $("#error"),
     errorMessage: $("#error-message"),
     backBtn: $("#back-btn"),
+    hudToggle: $("#player-hud-toggle"),
     errorBackBtn: $("#error-back-btn"),
     reloadBtn: $("#reload-btn"),
     fullscreenBtn: $("#fullscreen-btn"),
@@ -139,6 +140,14 @@
   function updateFullscreenBtn() {
     el.fullscreenBtn.textContent = isFullscreen() ? "Exit Fullscreen" : "Fullscreen";
   }
+  function isHudMenuOpen() {
+    return !!(el.hud && el.hud.classList.contains("is-open"));
+  }
+  function setHudMenuOpen(open) {
+    const next = !!open;
+    if (el.hud) el.hud.classList.toggle("is-open", next);
+    if (el.hudToggle) el.hudToggle.setAttribute("aria-expanded", next ? "true" : "false");
+  }
 
   function bindOnce() {
     if (el.backBtn.dataset.bound) return;
@@ -146,9 +155,28 @@
     el.backBtn.addEventListener("click", backToLibrary);
     el.errorBackBtn.addEventListener("click", backToLibrary);
     el.reloadBtn.addEventListener("click", () => window.location.reload());
-    el.fullscreenBtn.addEventListener("click", () => { isFullscreen() ? exitFullscreen() : requestFullscreen(); });
+    const root = document.documentElement;
+    if (el.fullscreenBtn) {
+      if (!root.requestFullscreen && !root.webkitRequestFullscreen) el.fullscreenBtn.hidden = true;
+      el.fullscreenBtn.addEventListener("click", () => { isFullscreen() ? exitFullscreen() : requestFullscreen(); });
+    }
     document.addEventListener("fullscreenchange", updateFullscreenBtn);
     document.addEventListener("webkitfullscreenchange", updateFullscreenBtn);
+
+    if (el.hudToggle) {
+      el.hudToggle.addEventListener("click", () => setHudMenuOpen(!isHudMenuOpen()));
+    }
+    if (el.hud) {
+      el.hud.addEventListener("click", (e) => {
+        const btn = e.target && typeof e.target.closest === "function" ? e.target.closest("button") : null;
+        if (btn && btn !== el.hudToggle) setHudMenuOpen(false);
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (!isHudMenuOpen()) return;
+        if (el.hud.contains(e.target)) return;
+        setHudMenuOpen(false);
+      }, true);
+    }
 
     if (el.dockShowBtn) el.dockShowBtn.addEventListener("click", () => {
       if (pendingLaunch && !started) showControlsCard("preflight");
@@ -187,6 +215,11 @@
         } else {
           hideControlsUi();
         }
+        e.preventDefault();
+        return;
+      }
+      if (isHudMenuOpen()) {
+        setHudMenuOpen(false);
         e.preventDefault();
       }
     });
@@ -342,6 +375,7 @@
 
   function showControlsCard(mode, loadingText) {
     if (!el.controlsOverlay) return;
+    setHudMenuOpen(false);
     if (el.controlsDock) el.controlsDock.hidden = true;
     const cardMode = mode || (pendingLaunch && !started ? "preflight" : "loading");
     const model = renderControlsCard(cardMode, loadingText);
@@ -400,6 +434,7 @@
     if (launcher) launcher.hidden = true;
     el.view.hidden = false;
     if (el.hud) el.hud.hidden = true;
+    setHudMenuOpen(false);
     if (el.coinHint) el.coinHint.hidden = true;
     if (el.nowPlaying) el.nowPlaying.textContent = title;
     clearGameHost();
@@ -425,6 +460,7 @@
     hideLoading();
     el.error.hidden = true;
     el.hud.hidden = true;
+    setHudMenuOpen(false);
     el.coinHint.hidden = true;
     clearGameHost();
   }
@@ -461,6 +497,7 @@
     el.view.hidden = false;
     el.error.hidden = true;
     el.hud.hidden = true;
+    setHudMenuOpen(false);
     el.coinHint.hidden = true;
     el.coinHint.classList.remove("is-hidden");
     el.nowPlaying.textContent = launchGame.title || "Game";
@@ -545,6 +582,7 @@
       hideLoading();
       hideControlsUi();
       pendingLaunch = null;
+      setHudMenuOpen(false);
       el.hud.hidden = false;
       el.coinHint.hidden = false;
       coinTimer = window.setTimeout(() => el.coinHint.classList.add("is-hidden"), 25000);

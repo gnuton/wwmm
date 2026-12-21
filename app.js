@@ -1926,8 +1926,14 @@
         }
       }
 
-      const target = lastFocused;
+      let target = lastFocused;
       lastFocused = null;
+      // On compact touch HUDs the menu panel closes after choosing Settings;
+      // fall back to the menu toggle instead of focusing a hidden button.
+      if (target && typeof target.getClientRects === "function" && target.getClientRects().length === 0) {
+        const toggle = document.getElementById("player-hud-toggle");
+        if (toggle && typeof toggle.getClientRects === "function" && toggle.getClientRects().length > 0) target = toggle;
+      }
       if (target && (target.isConnected === undefined || target.isConnected) && typeof target.focus === "function") {
         try { target.focus({ preventScroll: true }); } catch (_) {
           try { target.focus(); } catch (_) { /* ignore */ }
