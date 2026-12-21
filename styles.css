@@ -1302,9 +1302,10 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 .player-hud-panel {
   flex: 1 1 auto; min-width: 0;
   display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;
+  pointer-events: none;
 }
-.player-hud-toggle { display: none; }
-.player-hud-left, .player-hud-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.player-hud-toggle, .player-hud-scrim { display: none; }
+.player-hud-left, .player-hud-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; pointer-events: auto; }
 .now-playing {
   padding: 8px 12px; border-radius: 12px;
   background: rgba(10, 11, 16, .62); border: 1px solid rgba(255, 255, 255, .12);
@@ -1829,6 +1830,7 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
    ========================================================================== */
 @media (max-width: 760px), (max-aspect-ratio: 4/5), (hover: none) and (pointer: coarse) {
   .player-hud {
+    z-index: 61;
     top: max(10px, env(safe-area-inset-top));
     left: auto;
     right: max(10px, env(safe-area-inset-right));
@@ -1839,6 +1841,14 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
     align-items: flex-end;
     background: none;
   }
+  .player-hud-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, .18);
+  }
+  .coin-hint { z-index: 59; }
   .player-hud-toggle {
     display: inline-flex;
     width: 44px; height: 44px; min-height: 44px; padding: 0;
@@ -1880,6 +1890,21 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
   }
   .player-hud .now-playing { display: none; }
   .player-hud-panel .hud-btn { width: 100%; justify-content: flex-start; min-height: 44px; }
+}
+/* Short landscape phones: arrange the compact menu in two columns so every
+   action is reachable without scrolling or overlapping the coin hint. */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) and (max-width: 760px),
+       (max-height: 480px) and (min-aspect-ratio: 1/1) and (hover: none) and (pointer: coarse) {
+  .player-hud-panel {
+    width: min(340px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+  .player-hud.is-open .player-hud-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .player-hud-left, .player-hud-right { display: contents; }
+  .player-hud-panel #back-btn { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .player-hud-toggle, .player-hud-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }

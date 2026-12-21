@@ -1871,7 +1871,10 @@
         return;
       }
 
-      lastFocused = document.activeElement;
+      const returnFocus = fromPlayer && o.returnFocus && typeof o.returnFocus.focus === "function"
+        ? o.returnFocus
+        : null;
+      lastFocused = returnFocus || document.activeElement;
       settingsView.hidden = false;
 
       if (launcher) {
@@ -2002,10 +2005,10 @@
     if (settingsBtn) settingsBtn.addEventListener("click", () => openSettings({}));
     if (settingsBackBtn) settingsBackBtn.addEventListener("click", closeSettings);
     if (playerControlsBtn) {
-      playerControlsBtn.addEventListener("click", () => openSettings({ section: "controls", fromPlayer: true }));
+      playerControlsBtn.addEventListener("click", () => openSettings({ section: "controls", fromPlayer: true, returnFocus: playerControlsBtn }));
     }
     if (playerTestpadBtn) {
-      playerTestpadBtn.addEventListener("click", () => openSettings({ section: "testpad", fromPlayer: true }));
+      playerTestpadBtn.addEventListener("click", () => openSettings({ section: "testpad", fromPlayer: true, returnFocus: playerTestpadBtn }));
     }
   }
 
