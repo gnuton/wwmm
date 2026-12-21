@@ -193,7 +193,17 @@
       if (typeof window.matchMedia === "function") {
         const compactHud = window.matchMedia("(max-width: 760px), (max-aspect-ratio: 4/5), (hover: none) and (pointer: coarse)");
         if (compactHud) {
-          const onCompactChange = () => setHudMenuOpen(false);
+          const onCompactChange = (event) => {
+            setHudMenuOpen(false);
+            if (!event || !event.matches) return;
+            const active = document.activeElement;
+            if (active && active !== el.hudToggle && el.hud && el.hud.contains(active)) {
+              const toggle = el.hudToggle;
+              if (toggle && typeof toggle.getClientRects === "function" && toggle.getClientRects().length > 0) {
+                try { toggle.focus({ preventScroll: true }); } catch (_) { try { toggle.focus(); } catch (_) {} }
+              }
+            }
+          };
           if (typeof compactHud.addEventListener === "function") compactHud.addEventListener("change", onCompactChange);
           else if (typeof compactHud.addListener === "function") compactHud.addListener(onCompactChange);
         }
