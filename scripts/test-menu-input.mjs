@@ -1130,4 +1130,74 @@ function createHarness(options = {}) {
   hSearch.input.destroy();
 }
 
+// 9. beforeInput interrupts intro only when an action is actually routed.
+{
+  const order = [];
+  const controller = createMockController();
+  const wrap = (name) => {
+    const original = controller[name];
+    controller[name] = function () {
+      order.push(`controller:${name}`);
+      return original.apply(controller, arguments);
+    };
+  };
+  for (const name of ["move", "hop", "activate", "back"]) wrap(name);
+  const h = createHarness({
+    controller,
+    inputOptions: { beforeInput: () => order.push("before") },
+  });
+  h.setPads([]);
+
+  const arrow = makeKeyEvent("ArrowDown");
+  h.doc.dispatch("keydown", arrow);
+  assert.deepEqual(order, ["before", "controller:move"]);
+  assert.equal(arrow.prevented, 1);
+
+  order.length = 0;
+  const slash = makeKeyEvent("/");
+  h.doc.dispatch("keydown", slash);
+  assert.deepEqual(order, ["before"]);
+  assert.equal(h.focus.calls, 1);
+
+  order.length = 0;
+  const activate = makeKeyEvent("Enter");
+  h.doc.dispatch("keydown", activate);
+  assert.deepEqual(order, ["before", "controller:activate"]);
+
+  order.length = 0;
+  const ignored = makeKeyEvent("q");
+  h.doc.dispatch("keydown", ignored);
+  assert.deepEqual(order, [], "unmapped key does not interrupt");
+
+  order.length = 0;
+  h.controller.snapshot = { isSearch: true, query: "x", items: [{ key: "1" }], count: 1 };
+  h.searchInput.value = "x";
+  const typing = makeKeyEvent("a", { target: h.searchInput });
+  h.searchInput.dispatch("keydown", typing);
+  assert.deepEqual(order, [], "typing does not interrupt");
+
+  order.length = 0;
+  const searchMove = makeKeyEvent("ArrowDown", { target: h.searchInput });
+  h.searchInput.dispatch("keydown", searchMove);
+  assert.deepEqual(order, ["before", "controller:move"]);
+
+  order.length = 0;
+  h.setBlocked(true);
+  h.doc.dispatch("keydown", makeKeyEvent("ArrowDown"));
+  assert.deepEqual(order, [], "blocked input does not interrupt");
+  h.setBlocked(false);
+
+  order.length = 0;
+  h.setPads([padWith({ buttons: { 0: true } })]);
+  h.driver.frame(50);
+  assert.deepEqual(order, ["before", "controller:activate"]);
+  h.setPads([]);
+  h.driver.frame(60);
+  order.length = 0;
+  h.input.destroy();
+  h.doc.dispatch("keydown", makeKeyEvent("ArrowDown"));
+  assert.deepEqual(order, [], "destroyed input does not interrupt");
+  assert.equal(h.doc.listenerCount("keydown"), 0);
+}
+
 console.log("menu-input tests passed");

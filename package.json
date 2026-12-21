@@ -16,9 +16,10 @@
     "test:device": "node scripts/test-device.mjs",
     "test:touch-controls": "node scripts/test-touch-controls.mjs",
     "test:stage-view": "node scripts/test-stage-view.mjs",
+    "test:stage-motion": "node scripts/test-stage-motion.mjs",
     "test:menu-input": "node scripts/test-menu-input.mjs",
     "test:favorites": "node scripts/test-favorites.mjs",
-    "test": "node scripts/test-controls.mjs && node scripts/test-game-controls.mjs && node scripts/test-mame-controls.mjs && node scripts/test-platform-registry.mjs && node scripts/test-catalog-build.mjs && node scripts/test-catalog-loader.mjs && node scripts/test-menu-model.mjs && node scripts/test-menu-store.mjs && node scripts/test-menu-controller.mjs && node scripts/test-device.mjs && node scripts/test-touch-controls.mjs && node scripts/test-stage-view.mjs && node scripts/test-menu-input.mjs && node scripts/test-favorites.mjs",
+    "test": "node scripts/test-controls.mjs && node scripts/test-game-controls.mjs && node scripts/test-mame-controls.mjs && node scripts/test-platform-registry.mjs && node scripts/test-catalog-build.mjs && node scripts/test-catalog-loader.mjs && node scripts/test-menu-model.mjs && node scripts/test-menu-store.mjs && node scripts/test-menu-controller.mjs && node scripts/test-device.mjs && node scripts/test-touch-controls.mjs && node scripts/test-stage-view.mjs && node scripts/test-stage-motion.mjs && node scripts/test-menu-input.mjs && node scripts/test-favorites.mjs",
     "serve": "python3 -m http.server 8000",
     "build:controls:mame": "node scripts/build-controls.mjs --mame-xml mame.xml",
     "test:mame-controls": "node scripts/test-mame-controls.mjs"

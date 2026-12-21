@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const stageViewSource = readFileSync(new URL("../stage-view.js", import.meta.url), "utf8");
+const stylesSource = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const indexSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 function loadStageView() {
   const module = { exports: {} };
@@ -19,6 +21,8 @@ function loadStageView() {
 
   for (const name of [
     "createStageView",
+    "letterIntroSequence",
+    "resolveSwipeRelease",
     "platformDisplayLabel",
     "hueForKey",
     "platformHue",
@@ -30,11 +34,15 @@ function loadStageView() {
   ]) {
     assert.equal(typeof module.exports[name], "function", `${name} is exported`);
   }
+  assert.equal(typeof module.exports.MOTION, "object");
   return module.exports;
 }
 
 const StageView = loadStageView();
 const {
+  letterIntroSequence,
+  resolveSwipeRelease,
+  MOTION,
   platformDisplayLabel,
   hueForKey,
   platformHue,
@@ -113,5 +121,62 @@ assert.deepEqual(
   ["Street Fighter II' Champion Edition", "Pac-Man", "Batman", "super mario bros.", "", null].map(initialsFor),
   ["SFIC", "PM", "B", "SMB", "ARC", "ARC"],
 );
+
+// 8. Letter intro sequences: available following letters in reverse, no "#" wrap.
+assert.deepEqual(
+  letterIntroSequence([{ key: "#" }, { key: "A" }, { key: "B" }, { key: "C" }], "A"),
+  ["C", "B", "A"],
+);
+assert.deepEqual(letterIntroSequence([{ key: "A" }, { key: "B" }], "A"), ["B", "A"]);
+assert.deepEqual(letterIntroSequence([{ key: "A" }], "A"), ["A"]);
+assert.deepEqual(letterIntroSequence([{ key: "Z" }, { key: "A" }], "A"), ["A"], "never wraps through #/Z");
+assert.deepEqual(letterIntroSequence([{ key: "A" }, { key: "B" }, { key: "D" }], "A"), ["B", "A"]);
+assert.deepEqual(letterIntroSequence([{ key: "A" }, { key: "C" }, { key: "D" }], "A"), ["C", "A"]);
+assert.deepEqual(letterIntroSequence([{ key: "#" }], "#"), ["#"]);
+assert.ok(MOTION.introMaxMs < 800);
+{
+  let total = MOTION.introHoldMs;
+  for (let i = 1; i < 3; i += 1) total += MOTION.introStepMs + MOTION.introHoldMs;
+  total = total - MOTION.introHoldMs + MOTION.introSettleMs;
+  assert.ok(total < 800 && total <= MOTION.introMaxMs, `intro duration ${total}ms stays under 800ms`);
+}
+
+// 9. Swipe release decisions: slop, distance/flick thresholds, axis lock, direction mapping.
+{
+  const width = 360;
+  assert.equal(resolveSwipeRelease({ dx: 5, dy: 1, width }).axis, "none");
+  assert.equal(resolveSwipeRelease({ dx: 20, dy: 1, width }).commit, false, "slow short drag snaps back");
+  assert.equal(resolveSwipeRelease({ dx: -90, dy: 0, width }).commit, true, "25% threshold commits");
+  assert.equal(resolveSwipeRelease({ dx: -90, dy: 0, width }).direction, 1, "left swipe = next");
+  assert.equal(resolveSwipeRelease({ dx: 90, dy: 0, width }).direction, -1, "right swipe = previous");
+  assert.equal(resolveSwipeRelease({ dx: -40, dy: 5, width, velocityX: -0.5 }).commit, true, "fast flick commits below distance threshold");
+  assert.equal(resolveSwipeRelease({ dx: -40, dy: 5, width, velocityX: 0.5 }).commit, false, "opposite velocity does not commit");
+  assert.equal(resolveSwipeRelease({ dx: 10, dy: -80, width }).axis, "vertical");
+  assert.equal(resolveSwipeRelease({ dx: 10, dy: -80, width }).direction, 1);
+  assert.equal(resolveSwipeRelease({ dx: 10, dy: -10, width }).axis, "vertical", "diagonal favors vertical on tie");
+  const clamped = resolveSwipeRelease({ dx: -9999, dy: 0, width });
+  assert.equal(clamped.progress, 1);
+}
+
+// 10. CSS/HTML guardrails: ghost token suppression, overlay animation off, eager monitor images.
+{
+  const introRuleMatch = stylesSource.match(/\.sentence-letter-reel\.is-intro-active\s*>\s*\.sentence-token:not\(\.letter-intro-overlay\)\s*\{([^}]*)\}/);
+  assert.ok(introRuleMatch, "intro real-token suppression rule exists");
+  assert.match(introRuleMatch[1], /animation:\s*none\s*!important/);
+  assert.match(introRuleMatch[1], /transition:\s*none\s*!important/);
+  assert.match(introRuleMatch[1], /opacity:\s*0\s*!important/);
+  const baseLetterRule = stylesSource.match(/\.sentence-letter-reel\s*>\s*\.sentence-token\.is-letter\s*\{([^}]*)\}/);
+  assert.ok(baseLetterRule, "letter reel token base rule exists");
+  assert.match(baseLetterRule[1], /animation:\s*none/);
+  assert.match(baseLetterRule[1], /transition:\s*none/);
+  const overlayRuleMatch = stylesSource.match(/\.letter-intro-overlay\s*\{([^}]*)\}/);
+  assert.ok(overlayRuleMatch, "letter overlay rule exists");
+  assert.match(overlayRuleMatch[1], /animation:\s*none\s*!important/);
+  assert.match(overlayRuleMatch[1], /transition:\s*none\s*!important/);
+  const shots = indexSource.match(/<img[^>]+class="monitor-shot"[^>]*>/g) || [];
+  assert.equal(shots.length, 2, "two monitor image layers exist");
+  for (const tag of shots) assert.match(tag, /loading="eager"/, "monitor layers are eager-loaded");
+  assert.match(stylesSource, /\.monitor-shot\.is-pending\s*\{\s*visibility:\s*hidden;\s*\}/);
+}
 
 console.log("stage-view tests passed");
