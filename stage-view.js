@@ -1070,7 +1070,7 @@
       const groups = [];
       if (ctx.level === "platform") {
         groups.push([["↑", "↓"], "Change platform"]);
-        groups.push([["Enter"], "Letters"]);
+        groups.push([["Enter"], ctx.selectedItem && ctx.selectedItem.platformId === "favorites" ? "Saved games" : "Letters"]);
         groups.push([["/"], "Search"]);
       } else if (ctx.level === "letter") {
         groups.push([["↑", "↓"], "Letter"]);
@@ -1079,7 +1079,7 @@
         groups.push([["Esc"], "Back"]);
       } else if (ctx.level === "game") {
         groups.push([["↑", "↓"], "Game"]);
-        groups.push([["←", "→"], "Jump letter"]);
+        groups.push([["←", "→"], ctx.wheel && ctx.wheel.favorites ? "Jump favorites" : "Jump letter"]);
         groups.push([["Enter"], "Play"]);
         groups.push([["Esc"], "Back"]);
       } else if (ctx.level === "search") {

@@ -387,6 +387,9 @@
         const gameEntry = currentEntry();
         const letterEntry = stack[stack.length - 2];
         const letterWheel = getWheel(letterEntry.path);
+        if (!letterWheel || letterWheel.level !== "letter") {
+          return moveVisible(sign * hopPage, true);
+        }
         const letterItems = wheelItems(letterWheel);
         if (letterItems.length <= 1) return false;
         let letterIndex = -1;

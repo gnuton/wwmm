@@ -1429,4 +1429,30 @@ function navigateToGame(controller, platformKey, letterKey, gameKey) {
   assert.equal(h.controller.getSnapshot().selectedKey, null);
 }
 
+// 12. Favorites wheel navigation, hop fallback, and launch.
+{
+  const favoritesModel = MenuModel.buildMenu({
+    entries,
+    registry,
+    favorites: ["mame:contra", "nes:contra"],
+  });
+  const h = makeController({ model: favoritesModel, hopPage: 5 });
+  let snap = h.controller.getSnapshot();
+  assert.equal(snap.items[0].key, MenuModel.FAVORITES_KEY);
+  assert.equal(h.controller.activate().kind, "category");
+  snap = h.controller.getSnapshot();
+  assert.equal(snap.wheelPath, MenuModel.FAVORITES_PATH);
+  assert.equal(snap.level, "game");
+  assert.equal(snap.count, 2);
+  assert.deepEqual(snap.items.map((item) => item.gameKey), ["mame:contra", "nes:contra"]);
+  assert.equal(snap.selectedKey, "mame:contra");
+  assert.equal(snap.breadcrumb[0].path, "/");
+  assert.equal(h.controller.hop(1), true, "hop pages within favorites instead of jumping letters");
+  assert.equal(h.controller.getSnapshot().selectedKey, "nes:contra");
+  const activated = h.controller.activate();
+  assert.equal(activated.kind, "game");
+  assert.equal(activated.game.gameKey, "nes:contra");
+  assert.equal(h.launches.length, 1);
+}
+
 console.log("menu-controller tests passed");

@@ -20,6 +20,8 @@
   };
   const LETTER_BUCKETS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"];
   const DEFAULT_SEARCH_LIMIT = 250;
+  const FAVORITES_PATH = "/favorites";
+  const FAVORITES_KEY = "__favorites__";
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
   function foldText(value) {
@@ -296,6 +298,79 @@
     };
     wheelMap.set("/", rootWheel);
 
+    const baseRootItems = rootItems.slice();
+    let favoriteItems = [];
+
+    function favoriteItemFor(record) {
+      return {
+        ...record.item,
+        bucket: "",
+      };
+    }
+
+    function getFavoriteKeys() {
+      return favoriteItems.map((item) => item.gameKey);
+    }
+
+    function isFavorite(gameKey) {
+      if (typeof gameKey !== "string") return false;
+      return favoriteItems.some((item) => item.gameKey === gameKey);
+    }
+
+    function setFavoriteKeys(keys) {
+      const next = [];
+      const seen = new Set();
+      let source = null;
+      if (Array.isArray(keys)) source = keys;
+      else if (typeof Set !== "undefined" && keys instanceof Set) source = Array.from(keys);
+      else if (keys && typeof keys !== "string" && typeof keys[Symbol.iterator] === "function") source = Array.from(keys);
+      if (source) {
+        for (const rawKey of source) {
+          if (typeof rawKey !== "string") continue;
+          const gameKey = rawKey.trim();
+          if (!gameKey || seen.has(gameKey)) continue;
+          const record = recordsByGameKey.get(gameKey);
+          if (!record) continue;
+          seen.add(gameKey);
+          next.push(favoriteItemFor(record));
+        }
+      }
+      next.sort((a, b) => compareGames(recordsByGameKey.get(a.gameKey), recordsByGameKey.get(b.gameKey)));
+      favoriteItems = next;
+
+      if (favoriteItems.length > 0) {
+        wheelMap.set(FAVORITES_PATH, {
+          path: FAVORITES_PATH,
+          level: "game",
+          eyebrow: "Favorites",
+          title: "Choose a favorite",
+          items: favoriteItems.slice(),
+          platformId: "favorites",
+          platformLabel: "Favorites",
+          bucket: "",
+          gameCount: favoriteItems.length,
+          favorites: true,
+        });
+        const favoriteRoot = {
+          kind: "category",
+          key: FAVORITES_KEY,
+          label: "Favorites",
+          meta: `${favoriteItems.length} ${favoriteItems.length === 1 ? "game" : "games"} saved locally`,
+          gameCount: favoriteItems.length,
+          targetPath: FAVORITES_PATH,
+          platformId: "favorites",
+          platformLabel: "Favorites",
+        };
+        rootWheel.items = [favoriteRoot].concat(baseRootItems);
+      } else {
+        wheelMap.delete(FAVORITES_PATH);
+        rootWheel.items = baseRootItems.slice();
+      }
+      return getFavoriteKeys();
+    }
+
+    setFavoriteKeys(opts.favorites);
+
     function getRoot() {
       return rootWheel;
     }
@@ -371,6 +446,9 @@
       search,
       searchWithTotal,
       getGameLocation,
+      setFavoriteKeys,
+      getFavoriteKeys,
+      isFavorite,
     };
   }
 
@@ -378,6 +456,8 @@
     buildMenu,
     foldInitial,
     initialFor,
+    FAVORITES_PATH,
+    FAVORITES_KEY,
   };
 
   if (typeof window !== "undefined") window.MenuModel = MenuModel;
