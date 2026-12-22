@@ -97,12 +97,24 @@
   }
 
   /**
+   * Return all connected, usable gamepads: ignores disconnected entries and
+   * webOS-style virtual TV remotes, tolerates sparse arrays/non-arrays.
+   */
+  function getConnectedPads(pads) {
+    return padList(pads).filter((pad) => pad.connected !== false && !isVirtualRemote(pad));
+  }
+
+  function countConnectedPads(pads) {
+    return getConnectedPads(pads).length;
+  }
+
+  /**
    * Pick the best connected gamepad: skip webOS-style virtual remotes, prefer
    * standard-mapped pads, otherwise fall back to the first connected pad.
    * Sparse arrays (gamepads[i] === undefined) are handled safely.
    */
   function selectPad(pads) {
-    const list = padList(pads).filter((pad) => pad.connected !== false && !isVirtualRemote(pad));
+    const list = getConnectedPads(pads);
     return list.find((pad) => pad.mapping === "standard") || list[0] || null;
   }
 
@@ -154,7 +166,7 @@
       ? !!e.finePointer
       : mediaMatches(e.media, "(pointer: fine)");
     const touch = e.touch !== undefined ? !!e.touch : (maxTouchPoints > 0 || coarse);
-    const pads = padList(e.pads).filter((pad) => pad.connected !== false);
+    const pads = getConnectedPads(e.pads);
     const primaryPad = selectPad(pads);
     const valvePad = pads.some((pad) => padFamily(pad.id) === "steam-input");
     const linux = /Linux|X11/i.test(ua);
@@ -202,6 +214,7 @@
       hasFinePointer,
       hasTouch: touch,
       maxTouchPoints,
+      pads: pads.slice(),
       pad: primaryPad,
       padFamily: primaryPad ? padFamily(primaryPad.id) : null,
       padIssue: primaryPad ? padIssue(primaryPad) : null,
@@ -310,7 +323,7 @@
       case "phone":
       case "tablet":
         return [
-          "Touch controls appear automatically during play, with a layout matched to the game.",
+          "Touch controls are available to Player 1 in Players & inputs (matched per game); choose Touchscreen in setup for on-screen controls.",
           "Pair a gamepad for the classic arcade feel; press any button to activate it.",
         ];
       default:
@@ -334,6 +347,8 @@
     padFamilyLabel,
     padIssue,
     padIssueText,
+    getConnectedPads,
+    countConnectedPads,
     selectPad,
     normalizeRemoteKey,
     isBackEvent,

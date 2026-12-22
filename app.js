@@ -819,13 +819,6 @@
     }
   }
 
-  function getActivePresetName() {
-    if (window.WWWMAMEControls && typeof window.WWWMAMEControls.readStoredPreset === "function") {
-      return window.WWWMAMEControls.readStoredPreset(getStorage());
-    }
-    return "gamepad";
-  }
-
   function bindInput() {
     if (searchInput) {
       searchInput.addEventListener("focus", () => {
@@ -912,108 +905,41 @@
     const settingsView = $("#settings-view");
     const controlsRoot = $("#settings-controls") || settingsView;
     const controls = window.WWWMAMEControls;
+    const inputCore = window.WWWMAMEInputSetup;
+    const inputUi = window.WWWMAMEInputSetupUI;
     const noopHandle = { refresh() {}, start() {}, stop() {} };
     if (!controlsRoot || !controls) {
       if (!controls) console.error("Control presets unavailable");
       window.ControlPresets = {
-        getActive: () => {
-          try {
-            if (controls && typeof controls.readStoredPreset === "function") {
-              return controls.readStoredPreset(getStorage());
-            }
-          } catch (_) { /* ignore */ }
-          return "gamepad";
-        },
+        getActive: () => "keyboard-default",
         refresh: noopHandle.refresh,
+        refreshDevice: noopHandle.refresh,
         start: noopHandle.start,
         stop: noopHandle.stop,
       };
       return noopHandle;
     }
 
-    function isOpen() {
-      return !!(settingsView && !settingsView.hidden);
+    function sheetOpen() {
+      try { return !!(inputUi && typeof inputUi.isOpen === "function" && inputUi.isOpen()); } catch (_) { return false; }
     }
 
-    const tabsEl = controlsRoot.querySelector("#control-config-tabs");
-    const tabpanel = controlsRoot.querySelector("#controls-tabpanel");
+    function isOpen() {
+      return !!(settingsView && !settingsView.hidden) && !sheetOpen();
+    }
+
     const keyboardVisual = controlsRoot.querySelector("#keyboard-visual");
-    const visualImg = controlsRoot.querySelector("#controls-visual-img");
-    const gamepadLive = controlsRoot.querySelector("#gamepad-live-status");
     const referenceEl = controlsRoot.querySelector("#controls-reference");
     const noteEl = controlsRoot.querySelector("#controls-note");
-    const activeStatusEl = controlsRoot.querySelector("#preset-active-status");
-    const applyBtn = controlsRoot.querySelector("#preset-apply-btn");
-    const tabs = Array.from(controlsRoot.querySelectorAll(".config-tab[data-config]"));
+    const setupSummaryEl = controlsRoot.querySelector("#input-setup-summary");
+    const setupDetailEl = controlsRoot.querySelector("#input-setup-detail");
+    const setupEditBtn = controlsRoot.querySelector("#input-setup-edit-btn");
     const deviceSummaryEl = controlsRoot.querySelector("#device-summary");
     const deviceBadgeEl = controlsRoot.querySelector("#device-badge");
     const deviceHintsEl = controlsRoot.querySelector("#device-hints");
-    const trackballSelect = controlsRoot.querySelector("#trackball-pref-select");
-    const trackballStatusEl = controlsRoot.querySelector("#trackball-pref-status");
     const touchInfoEl = controlsRoot.querySelector("#touch-controls-info");
 
-    function platformLabel(info) {
-      switch (info && info.platform) {
-        case "steamdeck": return "Steam Deck";
-        case "webos": return "LG webOS TV";
-        case "tizen": return "Samsung Tizen TV";
-        case "firetv": return "Fire TV";
-        case "androidtv": return "Android TV";
-        case "phone": return "Phone";
-        case "tablet": return "Tablet";
-        default: return "PC / Desktop";
-      }
-    }
-
-    function updateDevicePanel() {
-      const dev = getDeviceApi();
-      if (!dev || !deviceSummaryEl) return;
-      const info = dev.detectBrowser();
-      const pad = getPad();
-      let summary = platformLabel(info);
-      if (info.isTouchPrimary) summary += " · touch controls";
-      if (pad) {
-        const fam = dev.padFamilyLabel(pad);
-        const mapNote = pad.mapping === "standard" ? "" : ", non-standard mapping";
-        summary += ` · Gamepad: ${pad.id || "connected"} (${fam.family === "generic" ? "generic" : fam.family} layout${mapNote})`;
-      } else {
-        summary += " · No gamepad detected — press any button to wake one.";
-      }
-      deviceSummaryEl.textContent = summary;
-      if (deviceBadgeEl) deviceBadgeEl.textContent = platformLabel(info);
-      if (deviceHintsEl) {
-        deviceHintsEl.innerHTML = dev.hints(info).map((h) => `<li>${escapeHtml(h)}</li>`).join("");
-      }
-      if (touchInfoEl) touchInfoEl.hidden = !info.isTouchPrimary;
-      if (trackballSelect) {
-        const pref = dev.getTrackballPreference(getStorage());
-        trackballSelect.value = pref;
-        if (trackballStatusEl) {
-          if (pref === "auto") {
-            trackballStatusEl.textContent = info.hasFinePointer
-              ? "Auto: mouse trackball turns on for trackball, spinner, paddle and dial games only."
-              : "Auto: no fine pointer (mouse/trackpad) detected; trackball stays off unless set to On.";
-          } else if (pref === "on") {
-            trackballStatusEl.textContent = "Mouse trackball is on for every arcade game (next launch).";
-          } else {
-            trackballStatusEl.textContent = "Mouse trackball is off.";
-          }
-        }
-      }
-    }
-
-    if (trackballSelect) {
-      trackballSelect.addEventListener("change", () => {
-        const dev = getDeviceApi();
-        if (!dev) return;
-        dev.setTrackballPreference(getStorage(), trackballSelect.value);
-        updateDevicePanel();
-      });
-    }
-
-    let previewPreset = controls.readStoredPreset(getStorage());
-    let gamepadRaf = null;
-    let storageWarning = "";
+    let previewPreset = "keyboard-default";
 
     const specialLabels = {
       ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
@@ -1064,50 +990,34 @@
       return controls.getMovementKeys(presetName).map((k) => keycap(k));
     }
 
+    function layoutLabelText(layout) {
+      try {
+        const meta = typeof controls.getKeyboardLayoutMeta === "function"
+          ? controls.getKeyboardLayoutMeta(layout)
+          : null;
+        if (meta && meta.label) return meta.label;
+      } catch (_) { /* ignore */ }
+      if (inputCore && typeof inputCore.normalizeKeyboardLayoutName === "function") {
+        return inputCore.normalizeKeyboardLayoutName(layout);
+      }
+      return "Arrows + JKL";
+    }
+
+    function normalizePreviewLayout(layout) {
+      let id = "";
+      try {
+        id = inputCore && typeof inputCore.normalizeKeyboardLayoutName === "function"
+          ? inputCore.normalizeKeyboardLayoutName(layout)
+          : (typeof controls.normalizeKeyboardLayout === "function" ? controls.normalizeKeyboardLayout(layout) : String(layout || ""));
+      } catch (_) {
+        id = String(layout || "");
+      }
+      return id || "keyboard-default";
+    }
+
     function renderReference() {
       if (!referenceEl) return;
-      const isGamepad = previewPreset === "gamepad";
-      referenceEl.classList.toggle("is-gamepad", isGamepad);
-      if (isGamepad) {
-        const inGame = [
-          refRow("Move", keycaps([
-            { label: "D-Pad", pad: "dpad" },
-            { label: "Left Stick", pad: "stick" },
-          ])),
-          refRow("Buttons", keycaps([
-            { label: "A", pad: "a" }, { label: "B", pad: "b" },
-            { label: "X", pad: "x" }, { label: "Y", pad: "y" },
-            { label: "L1", pad: "l1" }, { label: "R1", pad: "r1" },
-          ])),
-          refRow("Coin", keycaps([{ label: "View / Select", pad: "select" }])),
-          refRow("Start", keycaps([{ label: "Menu / Start", pad: "start" }])),
-        ];
-        const fallback = [
-          refRow("Move", movementKeycaps("keyboard-default")),
-          refRow("Buttons", actionKeycaps("keyboard-default")),
-          refRow("Coin / Start", keycaps([{ key: "5", label: "5" }, { key: "1", label: "1" }])),
-        ];
-        const launcher = [
-          refRow("Move", keycaps([
-            { label: "D-Pad ↑↓", pad: "dpad" },
-            { label: "Left Stick", pad: "stick" },
-          ])),
-          refRow("Hop", keycaps([
-            { label: "D-Pad ←→", pad: "dpad" },
-            { label: "Left Stick", pad: "stick" },
-          ])),
-          refRow("Open/Play", keycaps([
-            { label: "A", pad: "a" }, { label: "Start", pad: "start" },
-          ])),
-          refRow("Back", keycaps([{ label: "B", pad: "b" }])),
-          refRow("Search", keycaps([{ label: "Right Bumper (RB)", pad: "r1" }])),
-        ];
-        referenceEl.innerHTML = refGroup("In game", inGame)
-          + refGroup("Keyboard fallback", fallback)
-          + refGroup("Launcher", launcher);
-        return;
-      }
-
+      referenceEl.classList.remove("is-gamepad");
       const inGame = [
         refRow("Move", movementKeycaps(previewPreset)),
         refRow("Buttons 1–6", actionKeycaps(previewPreset)),
@@ -1129,7 +1039,7 @@
         refRow("Back", keycaps([{ key: "escape", label: "Esc" }])),
         refRow("Search", keycaps([{ key: "f1", label: "F1" }])),
       ];
-      referenceEl.innerHTML = refGroup("In game", inGame) + refGroup("Launcher", launcher);
+      referenceEl.innerHTML = refGroup("In game — saved layout", inGame) + refGroup("Launcher", launcher);
     }
 
     function keyboardRowsHtml() {
@@ -1171,70 +1081,8 @@
       keyboardVisual.innerHTML = `<div class="kb-full">${keyboardRowsHtml()}</div>${compactKeyboardHtml()}`;
     }
 
-    function renderGamepadStatus() {
-      if (!gamepadLive) return;
-      const chips = [
-        ["a", "A"], ["b", "B"], ["x", "X"], ["y", "Y"], ["l1", "L1"], ["r1", "R1"],
-        ["select", "View"], ["start", "Menu"], ["dpad", "D-Pad"],
-      ];
-      gamepadLive.innerHTML = `<div class="pad-status-line" id="pad-status-line">Gamepad: checking…</div><div class="pad-chips">${chips.map(([pad, label]) => `<span class="pad-chip" data-pad="${pad}">${label}</span>`).join("")}</div>`;
-    }
-
-    function updateGamepadStatus() {
-      if (!isOpen() || previewPreset !== "gamepad") return;
-      const gp = getPad();
-      const line = controlsRoot.querySelector("#pad-status-line");
-      if (line) {
-        const mapNote = gp && gp.mapping !== "standard"
-          ? ` <span class="device-warn">non-standard mapping — remap in EmulatorJS</span>`
-          : "";
-        const text = gp
-          ? `Gamepad: <strong>${escapeHtml(gp.id || "connected")}</strong>${mapNote}`
-          : "Gamepad: not detected. Press any button.";
-        if (line.dataset.text !== text) {
-          line.innerHTML = text;
-          line.dataset.text = text;
-        }
-      }
-      const pressed = new Set();
-      if (gp) {
-        const padMap = { 0: "a", 1: "b", 2: "x", 3: "y", 4: "l1", 5: "r1", 8: "select", 9: "start", 12: "dpad", 13: "dpad", 14: "dpad", 15: "dpad" };
-        for (const [idx, pad] of Object.entries(padMap)) {
-          if (gp.buttons[idx] && gp.buttons[idx].pressed) pressed.add(pad);
-        }
-        const axes = gp.axes || [];
-        if (Math.abs(axes[0] || 0) > 0.5 || Math.abs(axes[1] || 0) > 0.5) pressed.add("stick");
-      }
-      controlsRoot.querySelectorAll("[data-pad]").forEach((el) => {
-        if (el.classList.contains("pad-chip") || el.tagName === "KBD") {
-          el.classList.toggle("is-pressed", pressed.has(el.dataset.pad));
-        }
-      });
-    }
-
-    function pollGamepad() {
-      if (!isOpen() || previewPreset !== "gamepad") {
-        gamepadRaf = null;
-        return;
-      }
-      updateGamepadStatus();
-      gamepadRaf = requestAnimationFrame(pollGamepad);
-    }
-
-    function startGamepadPolling() {
-      if (gamepadRaf || !isOpen() || previewPreset !== "gamepad") return;
-      gamepadRaf = requestAnimationFrame(pollGamepad);
-    }
-
-    function stopGamepadPolling() {
-      if (gamepadRaf) {
-        cancelAnimationFrame(gamepadRaf);
-        gamepadRaf = null;
-      }
-      controlsRoot.querySelectorAll("[data-pad]").forEach((el) => el.classList.remove("is-pressed"));
-    }
-
     function clearPressed() {
+      if (!controlsRoot) return;
       controlsRoot.querySelectorAll(".is-pressed").forEach((el) => el.classList.remove("is-pressed"));
     }
 
@@ -1251,81 +1099,104 @@
       return matched;
     }
 
-    function updateStatus() {
-      if (!activeStatusEl) return;
-      const active = controls.readStoredPreset(getStorage());
-      const activeMeta = controls.getPresetMeta(active);
-      const meta = controls.getPresetMeta(previewPreset);
-      const isActive = active === previewPreset;
-      const warning = storageWarning ? ` <span class="muted">· ${escapeHtml(storageWarning)}</span>` : "";
-      if (isActive) {
-        activeStatusEl.innerHTML = `Active preset: <strong>${escapeHtml(meta.label)}</strong> <span class="muted">· press keys to test</span>${warning}`;
-      } else {
-        activeStatusEl.innerHTML = `Previewing <strong>${escapeHtml(meta.label)}</strong> · active: ${escapeHtml(activeMeta.label)} <span class="muted">· applies next launch · press keys to test</span>${warning}`;
+    function platformLabel(info) {
+      switch (info && info.platform) {
+        case "steamdeck": return "Steam Deck";
+        case "webos": return "LG webOS TV";
+        case "tizen": return "Samsung Tizen TV";
+        case "firetv": return "Fire TV";
+        case "androidtv": return "Android TV";
+        case "phone": return "Phone";
+        case "tablet": return "Tablet";
+        default: return "PC / Desktop";
       }
-      activeStatusEl.classList.toggle("is-preview", !isActive);
-      if (applyBtn) {
-        applyBtn.disabled = isActive;
-        applyBtn.textContent = isActive ? "Active preset" : "Use this preset";
-        applyBtn.classList.toggle("is-active", isActive);
+    }
+
+    function updateDevicePanel() {
+      const dev = getDeviceApi();
+      if (!dev || !deviceSummaryEl) return;
+      const info = dev.detectBrowser();
+      const pad = getPad();
+      let summary = platformLabel(info);
+      if (info.isTouchPrimary) summary += " · touch controls";
+      if (pad) {
+        const fam = dev.padFamilyLabel(pad);
+        const mapNote = pad.mapping === "standard" ? "" : ", non-standard mapping";
+        summary += ` · Gamepad: ${pad.id || "connected"} (${fam.family === "generic" ? "generic" : fam.family} layout${mapNote})`;
+      } else {
+        summary += " · No gamepad detected — press any button to wake one.";
+      }
+      deviceSummaryEl.textContent = summary;
+      if (deviceBadgeEl) deviceBadgeEl.textContent = platformLabel(info);
+      if (deviceHintsEl) {
+        deviceHintsEl.innerHTML = dev.hints(info).map((h) => `<li>${escapeHtml(h)}</li>`).join("");
+      }
+      if (touchInfoEl) touchInfoEl.hidden = !(info && (info.hasTouch || info.isTouchPrimary));
+    }
+
+    function settingsSetupContext() {
+      const dev = getDeviceApi();
+      let info = {};
+      try { info = dev && typeof dev.detectBrowser === "function" ? dev.detectBrowser() : {}; } catch (_) { info = {}; }
+      return {
+        game: null,
+        entry: null,
+        mappingClass: "fbneo-generic",
+        deviceInfo: info,
+        gamePads: info && Array.isArray(info.pads) ? info.pads : [],
+        primaryControl: "trackball",
+        touchPreset: {
+          id: "settings-preview",
+          label: "Per-game touch layout",
+          settings: [{ type: "dpad", inputValues: [4, 5, 6, 7] }],
+        },
+      };
+    }
+
+    function refreshSavedSummary() {
+      let info = null;
+      if (inputUi && typeof inputUi.describeSavedSetup === "function") {
+        try { info = inputUi.describeSavedSetup(getStorage(), settingsSetupContext()); } catch (_) { info = null; }
+      }
+      if (!info && inputCore && typeof inputCore.readStoredSetup === "function") {
+        try {
+          const read = inputCore.readStoredSetup(getStorage());
+          info = {
+            title: read.status === "stored" ? `${read.setup.playerCount} player setup saved` : "No saved player setup yet",
+            detail: read.status === "stored" ? `Keyboard layout: ${layoutLabelText(read.setup.keyboardLayout)}` : "Open Edit setup to choose players and inputs.",
+            keyboardLayout: read.setup.keyboardLayout,
+          };
+        } catch (_) { info = null; }
+      }
+      if (setupSummaryEl) setupSummaryEl.textContent = info && info.title ? info.title : "No saved player setup yet";
+      if (setupDetailEl) {
+        const detail = info && info.detail ? info.detail : "";
+        setupDetailEl.textContent = detail;
+        setupDetailEl.hidden = !detail;
+      }
+      const layout = info && info.keyboardLayout ? info.keyboardLayout : "keyboard-default";
+      previewPreset = normalizePreviewLayout(layout);
+      if (noteEl) {
+        noteEl.textContent = `Previewing saved keyboard layout: ${layoutLabelText(layout)}. Change keyboard layouts in Players & inputs; in-game remaps override these defaults per game.`;
       }
     }
 
     function syncUI() {
-      const meta = controls.getPresetMeta(previewPreset);
-      tabs.forEach((tab) => {
-        const active = tab.dataset.config === previewPreset;
-        tab.classList.toggle("is-active", active);
-        tab.setAttribute("aria-selected", active ? "true" : "false");
-        tab.tabIndex = active ? 0 : -1;
-      });
-      const activeTab = tabs.find((tab) => tab.dataset.config === previewPreset);
-      if (activeTab && tabpanel) tabpanel.setAttribute("aria-labelledby", activeTab.id);
+      if (keyboardVisual) keyboardVisual.classList.add("is-visible");
       renderReference();
-      if (noteEl) noteEl.textContent = meta.note;
-      if (meta.type === "keyboard") {
-        if (keyboardVisual) keyboardVisual.classList.add("is-visible");
-        if (visualImg) visualImg.hidden = true;
-        if (gamepadLive) gamepadLive.classList.remove("is-visible");
-        renderKeyboard();
-        stopGamepadPolling();
-      } else {
-        if (keyboardVisual) keyboardVisual.classList.remove("is-visible");
-        if (visualImg) {
-          visualImg.hidden = false;
-          visualImg.src = meta.image;
-          visualImg.alt = meta.imageAlt;
-        }
-        if (gamepadLive) gamepadLive.classList.add("is-visible");
-        renderGamepadStatus();
-        startGamepadPolling();
-      }
-      updateStatus();
+      renderKeyboard();
       clearPressed();
-    }
-
-    function activatePreset(name, focusTab) {
-      previewPreset = controls.normalizePresetName(name);
-      syncUI();
-      if (focusTab) {
-        const tab = tabs.find((t) => t.dataset.config === previewPreset);
-        if (tab) tab.focus({ preventScroll: true });
-      }
     }
 
     function onDocumentKeyDown(event) {
       if (!isOpen()) return;
       if (isBackKeyEvent(event)) return;
       if (event.key === "Tab") return;
-      if (tabsEl && tabsEl.contains(document.activeElement) && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-        return;
-      }
       const active = document.activeElement;
       const tag = active && active.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (active && active.isContentEditable)) return;
       const matched = highlightFromEvent(event, true);
-      const scrollRegion = active === tabpanel || tag === "SUMMARY";
-      if (matched && !scrollRegion && tag !== "BUTTON" && (event.key.startsWith("Arrow") || event.key === " ")) {
+      if (matched && tag !== "BUTTON" && (event.key.startsWith("Arrow") || event.key === " ")) {
         event.preventDefault();
       }
     }
@@ -1335,73 +1206,54 @@
     }
 
     function refresh() {
-      previewPreset = controls.readStoredPreset(getStorage());
-      storageWarning = "";
+      refreshSavedSummary();
       syncUI();
       updateDevicePanel();
     }
 
     function start() {
-      previewPreset = controls.readStoredPreset(getStorage());
-      storageWarning = "";
-      syncUI();
-      updateDevicePanel();
-      if (previewPreset === "gamepad") startGamepadPolling();
+      refresh();
     }
 
     function stop() {
-      stopGamepadPolling();
       clearPressed();
-    }
-
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => activatePreset(tab.dataset.config));
-    });
-
-    if (tabsEl) {
-      tabsEl.addEventListener("keydown", (event) => {
-        const current = tabs.indexOf(document.activeElement);
-        if (current === -1) return;
-        let next = null;
-        if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
-        else if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
-        else if (event.key === "Home") next = 0;
-        else if (event.key === "End") next = tabs.length - 1;
-        if (next === null) return;
-        event.preventDefault();
-        activatePreset(tabs[next].dataset.config, true);
-      });
-    }
-
-    if (applyBtn) {
-      applyBtn.addEventListener("click", () => {
-        const ok = controls.writeStoredPreset(getStorage(), previewPreset);
-        storageWarning = ok ? "" : "session only — browser storage is unavailable";
-        syncUI();
-        const activeTab = tabs.find((tab) => tab.dataset.config === previewPreset);
-        if (activeTab) activeTab.focus({ preventScroll: true });
-      });
     }
 
     document.addEventListener("keydown", onDocumentKeyDown);
     document.addEventListener("keyup", onDocumentKeyUp);
     window.addEventListener("blur", clearPressed);
 
+    if (setupEditBtn && inputUi && typeof inputUi.open === "function") {
+      setupEditBtn.addEventListener("click", () => {
+        inputUi.open({
+          mode: "settings",
+          storage: getStorage(),
+          context: settingsSetupContext(),
+          returnFocus: setupEditBtn,
+          onSaved: (setup, savedOk) => {
+            if (savedOk === false) return;
+            refreshSavedSummary();
+            syncUI();
+            updateDevicePanel();
+          },
+        });
+      });
+    }
+
     window.ControlPresets = {
-      getActive: () => controls.readStoredPreset(getStorage()),
+      getActive: () => previewPreset,
       refresh,
       refreshDevice: updateDevicePanel,
       start,
       stop,
     };
 
-    // Initial sync while hidden so the first open is instant.
+    refreshSavedSummary();
     syncUI();
     updateDevicePanel();
 
     return { refresh, start, stop };
   }
-
   function getPad() {
     let pads = [];
     try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (_) { pads = []; }
@@ -1442,7 +1294,10 @@
     let active = false;
 
     function isOpen() {
-      return !!(active && section && settingsView && !settingsView.hidden);
+      const sheetOpen = (() => {
+        try { return !!(window.WWWMAMEInputSetupUI && window.WWWMAMEInputSetupUI.isOpen && window.WWWMAMEInputSetupUI.isOpen()); } catch (_) { return false; }
+      })();
+      return !!(active && section && settingsView && !settingsView.hidden) && !sheetOpen;
     }
 
     function setActionStatus(text) {
@@ -1465,7 +1320,12 @@
 
     function renderPad() {
       raf = null;
-      if (!isOpen()) return;
+      if (!isOpen()) {
+        // Keep the loop alive while Settings stays open over the setup sheet;
+        // the next frame resumes normal polling once the sheet closes.
+        if (active && settingsView && !settingsView.hidden) raf = requestAnimationFrame(renderPad);
+        return;
+      }
       const gp = getPad();
       const dev = getDeviceApi();
       if (status) {
@@ -1603,19 +1463,34 @@
           }
           const storage = getStorage();
           const controlsApi = window.WWWMAMEControls;
-          const presetName = controlsApi && typeof controlsApi.readStoredPreset === "function"
-            ? controlsApi.readStoredPreset(storage)
-            : "gamepad";
-          let mappingClass = "fbneo-generic";
-          try {
-            const entry = window.GameControls && typeof window.GameControls.getEntry === "function"
-              ? window.GameControls.getEntry(String(gameKey).split(":").pop())
-              : null;
-            if (entry && entry.mappingClass) mappingClass = entry.mappingClass;
-          } catch (_) { /* default mapping class */ }
-          const defaultControls = controlsApi && typeof controlsApi.getControlsForPreset === "function"
-            ? controlsApi.getControlsForPreset(presetName, mappingClass)
-            : { 0: {}, 1: {}, 2: {}, 3: {} };
+          const core = window.WWWMAMEInputSetup;
+          const entry = window.GameControls && typeof window.GameControls.getEntry === "function"
+            ? window.GameControls.getEntry(String(gameKey).split(":").pop())
+            : null;
+          const mappingClass = entry && entry.mappingClass ? entry.mappingClass : "fbneo-generic";
+          let defaultControls = null;
+          if (core && typeof core.readStoredSetup === "function") {
+            const read = core.readStoredSetup(storage);
+            const setup = core.normalizeSetup(read.setup);
+            let assignments = setup.players.slice(0, setup.playerCount).map((p) => ({
+              method: p.method || null,
+              layout: p.layout || null,
+            }));
+            if (!assignments.some((item) => item.method)) {
+              assignments = [{ method: "keyboard", layout: null }];
+            }
+            if (controlsApi && typeof controlsApi.getControlsForAssignments === "function") {
+              defaultControls = controlsApi.getControlsForAssignments(assignments, {
+                mappingClass,
+                keyboardLayout: setup.keyboardLayout,
+                playerCount: assignments.length,
+              });
+            }
+          }
+          if (!defaultControls && controlsApi && typeof controlsApi.getControlsForPreset === "function") {
+            defaultControls = controlsApi.getControlsForPreset("gamepad", mappingClass);
+          }
+          if (!defaultControls) defaultControls = { 0: {}, 1: {}, 2: {}, 3: {} };
           if (storage && typeof storage.length === "number" && typeof storage.key === "function") {
             const keys = [];
             for (let i = 0; i < storage.length; i += 1) {
@@ -1644,7 +1519,7 @@
           }
         } catch (_) { /* ignore */ }
         setActionStatus(resetCount > 0
-          ? `Cleared saved control remaps for ${gameKey}. Other EmulatorJS settings were kept. Reload the game to use preset defaults.`
+          ? `Cleared saved control remaps for ${gameKey}. Other EmulatorJS settings were kept. Reload the game to use your saved Players & inputs defaults.`
           : `No saved in-game remaps found for ${gameKey}.`);
       });
     }
@@ -1921,6 +1796,11 @@
 
     function closeSettings() {
       if (!settingsView || settingsView.hidden) return;
+      try {
+        if (window.WWWMAMEInputSetupUI && typeof window.WWWMAMEInputSetupUI.isOpen === "function" && window.WWWMAMEInputSetupUI.isOpen()) {
+          window.WWWMAMEInputSetupUI.close({ restoreFocus: false });
+        }
+      } catch (_) { /* ignore */ }
       if (helpHandle && typeof helpHandle.stop === "function") helpHandle.stop();
       if (testpadHandle && typeof testpadHandle.stop === "function") testpadHandle.stop();
 
@@ -2056,10 +1936,12 @@
     const launcher = $("#launcher");
     const settingsView = $("#settings-view");
     const gameControlsOverlay = $("#game-controls-overlay");
+    const inputSetupOverlay = $("#input-setup-overlay");
     if (playerView && !playerView.hidden) return true;
     if (launcher && launcher.hidden) return true;
     if (settingsView && !settingsView.hidden) return true;
     if (gameControlsOverlay && !gameControlsOverlay.hidden) return true;
+    if (inputSetupOverlay && !inputSetupOverlay.hidden) return true;
     return false;
   }
 

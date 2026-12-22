@@ -9,6 +9,7 @@
   <meta name="description" content="wwwmame — a typographic arcade launcher. Browse the catalog and play MAME titles with your own legally obtained ROM files.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307080c'/%3E%3Cpath d='M8 17h9l6.5 21 6.5-21h9l6.5 21 6.5-21h9L49 47h-9l-5.5-18L29 47h-9z' fill='%23ffb347'/%3E%3C/svg%3E">
   <link rel="preload" href="assets/fonts/anybody-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/instrument-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/jetbrains-mono-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -105,40 +106,25 @@
         <div class="settings-sections">
           <section id="settings-controls" class="settings-section" aria-labelledby="settings-controls-title">
             <header class="section-head">
-              <span class="section-kicker">01 — Input reference</span>
+              <span class="section-kicker">01 — Players &amp; inputs</span>
               <h3 id="settings-controls-title" class="section-title">Controls</h3>
-              <p class="section-intro" id="settings-controls-intro">Preview a control preset. Your choice applies to the next game launch. In-game remaps are saved per game and override the preset. Keyboard labels assume US QWERTY.</p>
+              <p class="section-intro">Player count, input methods and keyboard layouts live in Players &amp; inputs and apply to future launches. The reference below previews your saved keyboard layout; in-game remaps are saved per game and override the saved defaults. Keyboard labels assume US QWERTY.</p>
             </header>
 
-            <div class="controls-tabs-wrap">
-              <div class="config-tabs" id="control-config-tabs" role="tablist" aria-label="Control presets">
-                <button type="button" class="config-tab is-active" role="tab" id="tab-gamepad" aria-selected="true" aria-controls="controls-tabpanel" tabindex="0" data-config="gamepad">
-                  <span class="tab-label">Gamepad</span><span class="tab-sub">Steam Deck</span>
-                </button>
-                <button type="button" class="config-tab" role="tab" id="tab-keyboard-arrows" aria-selected="false" aria-controls="controls-tabpanel" tabindex="-1" data-config="keyboard-arrows">
-                  <span class="tab-label">Arrows + ZXC</span><span class="tab-sub">Left-hand actions</span>
-                </button>
-                <button type="button" class="config-tab" role="tab" id="tab-keyboard-wasd" aria-selected="false" aria-controls="controls-tabpanel" tabindex="-1" data-config="keyboard-wasd">
-                  <span class="tab-label">WASD + JKL</span><span class="tab-sub">Right-hand actions</span>
-                </button>
-                <button type="button" class="config-tab" role="tab" id="tab-keyboard-default" aria-selected="false" aria-controls="controls-tabpanel" tabindex="-1" data-config="keyboard-default">
-                  <span class="tab-label">Arrows + JKL</span><span class="tab-sub">Classic layout</span>
-                </button>
+            <div class="settings-panel setup-summary-panel" id="players-inputs-panel">
+              <div class="setup-summary-copy">
+                <span class="setting-title">Players &amp; inputs</span>
+                <p class="setting-help setup-summary-title" id="input-setup-summary" role="status" aria-live="polite">Loading saved player setup…</p>
+                <p class="setting-help setup-summary-detail" id="input-setup-detail"></p>
               </div>
-
-              <div class="controls-status">
-                <div id="preset-active-status" class="preset-active-status" aria-live="polite">Active preset: <strong>Gamepad</strong></div>
-                <button type="button" class="chrome-btn controls-apply" id="preset-apply-btn">Use this preset</button>
-              </div>
+              <button type="button" class="chrome-btn setup-summary-edit" id="input-setup-edit-btn">Edit setup</button>
             </div>
 
-            <div id="controls-tabpanel" class="controls-tabpanel" role="tabpanel" aria-labelledby="tab-gamepad" tabindex="0">
+            <div class="controls-tabpanel controls-reference-panel" id="controls-tabpanel" aria-label="Keyboard layout reference">
               <div class="controls-body">
                 <div class="controls-visual-col">
                   <div class="controls-visual" id="controls-visual">
-                    <div id="keyboard-visual" class="keyboard-visual" aria-label="Keyboard preset visualization"></div>
-                    <img id="controls-visual-img" class="controls-visual-img" src="assets/controls-steamdeck.svg" alt="Steam Deck gamepad control mapping">
-                    <div id="gamepad-live-status" class="gamepad-live-status" aria-live="polite"></div>
+                    <div id="keyboard-visual" class="keyboard-visual is-visible" aria-label="Saved keyboard layout visualization"></div>
                   </div>
                 </div>
 
@@ -146,7 +132,7 @@
                   <div class="controls-reference" id="controls-reference"></div>
                   <details class="controls-quick">
                     <summary>Emulator quick keys &amp; remaps</summary>
-                    <p>F7 quick save · F8 quick load · F9 state slot. In-game remaps are stored per game; use Reset in the EmulatorJS controls menu to return to this preset.</p>
+                    <p>F7 quick save · F8 quick load · F9 state slot. In-game remaps are stored per game and use Players &amp; inputs as defaults; use Reset in-game remaps under Controller test to restore them.</p>
                   </details>
                   <p class="controls-note" id="controls-note"></p>
                 </div>
@@ -164,17 +150,11 @@
               <ul class="device-hints" id="device-hints"></ul>
               <div class="setting-row device-setting-row">
                 <div class="setting-copy">
-                  <span class="setting-title" id="setting-trackball-label">Mouse / Trackball (arcade)</span>
-                  <p class="setting-help">Auto turns the mouse/trackpad into a trackball, spinner or paddle only for games that use one, when a mouse or trackpad is available. Click the game screen to capture the mouse; press Esc to release. Changes apply on the next launch.</p>
+                  <span class="setting-title">Mouse / trackball &amp; touch</span>
+                  <p class="setting-help">Mouse / trackball is selected per player in Players &amp; inputs and offered for pointer-control games when a mouse or trackpad is present. Click the game screen to capture the mouse and press Esc to release. On touch-capable devices, touchscreen controls are available to Player 1 and matched per game.</p>
                 </div>
-                <select id="trackball-pref-select" class="settings-select" aria-labelledby="setting-trackball-label">
-                  <option value="auto">Auto (game-aware)</option>
-                  <option value="on">On</option>
-                  <option value="off">Off</option>
-                </select>
               </div>
-              <p class="device-status-line" id="trackball-pref-status" role="status" aria-live="polite"></p>
-              <p class="device-touch-info" id="touch-controls-info" hidden>Touch controls are selected automatically per game: D-pad + 1–4 buttons, a 6-button fighter layout, or an analog trackball layout, always with on-screen Coin and Start.</p>
+              <p class="device-touch-info" id="touch-controls-info" hidden>Touchscreen is available to Player 1 in Players &amp; inputs: on-screen D-pad, a 6-button fighter layout, or an analog trackball layout, always with Coin and Start.</p>
             </div>
           </section>
 
@@ -329,11 +309,11 @@
                 </div>
                 <div class="about-block">
                   <h4 class="about-heading">Controls &amp; emulator</h4>
-                  <p>Control presets apply to the next launch; in-game remaps are saved per game and override the preset. F7 quick saves, F8 quick loads and F9 cycles state slots. Emulation runs in-browser and cores load on demand; some games need parent or BIOS sets to boot.</p>
+                  <p>Players &amp; inputs sets each player's controller, keyboard, mouse/trackball or touchscreen method plus keyboard layouts for future launches. In-game remaps are saved per game and override the saved defaults. F7 quick saves, F8 quick loads and F9 cycles state slots. Emulation runs in-browser and cores load on demand; some games need parent or BIOS sets to boot.</p>
                 </div>
                 <div class="about-block">
                   <h4 class="about-heading">Credits</h4>
-                  <p>Hero photo: <a href="https://www.pexels.com/photo/36484265/" target="_blank" rel="noopener noreferrer">Moo Lens on Pexels</a>. Typefaces: Anybody &amp; JetBrains Mono — SIL Open Font License.</p>
+                  <p>Hero photo: <a href="https://www.pexels.com/photo/36484265/" target="_blank" rel="noopener noreferrer">Moo Lens on Pexels</a>. Typefaces: Anybody, Instrument Sans &amp; JetBrains Mono — SIL Open Font License.</p>
                 </div>
               </div>
             </div>
@@ -374,7 +354,6 @@
       <div class="gc-dock-inner">
         <span id="gc-dock-status" class="gc-dock-status">Controls hidden</span>
         <div class="gc-dock-actions">
-          <button type="button" class="hud-btn hud-btn-accent" id="gc-dock-start-btn" hidden>Start playing</button>
           <button type="button" class="hud-btn" id="gc-dock-show-btn">Show controls</button>
           <button type="button" class="hud-btn" id="gc-dock-back-btn">Back to library</button>
         </div>
@@ -401,6 +380,17 @@
     </div>
   </section>
 
+  <!-- Global player setup sheet (launcher, settings edit, and pre-game launch) -->
+  <div id="input-setup-overlay" class="is-overlay" hidden>
+    <div class="is-backdrop" aria-hidden="true"></div>
+    <section id="input-setup-sheet" class="is-sheet" role="dialog" aria-modal="true" aria-labelledby="is-sheet-title" aria-describedby="is-sheet-sub" tabindex="-1">
+      <header class="is-head" id="is-head"></header>
+      <div class="is-body" id="is-body"></div>
+      <footer class="is-foot" id="is-foot"></footer>
+      <div id="is-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    </section>
+  </div>
+
   <script src="platform-registry.cjs"></script>
   <script src="catalog.js"></script>
   <script src="menu-model.js"></script>
@@ -413,6 +403,8 @@
   <script src="game-controls-core.cjs"></script>
   <script src="touch-controls.cjs"></script>
   <script src="game-controls.js"></script>
+  <script src="input-setup-core.cjs"></script>
+  <script src="input-setup.js"></script>
   <script src="favorites.js"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>

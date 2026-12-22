@@ -1,6 +1,6 @@
 # Arcade Launcher (Web)
 
-A static single-page **MAME/arcade web launcher** built around EmulatorJS. The main screen is a full-bleed cinematic stage built around one live sentence: `Let's play MAME` → `Let's play MAME, S` → `Let's play MAME, S, Street Fighter II' Champion Edition`. Platforms, letters, and neighbouring games are bare typography rather than boxed lists. Selecting a game crossfades the background to its arcade artwork and shows an in-game monitor. A separate **Settings** page holds control presets, emulator options, controller testing, appearance toggles, install, and credits. Cross-platform search, remembered selections, and reload/return restoration are preserved.
+A static single-page **MAME/arcade web launcher** built around EmulatorJS. The main screen is a full-bleed cinematic stage built around one live sentence: `Let's play MAME` → `Let's play MAME, S` → `Let's play MAME, S, Street Fighter II' Champion Edition`. Platforms, letters, and neighbouring games are bare typography rather than boxed lists. Selecting a game crossfades the background to its arcade artwork and shows an in-game monitor. Launching opens a no-scroll **Player setup** sheet for player count, per-player input methods (controller, keyboard, mouse/trackball, touchscreen), and keyboard layout before the emulator or ROM loads. A separate **Settings** page holds saved players & inputs, a keyboard layout reference, emulator options, controller testing, appearance toggles, install, and credits. Cross-platform search, remembered selections, and reload/return restoration are preserved.
 
 ## Legal / data policy
 
@@ -17,7 +17,8 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `styles.css` - self-hosted fonts, visual tokens, stage scene, settings, player and controls styling
 - `app.js` - launcher glue: stage rendering, live announcements, game actions, Settings page wiring, and Controls/Test Pad integration
 - `stage-view.js` - typographic sentence stage, text rails/neighbours, scene crossfades, monitor artwork, and pointer/wheel gestures
-- `player.js` - platform-aware EmulatorJS bootstrap/player lifecycle (core and ROM URL resolution, preflight/how-to-play card)
+- `player.js` - platform-aware EmulatorJS bootstrap/player lifecycle (core and ROM URL resolution, pre-game setup sheet launch, config-driven EJS defaults, loading and in-game reference card)
+- `input-setup.js` - pre-game/settings setup sheet UI (count → per-player methods → ready, keyboard/controller/trackball/touch icons, focus trap, keyboard/gamepad navigation, reduced-motion aware)
 - `catalog.js` - loads `platforms.json` and `catalog.json` (dev fallback to `sources.allowlist.json`), normalizes entries, registry lookup/filter
 - `platforms.json` - platform registry data (currently Arcade/MAME; extend for future platforms)
 - `platform-registry.cjs` - validates platform definitions, aliases, allowed cores, ROM extensions, and local ROM directories
@@ -28,10 +29,12 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `menu-input.js` - keyboard/gamepad input router (held-key repeat, deadzone, edge detection, TV remote keycodes)
 - `device.cjs` - platform/capability detection (PC, phone/tablet, Steam Deck, webOS/Tizen/Fire TV/Android TV), gamepad family/mapping checks, safe pad selection, trackball auto-enable rule, and device hints
 - `touch-controls.cjs` - per-game EmulatorJS virtual gamepad (touch) layouts
-- `assets/fonts/` - self-hosted **Anybody Variable** and **JetBrains Mono Variable** Latin subsets with their SIL Open Font License files
+- `assets/fonts/` - self-hosted **Anybody Variable**, **Instrument Sans Variable** (UI/body), and **JetBrains Mono Variable** Latin subsets with their SIL Open Font License files
 - `assets/arcade-hero.webp`, `assets/arcade-hero-960.webp` - landing-stage arcade photograph (Moo Lens on Pexels; see credits below)
 - `scripts/test-stage-view.mjs` - unit tests for sentence/platform/meta helpers and artwork selection
-- `controls.cjs`, `game-controls-core.cjs`, `game-controls.js` - in-game control presets and MAME how-to-play metadata/card
+- `controls.cjs`, `game-controls-core.cjs`, `game-controls.js` - per-player EJS control layout generation, mapping classes, touch layouts, and MAME how-to-play metadata/card
+- `input-setup-core.cjs` - pre-game player count/input-method setup data, availability validation, persistence, legacy migration, and launch config builder (no DOM dependencies)
+- `scripts/test-input-setup-core.mjs`, `scripts/test-input-setup-ui.mjs` - Node tests for setup logic, reconciliation, persistence, view model/rendering, and static no-scroll/legacy-path guarantees
 - `sources.allowlist.json` - small, auditable legal allowlist/config used by build script
 - `scripts/build-catalog.mjs` - validates platforms/allowlist, optionally traces HF metadata, emits `catalog.json` + `catalog.trace.json`
 - `catalog.json` / `catalog.trace.json` - generated catalog metadata (publishable; no ROMs)
@@ -98,7 +101,7 @@ For dev convenience, if `catalog.json` is missing, the app falls back to `source
 
 The stage has three levels: Platform → Letter (`#` plus A–Z, only non-empty) → Game. The sentence grows with each choice; completed tokens remain clickable as breadcrumbs, and the active token is the hero. Letters appear as a plain-text alphabet rail and games show previous/next ghost titles. There are no boxed wheel items or preview cards. Selecting a game crossfades the background to its title artwork and shows an in-game monitor, metadata, **Play**, and **Pick ROM file…**. Category selections hide the game actions.
 
-The **Settings** view (top-right `Settings`) contains the controls preset reference, appearance switches (reduce motion, background motion, CRT texture), the live controller test pad, install-app action, and credits/legal notes. Settings open as a full page from the launcher and as an overlay above a running game from the player HUD.
+The **Settings** view (top-right `Settings`) contains **Players & inputs** (saved count, methods, and keyboard layout with an **Edit setup** button), a keyboard layout reference, appearance switches (reduce motion, background motion, CRT texture), the live controller test pad, install-app action, and credits/legal notes. Settings open as a full page from the launcher and as an overlay above a running game from the player HUD.
 
 Launcher controls (mouse, touch, keyboard, and gamepad):
 
@@ -112,7 +115,12 @@ Launcher controls (mouse, touch, keyboard, and gamepad):
 
 - On a game, hop jumps to the first game in the previous/next non-empty letter and syncs the parent letter (no-op if the platform has only one letter). On platform, letter, and search levels, hop pages through items.
 - Selecting a game crossfades the background and shows its in-game screenshot in the monitor. Game data is read from the catalog; missing optional metadata is omitted cleanly.
-- Launching a game shows the preflight "How to play" card; choose **Start playing** to load EmulatorJS and the ROM.
+- Launching a game opens the fixed **Player setup** sheet before any emulator or ROM loads:
+  1. First launch / no saved setup: choose player count (1–4, capped by the game's supported maximum).
+  2. Choose each player's input method (Controller, Keyboard, Mouse / trackball, Touchscreen). Unavailable methods are disabled with a visible reason; keyboard players can pick one of the three primary layouts (Arrows + JKL, WASD + JKL, Arrows + ZXC). Choosing a method auto-advances to the next unanswered player. Warnings such as no controller awake do not block start.
+  3. **Ready to play** summarizes each player's method, key/control detail, and resolved keyboard/companion layout. **Start game** loads EmulatorJS and the ROM; **Edit setup** returns to player methods and saves any completed edit.
+- Saved setup is reused on later launches when valid. If a saved method is unavailable for the current game, the sheet opens on that player so you can pick another — it never silently substitutes a method. If the game supports fewer players, the launch is capped for that game without overwriting the saved setup.
+- **Cancel**, **Back** / **Esc** (or TV remote Back) during launch returns to the library and never loads the emulator. In Settings, editing the saved setup saves and closes the sheet; **Esc** cancels without saving.
 - The current path and per-level selections are saved in `localStorage`. Reloading, or returning after a launched game, restores the last selected path/game.
 - Opening Settings blocks launcher keyboard/gamepad input until it is closed. **Esc** or the back control closes Settings and restores focus.
 
@@ -152,20 +160,22 @@ roms/
     contra.nes     # future platform example (configure localDirs in platforms.json)
 ```
 
-## Control presets
+## Players & inputs
 
-The **Controls** section of Settings offers four presets: Gamepad, Arrows + ZXC, WASD + JKL, and Arrows + JKL.
+The **Players & inputs** panel at the top of Settings → Controls shows the saved default player setup and opens the same setup sheet used at launch (**Edit setup**).
 
-- Tabs preview a preset; **Use this preset** saves it. The choice is applied when the next game launches.
-- Keyboard labels assume US QWERTY. Press keys or gamepad buttons in the view to test them; mapped keys light up. The in-game player HUD **Controls** button opens the same Settings Controls section as an overlay above the game and pauses play while it is open.
-- **Test Pad** moved from the launcher header into Settings as an inline live readout.
-- Gamepad bindings stay active in every preset.
-- In-game EmulatorJS remaps are stored per game and override the selected preset for that game. Use **Reset** in the EmulatorJS controls menu to return to the preset.
-- These in-game presets (and the MAME how-to-play metadata below) are arcade/MAME-oriented. Launcher navigation controls are listed in **Using the app** above. Future non-arcade platforms resolve and launch through their configured EmulatorJS core and ROMs, but platform-specific in-game controller UX and control metadata are a separate follow-up.
+- Saved setup lives in `localStorage` under `wwwmame.inputSetup.v1` and includes player count, each player's method, and the primary keyboard layout. Settings mode runs count → methods → **Save setup** and closes; launch mode continues to the **Ready to play** summary.
+- Keyboard layouts: Arrows + JKL (default), WASD + JKL, and Arrows + ZXC. A second keyboard player automatically receives a non-overlapping companion layout; the Methods note identifies primary vs companion seat. Mouse / trackball uses F1–F6 as reserved keyboard fallback keys.
+- The **Controls** reference previews the saved keyboard layout (including companion/fallback layout keys); press keys to test mapped keys. Keyboard labels assume US QWERTY. The in-game player HUD **Controls** button opens Settings as an overlay above the game and pauses play while it is open.
+- If saving setup is blocked (storage unavailable/full), launch continues with a visible "using it for this launch only" warning; Settings keeps the sheet open with a session-only error instead of closing silently.
+- **Test Pad** stays in Settings as an inline live readout.
+- In-game EmulatorJS remaps are stored per game and override the saved defaults for that game. **Reset in-game remaps** in Controller test restores the saved setup defaults. Per-game remaps load after defaults, so an existing remap still wins.
+- Old single-preset keys (`wwwmame.controlPreset`) and the `wwwmame.mouseTrackball.v1` Auto/On/Off preference are no longer used for launching; if present they are read once via `input-setup-core.cjs` only to seed the keyboard layout for first-time setup. Saving a setup writes only `wwwmame.inputSetup.v1`.
+- These saved defaults and the MAME how-to-play metadata below are arcade/MAME-oriented. Launcher navigation controls are listed in **Using the app** above. Future non-arcade platforms resolve and launch through their configured EmulatorJS core and ROMs, but platform-specific in-game controller UX and control metadata are a separate follow-up.
 
 ## Devices, controllers & touch
 
-wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet, Steam Deck, webOS/Tizen/Fire TV/Android TV) and adapts hints, controller labels, touch controls, and trackball defaults. The **This device** panel in Settings → Controls shows the detected platform, the connected gamepad, and device-specific tips.
+wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet, Steam Deck, webOS/Tizen/Fire TV/Android TV) and adapts hints, controller labels, touch controls, and per-player mouse/trackball availability. The **This device** panel in Settings → Controls shows the detected platform, the connected gamepad, and device-specific tips.
 
 ### PC (Chrome, Edge, Firefox, Safari)
 
@@ -173,7 +183,7 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 - Controllers should report the W3C **standard** button layout. View/Select (button 8) is **Coin**, Menu/Start (button 9) is **Start**, face/shoulder buttons are arcade actions, and the D-pad/left stick move.
 - **Insert a coin first, then press Start.** Most arcade games ignore Start until a coin is in; the How-to-play card and coin hint show this order.
 - **Non-standard pads** (8BitDo in Switch/D-input mode, generic USB HID pads, Switch Pro) are flagged in Settings → Controller test. Switch the pad to X-input mode or remap in the EmulatorJS in-game controls menu.
-- In-game remaps are saved per game by EmulatorJS. **Reset in-game remaps** in Controller test clears the saved EmulatorJS control remaps for the selected/active game while keeping its other EmulatorJS settings (options/cheats); the EmulatorJS controls menu also has a Reset action.
+- In-game remaps are saved per game by EmulatorJS. **Reset in-game remaps** in Controller test clears the saved EmulatorJS control remaps for the selected/active game while keeping its other EmulatorJS settings (options/cheats) and restoring your saved **Players & inputs** defaults; the EmulatorJS controls menu also has a Reset action.
 - Chrome/Edge have the strongest gamepad support (events + rumble). Firefox works but has no rumble. Safari supports gamepad events from 16+ and rumble from 16.4+; older Safari is poll-only.
 
 ### Steam Deck
@@ -188,9 +198,9 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 
 ### Phone & tablet (touch)
 
-- On touch-primary devices (coarse pointer, no mouse), touch controls are enabled automatically and a per-game layout is chosen from the game's control metadata: D-pad + 0–4 buttons (e.g. Pac-Man, 1942), a 6-button fighter layout (Street Fighter), or an analog stick layout for trackball/spinner/paddle games. On-screen **Coin** and **Start** are always included.
-- Pairing a gamepad still works; the controller is preferred for in-game mapping while the touch layout stays available.
-- The How-to-play card names the active touch layout before the ROM loads. The EmulatorJS menu bar button is hidden on touch to avoid the empty-zone menu bug.
+- On touch-capable devices (coarse pointer, no mouse), touchscreen controls are available to Player 1 in **Players & inputs** only when a usable per-game touch preset is available, and layouts are matched per game from the game's control metadata: D-pad + 0–4 buttons (e.g. Pac-Man, 1942), a 6-button fighter layout (Street Fighter), or an analog stick/zone layout for trackball/spinner/paddle games. On-screen **Coin** and **Start** are always included when touch is selected. If Player 1 uses another method (for example a gamepad), hints and coin/start text reflect that method rather than claiming on-screen controls are active.
+- Pairing a gamepad still works; gamepad warnings are non-blocking during setup.
+- The How-to-play/loading card names the active touch layout only when touch is enabled. The EmulatorJS menu bar button is hidden on touch to avoid the empty-zone menu bug.
 - On touch/small screens the in-game HUD collapses into a small top-right menu button so the game stays unobstructed; tap it for Library, Game Controls, Test Pad, Controls, and Fullscreen (hidden when the browser has no element fullscreen support). Tapping outside the menu or pressing Esc / a TV remote Back button closes it.
 
 ### TV browsers
@@ -203,10 +213,10 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 
 ### Mouse / trackball (arcade)
 
-- Settings → Controls has a **Mouse / Trackball** preference: **Auto** (default), **On**, or **Off**.
-- **Auto** enables the mouse/trackpad as a trackball, spinner, or paddle only when the game's control metadata says it uses one (trackball, dial, paddle, pedal, or mouse class) **and** a fine pointer (mouse/trackpad) is present. On touch-only devices it stays off unless set to On.
-- When enabled, wwwmame configures FBNeo's mouse device (`controller-port-device-p1 = 773`, `lockMouse = enabled`) and loads EmulatorJS from its nightly CDN, which has the mouse pipeline. Click the game screen to capture the mouse; press **Esc** to release.
-- Changes apply on the next game launch. The How-to-play/loading card shows a capture hint when trackball mode is active.
+- **Mouse / trackball** is a per-player input method chosen in **Players & inputs** (or in the pre-game setup sheet). The old Settings Auto/On/Off selector was removed so there is one source of truth for launch inputs.
+- It is available for pointer-control games (trackball, dial, paddle, pedal, or mouse class) when a fine pointer (mouse/trackpad) is present, and only one player may use it. Otherwise it is disabled with a visible reason.
+- When a player uses it, wwwmame configures FBNeo's mouse device for that player's port (`controller-port-device-pN = 773`, `lockMouse = enabled`), reserves F1–F6 keyboard fallback keys, and loads EmulatorJS from its nightly CDN, which has the mouse pipeline. Click the game screen to capture the mouse; press **Esc** to release.
+- Changes save as part of player setup and apply on the next launch. The loading/in-game How-to-play card shows a capture hint when trackball mode is active.
 
 ### Controller test (Settings → Controller test)
 
@@ -216,7 +226,7 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 
 ## Game controls card
 
-When a game is launched, a "How to play" card (shown as preflight before **Start playing**, and during loading) shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys before the ROM loads. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, and places the direction keys around the joystick or directional pad. Press a mapped key or gamepad button to see the arcade button press and the joystick move.
+After setup, while the emulator/ROM loads and from the in-game HUD **Game Controls** button, a "How to play" card derives the displayed action/movement keys from the actual per-player launch controls (`EJS_defaultControls` + the active launch config): keyboard layouts show their real keys, trackball shows F1–F6 fallback keys, and gamepad/touch players show pad/on-screen bindings without cleared keyboard gameplay keys. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, lists mixed launch player setups, and places the direction keys around the joystick or directional pad. Press a mapped key or gamepad button to see the arcade button press and the joystick move. The pre-game gate is the separate no-scroll **Player setup** sheet.
 
 - Control metadata is loaded from `data/game-controls.json` (MAME-derived, committed) and merged with `data/game-controls-overrides.json` (hand-authored labels/layouts).
 - The committed catalog covers all 1,646 current MAME catalog IDs: MAME 0.285 `-listxml` supplies counts/types for 1,644, with curated fallbacks for the two sets MAME does not include (`donight`, `jojobane`). Sixteen hand-authored overrides add labels/layouts and win over the MAME data.
@@ -312,13 +322,13 @@ Platform fields:
 - **Favorites storage**: favorites use IndexedDB and are per browser/profile/origin. Private windows and site-data clearing remove them, and very large ROM sets are subject to browser quota. Unfavoriting deletes the stored Blob.
 - **Compatibility**: not every MAME ROM set works with the web arcade core or without parent/bios dependencies; errors are shown in-player. Future platforms depend on their configured EmulatorJS core and matching ROM files.
 - **CORS/remote ROM URLs**: remote `romUrl` is only kept by the builder for verified/legal entries whose playable mode resolves to `remote` (`playable: "remote"`, or omitted with a `romUrl`); otherwise the builder strips `romUrl` and marks the entry local. Entries with `romUrl` are attempted remote-first (no automatic local fallback); local-only entries probe configured `localDirs`. Remote hosts must allow browser CORS.
-- **Control metadata**: the Controls presets and how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
-- **Verification scope**: `npm test` runs the Node unit/logic suites (including fake-gamepad input, device detection, and touch-preset tests); browser QA was run separately and is not a committed CI browser suite. Physical gamepad/controller hardware, real TV browsers, and touch devices still need manual testing.
+- **Control metadata**: saved Players & inputs defaults and the how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
+- **Verification scope**: `npm test` runs the Node unit/logic suites (including per-player setup/reconciliation, view-model/static no-scroll checks, fake-gamepad input, device detection, and touch-preset tests); browser QA was run separately and is not a committed CI browser suite. Physical gamepad/controller hardware, real TV browsers, and touch devices still need manual testing.
 - **Scanning initial sites**: browser-side scraping of retrogames.cc is not reliable/legal-friendly. The supported model is build-time tracing from configured legal sources + auditable allowlist.
 
 ## Credits & licenses
 
-- **Typography**: [Anybody](https://fonts.google.com/specimen/Anybody) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono), self-hosted Latin variable WOFF2 subsets, licensed under the SIL Open Font License 1.1. License texts are in `assets/fonts/OFL-Anybody.txt` and `assets/fonts/OFL-JetBrainsMono.txt`.
+- **Typography**: [Anybody](https://fonts.google.com/specimen/Anybody), [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono), self-hosted Latin variable WOFF2 subsets, licensed under the SIL Open Font License 1.1. License texts are in `assets/fonts/OFL-Anybody.txt`, `assets/fonts/OFL-InstrumentSans.txt` and `assets/fonts/OFL-JetBrainsMono.txt`.
 - **Landing photograph**: [Moo Lens on Pexels](https://www.pexels.com/photo/36484265/), used under the Pexels license.
 - **Game artwork**: metadata image URLs point at the [Arcade Database](https://adb.arcadeitalia.net/) (`image` in-game and `imageTitle` title screen); artwork remains the property of its respective owners.
 - **Icons/control diagrams**: local SVG assets in `assets/` and project inline SVG.
