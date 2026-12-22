@@ -1215,13 +1215,13 @@
         </article>`).join("");
       const notes = [];
       if (view.ready.cappedNote) {
-        notes.push(`<p class="is-ready-note">${ICONS.warning}<span>${escapeHtml(view.ready.cappedNote)}</span></p>`);
+        notes.push(`<p class="is-ready-note" title="${escapeHtml(view.ready.cappedNote)}">${ICONS.warning}<span>${escapeHtml(view.ready.cappedNote)}</span></p>`);
       }
       for (const warning of view.ready.warnings) {
         if (warning.code === "missing-gamepad") {
-          notes.push(`<p class="is-ready-note is-warn">${ICONS.warning}<span>${escapeHtml(warning.text)}</span></p>`);
+          notes.push(`<p class="is-ready-note is-warn" title="${escapeHtml(warning.text)}">${ICONS.warning}<span>${escapeHtml(warning.text)}</span></p>`);
         } else {
-          notes.push(`<p class="is-ready-note${warning.tone === "error" ? " is-error" : " is-warn"}">${ICONS.warning}<span>${escapeHtml(warning.text)}</span></p>`);
+          notes.push(`<p class="is-ready-note${warning.tone === "error" ? " is-error" : " is-warn"}" title="${escapeHtml(warning.text)}">${ICONS.warning}<span>${escapeHtml(warning.text)}</span></p>`);
         }
       }
       body = `

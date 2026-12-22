@@ -762,6 +762,49 @@ test('saved companion layout descriptions and preview ids are not downgraded', (
   assert.equal(config.players[0].layout, 'keyboard-companion-wasd');
 });
 
+test('ready summary shows capped, missing-gamepad and save-failed notes together', () => {
+  const savedRaw = JSON.stringify({
+    version: 1,
+    playerCount: 4,
+    players: [{ method: 'keyboard' }, { method: 'gamepad' }, { method: 'gamepad' }, { method: 'gamepad' }],
+    keyboardLayout: 'keyboard-default',
+  });
+  let writeAttempts = 0;
+  const blockedExisting = {
+    getItem(key) { return key === core.STORAGE_KEY ? savedRaw : null; },
+    setItem() { writeAttempts += 1; throw new Error('quota'); },
+  };
+  let state = ui.createSession({
+    mode: 'launch',
+    storage: blockedExisting,
+    context: pointerContext({
+      game: { id: 'twoplayer', title: 'Two Player Game', players: '2' },
+      gamePads: [],
+    }),
+  });
+  assert.equal(state.step, 'ready');
+  assert.equal(state.cappedInfo.capped, true);
+  state = ui.editSetup(state);
+  state = ui.chooseMethod(state, 'gamepad', 0);
+  const ready = ui.methodsContinue(state);
+  assert.equal(ready.step, 'ready');
+  assert.equal(ready.saveAttempted, true);
+  assert.equal(ready.saveOk, false);
+  assert.equal(writeAttempts, 1);
+  const vm = ui.getViewModel(ready);
+  assert.match(vm.ready.cappedNote, /Using 2 of 4 saved players/);
+  assert.ok(vm.ready.warnings.some((w) => w.code === 'missing-gamepad'));
+  assert.ok(vm.ready.warnings.some((w) => w.code === 'save-failed'));
+  assert.equal(vm.ready.warnings.length, 2);
+  const parts = ui.renderSheetHtml(ready, vm);
+  const noteMatches = parts.body.match(/class="is-ready-note(?:\s|")/g) || [];
+  assert.equal(noteMatches.length, 3, 'three visible ready notes');
+  assert.match(parts.body, /Using 2 of 4 saved players/);
+  assert.match(parts.body, /No controller detected/);
+  assert.match(parts.body, /Could not save setup in this browser/);
+  assert.match(parts.body, /class="is-ready-note[^"]*" title="Could not save setup in this browser/);
+});
+
 test('rendering escapes titles, exposes radio/disabled reasons, and emits SVG icons', () => {
   const storage = memoryStorage();
   const evil = ui.createSession({
@@ -856,6 +899,7 @@ test('static integration: markup, script order, no-scroll CSS, legacy path remov
   assert.match(setupCss, /\.is-ready-detail\s*\{[^}]*flex:\s*0 0 auto/);
   assert.match(setupCss, /height:\s*clamp\(196px,\s*34vh,\s*214px\)/);
   assert.match(setupCss, /\.is-ready-notes\s*\{\s*max-height:\s*50px/);
+  assert.match(setupCss, /\.is-ready-note span\s*\{[^}]*white-space:\s*nowrap[^}]*text-overflow:\s*ellipsis/);
 
   assert.ok(!/readStoredPreset|writeStoredPreset|controlPreset|mouseTrackball|getTrackballPreference|setTrackballPreference|showControlsCard\(["']preflight["']\)/.test(playerSource));
   assert.match(playerSource, /captureLauncherReturnFocus/);
@@ -875,7 +919,7 @@ test('static integration: markup, script order, no-scroll CSS, legacy path remov
   assert.match(appSource, /requestAnimationFrame\(renderPad\)/);
   assert.doesNotMatch(indexSource, /gc-dock-start-btn/);
   assert.doesNotMatch(indexSource, /gc-start-btn/);
-  assert.match(swSource, /arcade-launcher-v20/);
+  assert.match(swSource, /arcade-launcher-v21/);
 });
 
 console.log('input-setup-ui tests passed');

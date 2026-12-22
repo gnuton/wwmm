@@ -2525,13 +2525,13 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
 .is-ready-notes:empty { display: none; }
 .is-ready-note {
   flex: 0 0 auto;
-  margin: 0; display: flex; align-items: flex-start; gap: 6px;
+  margin: 0; display: flex; align-items: center; gap: 6px;
   color: oklch(0.88 0.09 78); font: 600 9.5px/1.35 var(--mono);
 }
-.is-ready-note svg { flex: 0 0 auto; width: 13px; height: 13px; margin-top: 1px; }
+.is-ready-note svg { flex: 0 0 auto; width: 13px; height: 13px; margin-top: 0; }
 .is-ready-note span {
-  min-width: 0; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-width: 0; flex: 1 1 auto;
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .is-ready-note.is-error { color: oklch(0.82 0.14 32); }
 
