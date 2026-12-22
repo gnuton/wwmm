@@ -381,14 +381,24 @@
   }
 
   // Per-player keyboard layouts used by the pre-game setup flow. The three
-  // primary layouts match PRESETS; companion layouts are disjoint from their
-  // matching primary layout so two keyboard players never share a key.
+  // primary layouts are user-facing and match PRESETS; companion layouts are
+  // disjoint from their matching primary layout so two keyboard players never
+  // share a key. Trackball players use a reserved keyboard fallback that never
+  // borrows a keyboard-player layout.
   const KEYBOARD_COIN_START = Object.freeze([
     Object.freeze({ coin: "5", start: "1" }),
     Object.freeze({ coin: "6", start: "2" }),
     Object.freeze({ coin: "7", start: "3" }),
     Object.freeze({ coin: "8", start: "4" }),
   ]);
+
+  const KEYBOARD_LAYOUT_IDS = Object.freeze(["keyboard-default", "keyboard-wasd", "keyboard-arrows"]);
+  const KEYBOARD_COMPANION_LAYOUT_IDS = Object.freeze([
+    "keyboard-companion-wasd",
+    "keyboard-companion-arrows",
+    "keyboard-companion-ijkl",
+  ]);
+  const TRACKBALL_FALLBACK_LAYOUT_ID = "keyboard-trackball";
 
   const KEYBOARD_LAYOUT_DEFS = Object.freeze({
     "keyboard-default": Object.freeze({
@@ -427,16 +437,38 @@
       actions: Object.freeze(["q", "e", "r", "u", "o", "p", "", "", "", ""]),
       stick: Object.freeze({}),
     }),
+    "keyboard-trackball": Object.freeze({
+      label: "Trackball buttons (F1–F6)",
+      movement: Object.freeze({}),
+      actions: Object.freeze(["f1", "f2", "f3", "f4", "f5", "f6", "", "", "", ""]),
+      stick: Object.freeze({}),
+    }),
   });
 
-  const KEYBOARD_LAYOUT_ORDER = Object.freeze([
-    "keyboard-default",
-    "keyboard-wasd",
-    "keyboard-arrows",
-    "keyboard-companion-wasd",
-    "keyboard-companion-arrows",
-    "keyboard-companion-ijkl",
-  ]);
+  const ALL_KEYBOARD_LAYOUT_IDS = Object.freeze(
+    KEYBOARD_LAYOUT_IDS.concat(KEYBOARD_COMPANION_LAYOUT_IDS, [TRACKBALL_FALLBACK_LAYOUT_ID])
+  );
+  // Backward-compatible alias for the complete layout id list.
+  const KEYBOARD_LAYOUTS = ALL_KEYBOARD_LAYOUT_IDS;
+
+  const KEYBOARD_LAYOUT_ALIASES = Object.freeze({
+    "gamepad": "keyboard-default",
+    "keyboard": "keyboard-default",
+    "default": "keyboard-default",
+    "arrows": "keyboard-default",
+    "arrows+jkl": "keyboard-default",
+    "arrows-jkl": "keyboard-default",
+    "keyboard-arrows-jkl": "keyboard-default",
+    "wasd": "keyboard-wasd",
+    "wasd+jkl": "keyboard-wasd",
+    "wasd-jkl": "keyboard-wasd",
+    "zxc": "keyboard-arrows",
+    "arrows+zxc": "keyboard-arrows",
+    "arrows-zxc": "keyboard-arrows",
+    "keyboard-arrows-zxc": "keyboard-arrows",
+    "trackball": TRACKBALL_FALLBACK_LAYOUT_ID,
+    "trackball-fallback": TRACKBALL_FALLBACK_LAYOUT_ID,
+  });
 
   const KEYBOARD_COMPANIONS = Object.freeze({
     "keyboard-default": "keyboard-companion-wasd",
@@ -445,15 +477,14 @@
     "keyboard-companion-wasd": "keyboard-default",
     "keyboard-companion-arrows": "keyboard-wasd",
     "keyboard-companion-ijkl": "keyboard-arrows",
+    "keyboard-trackball": "keyboard-default",
   });
 
   function normalizeKeyboardLayout(name) {
     const s = String(name || "").trim().toLowerCase();
-    if (!s || s === "gamepad") return "keyboard-default";
+    if (!s) return "keyboard-default";
+    if (Object.prototype.hasOwnProperty.call(KEYBOARD_LAYOUT_ALIASES, s)) return KEYBOARD_LAYOUT_ALIASES[s];
     if (Object.prototype.hasOwnProperty.call(KEYBOARD_LAYOUT_DEFS, s)) return s;
-    if (s === "default" || s === "arrows" || s === "arrows+jkl" || s === "arrows-jkl" || s === "keyboard") return "keyboard-default";
-    if (s === "wasd" || s === "wasd+jkl" || s === "wasd-jkl") return "keyboard-wasd";
-    if (s === "zxc" || s === "arrows+zxc" || s === "arrows-zxc" || s === "keyboard-arrows-zxc") return "keyboard-arrows";
     return "keyboard-default";
   }
 
@@ -489,66 +520,10 @@
     return Object.assign({}, KEYBOARD_COIN_START[idx]);
   }
 
-  function collectKeyboardValues(map) {
-    const out = [];
-    for (const cfg of Object.values(map || {})) {
-      const value = String((cfg && cfg.value) || "").trim().toLowerCase();
-      if (value) out.push(value);
-    }
-    return out;
-  }
-
-  function layoutKeysOverlap(layout, usedKeys) {
-    const def = typeof layout === "object" && layout ? layout : KEYBOARD_LAYOUT_DEFS[normalizeKeyboardLayout(layout)];
-    if (!def) return false;
-    const keys = [];
-    for (const key of Object.values(def.movement || {})) keys.push(String(key).toLowerCase());
-    for (const key of def.actions || []) if (key) keys.push(String(key).toLowerCase());
-    for (const key of Object.values(def.stick || {})) keys.push(String(key).toLowerCase());
-    return keys.some((key) => usedKeys.has(key));
-  }
-
-  function makeFreeKeyboardLayout(usedKeys) {
-    const pool = [
-      "q", "w", "e", "r", "t", "y", "u", "i", "o", "p",
-      "a", "s", "d", "f", "g", "h", "j", "k", "l",
-      "z", "x", "c", "v", "b", "n", "m",
-      "0", "9", "f1", "f2", "f3", "f4", "f5", "f6", "f10", "f11", "f12",
-    ];
-    const free = pool.filter((key) => !usedKeys.has(key));
-    while (free.length < 10) free.push(`f${free.length + 13}`);
-    return {
-      id: "keyboard-custom",
-      label: "Custom layout",
-      movement: { 4: free[0], 5: free[1], 6: free[2], 7: free[3] },
-      actions: free.slice(4, 10).concat(["", "", "", ""]),
-      stick: {},
-    };
-  }
-
-  function chooseDisjointKeyboardLayout(desired, usedKeys) {
-    const start = normalizeKeyboardLayout(desired);
-    const candidates = [start, getCompanionKeyboardLayout(start)].concat(KEYBOARD_LAYOUT_ORDER);
-    const seen = new Set();
-    for (const id of candidates) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      if (!layoutKeysOverlap(id, usedKeys)) return id;
-    }
-    return makeFreeKeyboardLayout(usedKeys);
-  }
-
   function buildKeyboardMapForLayout(layout, opts) {
     const o = opts && typeof opts === "object" ? opts : {};
-    let def;
-    let layoutId;
-    if (layout && typeof layout === "object") {
-      def = layout;
-      layoutId = layout.id || "keyboard-custom";
-    } else {
-      layoutId = normalizeKeyboardLayout(layout);
-      def = KEYBOARD_LAYOUT_DEFS[layoutId];
-    }
+    const layoutId = normalizeKeyboardLayout(layout);
+    const def = KEYBOARD_LAYOUT_DEFS[layoutId] || KEYBOARD_LAYOUT_DEFS["keyboard-default"];
     const playerIndex = Math.max(0, Math.min(3, Number(o.playerIndex) || 0));
     const m = cloneDefaults();
     for (let idx = 0; idx <= 29; idx++) {
@@ -586,10 +561,15 @@
     const m = cloneDefaults();
     applyActionMappingWithKeys(m, ["", "", "", "", "", "", "", "", "", ""], mappingClass);
     // Gameplay keyboard bindings are cleared for controller players; only the
-    // standard gamepad bindings (value2) remain.
+    // standard gamepad bindings (value2) remain. Player 1 keeps the 5/1 coin
+    // and start keyboard fallback contract used by the launcher.
     for (let i = 0; i <= 23; i++) {
       if (!m[i]) m[i] = {};
       m[i].value = "";
+    }
+    if (idx === 0) {
+      m[2].value = "5";
+      m[3].value = "1";
     }
     m[24] = { value: idx === 0 ? "f7" : "" };
     m[25] = { value: idx === 0 ? "f8" : "" };
@@ -597,13 +577,70 @@
     return m;
   }
 
-  function normalizeAssignmentMethod(value) {
-    const s = String(value || "").trim().toLowerCase();
-    if (s === "gamepad" || s === "controller" || s === "pad") return "gamepad";
-    if (s === "keyboard" || s === "keys") return "keyboard";
+  function buildTouchMapForPlayer(playerIndex, mappingClass) {
+    // Touch presets reference EJS control indices, so keep a full P1 map.
+    // It uses standard/gamepad bindings plus the P1 5/1 coin/start fallback
+    // and does not consume a keyboard-player layout.
+    return buildGamepadMapForPlayer(playerIndex, mappingClass);
+  }
+
+  function normalizeInputMethod(value) {
+    if (value === null || value === undefined) return null;
+    const s = String(value).trim().toLowerCase();
+    if (!s) return null;
+    if (s === "gamepad" || s === "controller" || s === "pad" || s === "joypad") return "gamepad";
+    if (s === "keyboard" || s === "keys" || s === "kb") return "keyboard";
     if (s === "trackball" || s === "mouse" || s === "mouse trackball" || s === "mouse-trackball" || s === "mouse/trackball") return "trackball";
     if (s === "touch" || s === "touchscreen" || s === "touch screen") return "touch";
     return null;
+  }
+
+  function normalizeAssignmentMethod(value) {
+    return normalizeInputMethod(value);
+  }
+
+  /**
+   * Single source of truth for per-player layout resolution. Only actual
+   * keyboard players consume primary/companion keyboard layouts; trackball
+   * uses its reserved fallback and touch consumes no keyboard layout.
+   */
+  function resolveControlsPlan(assignments, opts) {
+    const o = opts && typeof opts === "object" ? opts : {};
+    const list = Array.isArray(assignments) ? assignments : [];
+    const limitRaw = o.playerCount !== undefined ? Number(o.playerCount) : list.length;
+    const limit = Number.isFinite(limitRaw) ? Math.max(0, Math.min(4, Math.floor(limitRaw))) : Math.min(4, list.length);
+    const mappingClass = normalizeMappingClass(o.mappingClass || o.cls || "fbneo-generic");
+    const primaryLayout = normalizeKeyboardLayout(o.keyboardLayout || o.layout || "keyboard-default");
+    const plan = [];
+    let firstKeyboardLayout = null;
+    let keyboardSeats = 0;
+    for (let i = 0; i < limit; i++) {
+      const raw = list[i];
+      const assignment = typeof raw === "string" ? { method: raw } : (raw && typeof raw === "object" ? raw : {});
+      const method = normalizeInputMethod(
+        assignment.method !== undefined ? assignment.method
+          : (assignment.input !== undefined ? assignment.input : assignment.type)
+      );
+      let layout = null;
+      if (method === "keyboard") {
+        const explicit = assignment.layout || assignment.keyboardLayout;
+        if (explicit) layout = normalizeKeyboardLayout(explicit);
+        else if (keyboardSeats === 0) layout = primaryLayout;
+        else layout = getCompanionKeyboardLayout(firstKeyboardLayout || primaryLayout);
+        if (keyboardSeats === 0) firstKeyboardLayout = layout;
+        keyboardSeats += 1;
+      } else if (method === "trackball") {
+        layout = TRACKBALL_FALLBACK_LAYOUT_ID;
+      }
+      plan.push({ player: i + 1, index: i, method, layout, mappingClass });
+    }
+    return {
+      plan,
+      mappingClass,
+      keyboardLayout: primaryLayout,
+      keyboardSeats,
+      playerCount: limit,
+    };
   }
 
   /**
@@ -613,44 +650,21 @@
    * Only active ports are populated; unused ports are {}.
    */
   function getControlsForAssignments(assignments, opts) {
-    const o = opts && typeof opts === "object" ? opts : {};
-    const list = Array.isArray(assignments) ? assignments : [];
-    const limitRaw = o.playerCount !== undefined ? Number(o.playerCount) : list.length;
-    const limit = Number.isFinite(limitRaw) ? Math.max(0, Math.min(4, Math.floor(limitRaw))) : Math.min(4, list.length);
-    const mappingClass = normalizeMappingClass(o.mappingClass || o.cls || "fbneo-generic");
-    const primaryLayout = normalizeKeyboardLayout(o.keyboardLayout || o.layout || "keyboard-default");
+    const resolved = resolveControlsPlan(assignments, opts);
     const out = { 0: {}, 1: {}, 2: {}, 3: {} };
-    const usedKeys = new Set();
-    let firstKeyboardLayout = null;
-    let keyboardSeats = 0;
-    for (let i = 0; i < limit; i++) {
-      const raw = list[i];
-      const assignment = typeof raw === "string" ? { method: raw } : (raw && typeof raw === "object" ? raw : {});
-      const method = normalizeAssignmentMethod(assignment.method || assignment.input || assignment.type);
-      if (!method) {
-        out[i] = {};
-        continue;
-      }
-      if (method === "gamepad") {
-        out[i] = buildGamepadMapForPlayer(i, mappingClass);
-        continue;
-      }
-      let desired;
-      const explicitLayout = assignment.layout || assignment.keyboardLayout;
-      if (method === "keyboard") {
-        if (explicitLayout) desired = normalizeKeyboardLayout(explicitLayout);
-        else if (keyboardSeats === 0) desired = primaryLayout;
-        else desired = getCompanionKeyboardLayout(firstKeyboardLayout || primaryLayout);
+    for (const entry of resolved.plan) {
+      const i = entry.index;
+      if (entry.method === "gamepad") {
+        out[i] = buildGamepadMapForPlayer(i, resolved.mappingClass);
+      } else if (entry.method === "keyboard" || entry.method === "trackball") {
+        out[i] = buildKeyboardMapForLayout(entry.layout, {
+          mappingClass: resolved.mappingClass,
+          playerIndex: i,
+        }).map;
+      } else if (entry.method === "touch") {
+        out[i] = buildTouchMapForPlayer(i, resolved.mappingClass);
       } else {
-        desired = normalizeKeyboardLayout(explicitLayout || primaryLayout);
-      }
-      const chosen = chooseDisjointKeyboardLayout(desired, usedKeys);
-      const built = buildKeyboardMapForLayout(chosen, { mappingClass, playerIndex: i });
-      out[i] = built.map;
-      for (const key of collectKeyboardValues(built.map)) usedKeys.add(key);
-      if (method === "keyboard") {
-        if (keyboardSeats === 0) firstKeyboardLayout = built.layoutId;
-        keyboardSeats += 1;
+        out[i] = {};
       }
     }
     return out;
@@ -722,16 +736,23 @@
     PRESET_META,
     MAPPING_CLASSES: Object.keys(MAPPING_CLASSES),
     STORAGE_KEY,
-    KEYBOARD_LAYOUTS: KEYBOARD_LAYOUT_ORDER.slice(),
+    KEYBOARD_LAYOUT_IDS,
+    KEYBOARD_COMPANION_LAYOUT_IDS,
+    ALL_KEYBOARD_LAYOUT_IDS,
+    TRACKBALL_FALLBACK_LAYOUT_ID,
+    KEYBOARD_LAYOUTS,
     KEYBOARD_LAYOUT_DEFS,
     KEYBOARD_COIN_START,
     normalizePresetName,
     normalizeMappingClass,
+    normalizeInputMethod,
+    normalizeAssignmentMethod,
     normalizeKeyboardLayout,
     getKeyboardLayoutMeta,
     getKeyboardLayoutKeys,
     getCompanionKeyboardLayout,
     getKeyboardCoinStart,
+    resolveControlsPlan,
     getMappingTable,
     getControlsForPreset,
     getControlsForAssignments,

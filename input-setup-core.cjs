@@ -3,8 +3,8 @@
 
   // Pre-game player setup data/logic for wwwmame.
   // Pure module: no DOM access. Storage, device detection, gamepad lists and
-  // control layout APIs are injected through arguments/context so this runs in
-  // both the browser and Node tests.
+  // control layout APIs are injected through arguments/context (or discovered
+  // from the global/Node module API) so this runs in both browser and Node.
 
   const STORAGE_KEY = "wwwmame.inputSetup.v1";
   const LEGACY_PRESET_KEY = "wwwmame.controlPreset";
@@ -22,49 +22,30 @@
     touch: Object.freeze({ id: "touch", label: "Touchscreen", shortLabel: "Touch" }),
   });
 
-  const KEYBOARD_LAYOUTS = Object.freeze(["keyboard-default", "keyboard-wasd", "keyboard-arrows"]);
-  const ALL_LAYOUT_IDS = Object.freeze([
-    "keyboard-default",
-    "keyboard-wasd",
-    "keyboard-arrows",
+  const KEYBOARD_LAYOUT_IDS = Object.freeze(["keyboard-default", "keyboard-wasd", "keyboard-arrows"]);
+  const KEYBOARD_COMPANION_LAYOUT_IDS = Object.freeze([
     "keyboard-companion-wasd",
     "keyboard-companion-arrows",
     "keyboard-companion-ijkl",
   ]);
-  const KEYBOARD_LAYOUT_LABELS = Object.freeze({
-    "keyboard-default": "Arrows + JKL",
-    "keyboard-wasd": "WASD + JKL",
-    "keyboard-arrows": "Arrows + ZXC",
-    "keyboard-companion-wasd": "WASD + QERVBN",
-    "keyboard-companion-arrows": "Arrows + QERVBN",
-    "keyboard-companion-ijkl": "IJKL + QERUOP",
-  });
-  const COMPANION_LAYOUTS = Object.freeze({
-    "keyboard-default": "keyboard-companion-wasd",
-    "keyboard-wasd": "keyboard-companion-arrows",
-    "keyboard-arrows": "keyboard-companion-ijkl",
-    "keyboard-companion-wasd": "keyboard-default",
-    "keyboard-companion-arrows": "keyboard-wasd",
-    "keyboard-companion-ijkl": "keyboard-arrows",
-  });
-  const FALLBACK_LAYOUT_KEYS = Object.freeze({
-    "keyboard-default": ["up arrow", "down arrow", "left arrow", "right arrow", "j", "k", "l", "u", "i", "o", "h", "f", "g", "t"],
-    "keyboard-wasd": ["w", "a", "s", "d", "j", "k", "l", "u", "i", "o", "h", "f", "g", "t"],
-    "keyboard-arrows": ["up arrow", "down arrow", "left arrow", "right arrow", "z", "x", "c", "a", "s", "d", "h", "f", "g", "t"],
-    "keyboard-companion-wasd": ["w", "a", "s", "d", "q", "e", "r", "v", "b", "n"],
-    "keyboard-companion-arrows": ["up arrow", "down arrow", "left arrow", "right arrow", "q", "e", "r", "v", "b", "n"],
-    "keyboard-companion-ijkl": ["i", "j", "k", "l", "q", "e", "r", "u", "o", "p"],
-  });
+  const TRACKBALL_FALLBACK_LAYOUT_ID = "keyboard-trackball";
+  const ALL_KEYBOARD_LAYOUT_IDS = Object.freeze(
+    KEYBOARD_LAYOUT_IDS.concat(KEYBOARD_COMPANION_LAYOUT_IDS, [TRACKBALL_FALLBACK_LAYOUT_ID])
+  );
+  // Backward-compatible aliases; prefer the explicit *_IDS names.
+  const KEYBOARD_LAYOUTS = KEYBOARD_LAYOUT_IDS;
+  const ALL_KEYBOARD_LAYOUTS = ALL_KEYBOARD_LAYOUT_IDS;
 
   const POINTER_CONTROLS = Object.freeze(["trackball", "dial", "paddle", "pedal", "mouse"]);
   const LEGACY_CONTROL_PRESETS = Object.freeze(["gamepad", "keyboard-default", "keyboard-wasd", "keyboard-arrows"]);
   const TRACKBALL_PREFS = Object.freeze(["auto", "on", "off"]);
   const WORD_NUMBERS = Object.freeze({
-    one: 1, single: 1, solo: 1,
+    zero: 0, one: 1, single: 1, solo: 1,
     two: 2, pair: 2, double: 2,
     three: 3, triple: 3,
     four: 4, quad: 4,
-    multi: 4, multiple: 4,
+    five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    multi: 4, multiple: 4, multiplayer: 4,
   });
 
   function getControlsApi() {
@@ -80,14 +61,41 @@
     return null;
   }
 
+  function getDeviceApi() {
+    try {
+      if (typeof window !== "undefined" && window.WWWMAMEDevice) return window.WWWMAMEDevice;
+    } catch (_) { /* ignore */ }
+    try {
+      if (typeof globalThis !== "undefined" && globalThis.WWWMAMEDevice) return globalThis.WWWMAMEDevice;
+    } catch (_) { /* ignore */ }
+    if (typeof require === "function") {
+      try { return require("./device.cjs"); } catch (_) { /* ignore */ }
+    }
+    return null;
+  }
+
+  function getControlsApiForContext(context) {
+    const c = context && typeof context === "object" ? context : {};
+    if (Object.prototype.hasOwnProperty.call(c, "controlsApi")) return c.controlsApi || null;
+    return getControlsApi();
+  }
+
   function clampInt(value, min, max) {
     const n = Number(value);
     if (!Number.isFinite(n)) return min;
     return Math.max(min, Math.min(max, Math.floor(n)));
   }
 
+  function hasOwn(obj, key) {
+    return !!obj && typeof obj === "object" && Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
   function normalizeMethodName(value) {
     if (value === null || value === undefined) return null;
+    const api = getControlsApi();
+    if (api && typeof api.normalizeInputMethod === "function") {
+      try { return api.normalizeInputMethod(value); } catch (_) { /* fall through */ }
+    }
     const s = String(value).trim().toLowerCase();
     if (!s) return null;
     if (s === "gamepad" || s === "controller" || s === "pad" || s === "joypad") return "gamepad";
@@ -97,78 +105,65 @@
     return null;
   }
 
+  function allLayoutIds() {
+    const api = getControlsApi();
+    if (api && Array.isArray(api.ALL_KEYBOARD_LAYOUT_IDS)) return api.ALL_KEYBOARD_LAYOUT_IDS.slice();
+    return ALL_KEYBOARD_LAYOUT_IDS.slice();
+  }
+
   function normalizeKeyboardLayoutName(value) {
-    const s = String(value === null || value === undefined ? "" : value).trim().toLowerCase();
-    if (!s || s === "gamepad") return "keyboard-default";
-    if (KEYBOARD_LAYOUTS.includes(s)) return s;
-    if (s === "default" || s === "arrows" || s === "arrows+jkl" || s === "arrows-jkl" || s === "keyboard") return "keyboard-default";
-    if (s === "wasd" || s === "wasd+jkl" || s === "wasd-jkl") return "keyboard-wasd";
-    if (s === "zxc" || s === "arrows+zxc" || s === "arrows-zxc" || s === "keyboard-arrows-zxc") return "keyboard-arrows";
     const api = getControlsApi();
     if (api && typeof api.normalizeKeyboardLayout === "function") {
       try {
-        const normalized = api.normalizeKeyboardLayout(s);
-        if (KEYBOARD_LAYOUTS.includes(normalized)) return normalized;
-      } catch (_) { /* ignore */ }
+        const id = api.normalizeKeyboardLayout(value);
+        if (allLayoutIds().includes(id)) return id;
+      } catch (_) { /* fall through */ }
     }
+    const s = String(value === null || value === undefined ? "" : value).trim().toLowerCase();
+    if (!s || s === "gamepad" || s === "keyboard" || s === "default" || s === "arrows" || s === "arrows+jkl" || s === "arrows-jkl" || s === "keyboard-arrows-jkl") {
+      return "keyboard-default";
+    }
+    if (s === "wasd" || s === "wasd+jkl" || s === "wasd-jkl" || s === "keyboard-wasd") return "keyboard-wasd";
+    if (s === "zxc" || s === "arrows+zxc" || s === "arrows-zxc" || s === "keyboard-arrows" || s === "keyboard-arrows-zxc") return "keyboard-arrows";
+    if (s === "keyboard-companion-wasd" || s === "keyboard-companion-arrows" || s === "keyboard-companion-ijkl") return s;
+    if (s === "keyboard-trackball" || s === "trackball-fallback") return TRACKBALL_FALLBACK_LAYOUT_ID;
     return "keyboard-default";
   }
 
   function normalizeStoredLayout(value) {
     if (value === null || value === undefined || String(value).trim() === "") return null;
-    const s = String(value).trim().toLowerCase();
-    if (ALL_LAYOUT_IDS.includes(s)) return s;
-    if (KEYBOARD_LAYOUTS.includes(s)) return s;
-    const api = getControlsApi();
-    if (api && typeof api.normalizeKeyboardLayout === "function") {
-      try {
-        const normalized = api.normalizeKeyboardLayout(s);
-        if (ALL_LAYOUT_IDS.includes(normalized)) return normalized;
-      } catch (_) { /* ignore */ }
-    }
-    return null;
+    const normalized = normalizeKeyboardLayoutName(value);
+    return allLayoutIds().includes(normalized) ? normalized : null;
   }
 
-  function normalizeLayoutId(value) {
-    const s = String(value === null || value === undefined ? "" : value).trim().toLowerCase();
-    if (ALL_LAYOUT_IDS.includes(s)) return s;
-    return normalizeKeyboardLayoutName(s);
-  }
-
-  function companionLayoutFor(value) {
-    const id = normalizeLayoutId(value);
-    const api = getControlsApi();
-    if (api && typeof api.getCompanionKeyboardLayout === "function") {
-      try {
-        const companion = api.getCompanionKeyboardLayout(id);
-        if (ALL_LAYOUT_IDS.includes(companion)) return companion;
-      } catch (_) { /* ignore */ }
-    }
-    return COMPANION_LAYOUTS[id] || "keyboard-companion-wasd";
-  }
-
-  function layoutKeysFor(value) {
-    const id = normalizeLayoutId(value);
-    const api = getControlsApi();
-    if (api && typeof api.getKeyboardLayoutKeys === "function") {
-      try {
-        const keys = api.getKeyboardLayoutKeys(id);
-        if (Array.isArray(keys) && keys.length) return keys.map((k) => String(k).toLowerCase());
-      } catch (_) { /* ignore */ }
-    }
-    return (FALLBACK_LAYOUT_KEYS[id] || FALLBACK_LAYOUT_KEYS["keyboard-default"]).slice();
-  }
-
-  function layoutLabel(value) {
-    const id = normalizeLayoutId(value);
-    const api = getControlsApi();
+  function layoutLabel(value, apiOverride) {
+    const api = apiOverride || getControlsApi();
     if (api && typeof api.getKeyboardLayoutMeta === "function") {
       try {
-        const meta = api.getKeyboardLayoutMeta(id);
+        const meta = api.getKeyboardLayoutMeta(value);
         if (meta && meta.label) return meta.label;
       } catch (_) { /* ignore */ }
     }
-    return KEYBOARD_LAYOUT_LABELS[id] || KEYBOARD_LAYOUT_LABELS["keyboard-default"];
+    const id = normalizeKeyboardLayoutName(value);
+    if (id === "keyboard-default") return "Arrows + JKL";
+    if (id === "keyboard-wasd") return "WASD + JKL";
+    if (id === "keyboard-arrows") return "Arrows + ZXC";
+    if (id === "keyboard-companion-wasd") return "WASD + QERVBN";
+    if (id === "keyboard-companion-arrows") return "Arrows + QERVBN";
+    if (id === "keyboard-companion-ijkl") return "IJKL + QERUOP";
+    if (id === TRACKBALL_FALLBACK_LAYOUT_ID) return "Trackball buttons (F1–F6)";
+    return id;
+  }
+
+  function layoutKeysFor(value, apiOverride) {
+    const api = apiOverride || getControlsApi();
+    if (api && typeof api.getKeyboardLayoutKeys === "function") {
+      try {
+        const keys = api.getKeyboardLayoutKeys(value);
+        if (Array.isArray(keys)) return keys.map((k) => String(k).toLowerCase());
+      } catch (_) { /* ignore */ }
+    }
+    return [];
   }
 
   function createSetup() {
@@ -176,13 +171,81 @@
       version: 1,
       playerCount: 1,
       players: [
-        { method: "gamepad" },
-        { method: "gamepad" },
-        { method: "gamepad" },
-        { method: "gamepad" },
+        { method: null },
+        { method: null },
+        { method: null },
+        { method: null },
       ],
       keyboardLayout: "keyboard-default",
     };
+  }
+
+  function normalizePlayerEntry(rawPlayer) {
+    const player = { method: null };
+    let present = false;
+    let methodRaw;
+    let markerPresent = false;
+    let marker;
+
+    if (rawPlayer && typeof rawPlayer === "object" && !Array.isArray(rawPlayer)) {
+      if (hasOwn(rawPlayer, "invalidMethod")) {
+        markerPresent = true;
+        marker = rawPlayer.invalidMethod;
+      }
+      if (hasOwn(rawPlayer, "method")) {
+        present = true;
+        methodRaw = rawPlayer.method;
+      } else if (hasOwn(rawPlayer, "input")) {
+        present = true;
+        methodRaw = rawPlayer.input;
+      } else if (hasOwn(rawPlayer, "type")) {
+        present = true;
+        methodRaw = rawPlayer.type;
+      } else if (hasOwn(rawPlayer, "kind")) {
+        present = true;
+        methodRaw = rawPlayer.kind;
+      }
+    } else if (rawPlayer !== undefined) {
+      present = true;
+      methodRaw = rawPlayer;
+    }
+
+    if (!present) {
+      if (markerPresent) {
+        player.method = null;
+        player.invalidMethod = marker;
+      }
+      return player;
+    }
+
+    if (methodRaw === undefined) {
+      // Explicitly present but undefined behaves like an unanswered slot,
+      // unless an invalid-method marker was already attached.
+      if (markerPresent) player.invalidMethod = marker;
+      return player;
+    }
+
+    if (methodRaw === null) {
+      player.method = null;
+      player.invalidMethod = markerPresent ? marker : null;
+      return player;
+    }
+
+    if (typeof methodRaw === "string" && methodRaw.trim() === "") {
+      player.method = null;
+      player.invalidMethod = markerPresent ? marker : methodRaw;
+      return player;
+    }
+
+    const normalized = normalizeMethodName(methodRaw);
+    if (normalized) {
+      player.method = normalized;
+      return player;
+    }
+
+    player.method = null;
+    player.invalidMethod = markerPresent && marker !== undefined ? marker : String(methodRaw);
+    return player;
   }
 
   function normalizeSetup(raw) {
@@ -207,56 +270,14 @@
     const players = [];
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const rawPlayer = source ? source[i] : undefined;
-      let methodRaw;
+      const player = normalizePlayerEntry(rawPlayer);
       let layoutRaw;
-      let explicitMethod = false;
       if (rawPlayer && typeof rawPlayer === "object") {
-        if (Object.prototype.hasOwnProperty.call(rawPlayer, "method")) {
-          methodRaw = rawPlayer.method;
-          explicitMethod = true;
-        } else if (Object.prototype.hasOwnProperty.call(rawPlayer, "input")) {
-          methodRaw = rawPlayer.input;
-          explicitMethod = true;
-        } else if (Object.prototype.hasOwnProperty.call(rawPlayer, "type")) {
-          methodRaw = rawPlayer.type;
-          explicitMethod = true;
-        } else if (Object.prototype.hasOwnProperty.call(rawPlayer, "kind")) {
-          methodRaw = rawPlayer.kind;
-          explicitMethod = true;
-        }
-        if (rawPlayer.invalidMethod !== undefined && (methodRaw === null || methodRaw === undefined || methodRaw === "")) {
-          explicitMethod = true;
-        }
-        layoutRaw = rawPlayer.layout;
-        if (layoutRaw === undefined) layoutRaw = rawPlayer.keyboardLayout;
-      } else {
-        methodRaw = rawPlayer;
-        explicitMethod = rawPlayer !== undefined && rawPlayer !== null && rawPlayer !== "";
-      }
-
-      const player = { method: "gamepad" };
-      if (!explicitMethod || methodRaw === undefined || methodRaw === null || String(methodRaw).trim() === "") {
-        if (explicitMethod && (methodRaw === null || (rawPlayer && typeof rawPlayer === "object" && rawPlayer.invalidMethod !== undefined))) {
-          player.method = null;
-          player.invalidMethod = rawPlayer && typeof rawPlayer === "object" && rawPlayer.invalidMethod !== undefined
-            ? String(rawPlayer.invalidMethod)
-            : "null";
-        } else {
-          player.method = "gamepad";
-        }
-      } else {
-        const normalized = normalizeMethodName(methodRaw);
-        if (normalized) {
-          player.method = normalized;
-        } else {
-          player.method = null;
-          player.invalidMethod = String(methodRaw);
-        }
+        if (rawPlayer.layout !== undefined) layoutRaw = rawPlayer.layout;
+        else if (rawPlayer.keyboardLayout !== undefined) layoutRaw = rawPlayer.keyboardLayout;
       }
       const layout = normalizeStoredLayout(layoutRaw);
-      if (layout && (player.method === "keyboard" || player.method === "trackball" || player.method === "touch")) {
-        player.layout = layout;
-      }
+      if (layout) player.layout = layout;
       players.push(player);
     }
 
@@ -274,6 +295,38 @@
     };
   }
 
+  function hasExplicitKeyboardLayout(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    for (const key of ["keyboardLayout", "keyboardPreset", "layout", "preset"]) {
+      if (hasOwn(raw, key) && raw[key] !== undefined && raw[key] !== null && String(raw[key]).trim() !== "") return true;
+    }
+    if (Array.isArray(raw.players)) {
+      for (const p of raw.players) {
+        if (!p || typeof p !== "object") continue;
+        if (hasOwn(p, "layout") && p.layout !== undefined && p.layout !== null && String(p.layout).trim() !== "") return true;
+        if (hasOwn(p, "keyboardLayout") && p.keyboardLayout !== undefined && p.keyboardLayout !== null && String(p.keyboardLayout).trim() !== "") return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Resolve an entry point's setup argument consistently across all APIs.
+   * An explicit setup parameter wins over context.setup. contextual
+   * keyboardLayout only seeds when the setup truly lacks a layout value.
+   */
+  function normalizeSetupArg(setupArg, context) {
+    const c = context && typeof context === "object" ? context : {};
+    let raw;
+    if (setupArg !== undefined && setupArg !== null) raw = setupArg;
+    else if (c.setup !== undefined && c.setup !== null) raw = c.setup;
+    const normalized = normalizeSetup(raw);
+    if (!hasExplicitKeyboardLayout(raw) && c.keyboardLayout !== undefined && c.keyboardLayout !== null && String(c.keyboardLayout).trim() !== "") {
+      normalized.keyboardLayout = normalizeKeyboardLayoutName(c.keyboardLayout);
+    }
+    return normalized;
+  }
+
   function safeGetItem(storage, key) {
     if (!storage || typeof storage.getItem !== "function") {
       return { ok: false, value: null, unavailable: true };
@@ -285,19 +338,34 @@
     }
   }
 
+  function normalizeLegacyControlPreset(value) {
+    const s = String(value === null || value === undefined ? "" : value).trim().toLowerCase();
+    if (!s) return null;
+    if (s === "gamepad") return "gamepad";
+    if (s === "keyboard-default" || s === "keyboard-wasd" || s === "keyboard-arrows" || s === "keyboard-arrows-zxc" ||
+        s === "keyboard" || s === "default" || s === "wasd" || s === "zxc" || s === "arrows+jkl" || s === "arrows+zxc") {
+      return normalizeKeyboardLayoutName(s);
+    }
+    return null;
+  }
+
   /**
-   * Read legacy preferences used only to seed a first-time setup. Legacy values
-   * are hints, never authoritative: validation still applies to the context.
+   * Read legacy preferences used only to seed/recommend a first-time setup.
+   * Legacy values are never authoritative once wwwmame.inputSetup.v1 exists.
+   * The legacy trackball preference is informational only; it never blocks or
+   * overrides an explicit trackball/touch setup choice. The default "auto"
+   * preference alone is not actionable legacy state.
    */
   function readLegacyPreferences(storage) {
     const presetResult = safeGetItem(storage, LEGACY_PRESET_KEY);
     const trackballResult = safeGetItem(storage, LEGACY_TRACKBALL_KEY);
     const rawPreset = presetResult.ok && presetResult.value != null ? String(presetResult.value).trim().toLowerCase() : "";
     const rawTrackball = trackballResult.ok && trackballResult.value != null ? String(trackballResult.value).trim().toLowerCase() : "";
-    const controlPreset = LEGACY_CONTROL_PRESETS.includes(rawPreset) ? rawPreset : null;
+    const controlPreset = normalizeLegacyControlPreset(rawPreset);
     const trackballPreference = TRACKBALL_PREFS.includes(rawTrackball) ? rawTrackball : "auto";
+    const actionableTrackball = trackballResult.ok && (rawTrackball === "on" || rawTrackball === "off");
     const hasControlPreset = !!controlPreset;
-    const hasTrackballPreference = trackballResult.ok && TRACKBALL_PREFS.includes(rawTrackball);
+    const hasTrackballPreference = actionableTrackball;
     return {
       available: hasControlPreset || hasTrackballPreference,
       hasControlPreset,
@@ -307,6 +375,7 @@
         ? normalizeKeyboardLayoutName(controlPreset)
         : "keyboard-default",
       trackballPreference,
+      trackballRecommendation: rawTrackball === "on" ? "on" : (rawTrackball === "off" ? "off" : "auto"),
       rawControlPreset: rawPreset || null,
       rawTrackballPreference: rawTrackball || null,
     };
@@ -435,39 +504,76 @@
     }
   }
 
-  function parseMaxPlayers(value) {
-    if (value === null || value === undefined) return null;
-    if (typeof value === "number") {
-      if (!Number.isFinite(value) || value < 1) return null;
-      return clampInt(value, MIN_PLAYERS, MAX_PLAYERS);
-    }
-    const raw = String(value).trim().toLowerCase();
-    if (!raw) return null;
-    if (Object.prototype.hasOwnProperty.call(WORD_NUMBERS, raw)) {
-      return clampInt(WORD_NUMBERS[raw], MIN_PLAYERS, MAX_PLAYERS);
-    }
-    const nums = raw.match(/\d+/g);
-    if (nums && nums.length) {
-      const max = Math.max.apply(null, nums.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 1));
-      if (Number.isFinite(max) && max >= 1) return clampInt(max, MIN_PLAYERS, MAX_PLAYERS);
-    }
-    for (const word of Object.keys(WORD_NUMBERS)) {
-      if (new RegExp("\\b" + word + "\\b").test(raw)) {
-        return clampInt(WORD_NUMBERS[word], MIN_PLAYERS, MAX_PLAYERS);
-      }
-    }
+  function parseCountToken(token) {
+    if (token === null || token === undefined) return null;
+    const s = String(token).trim().toLowerCase();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return Number(s);
+    if (hasOwn(WORD_NUMBERS, s)) return WORD_NUMBERS[s];
     return null;
   }
 
-  function getGameMaxPlayers(game, entry) {
-    let value;
-    if (game && typeof game === "object" && game.players !== undefined && game.players !== null && String(game.players).trim() !== "") {
-      value = game.players;
-    } else if (entry && typeof entry === "object" && entry.players !== undefined && entry.players !== null && String(entry.players).trim() !== "") {
-      value = entry.players;
+  /**
+   * Parse only the leading player-count portion of a metadata value.
+   * Accepts "2", "1-4", "two players", "up to 3 players", "2-player", etc.
+   * Rejects negative/decimal/zero/malformed counts and non-player numbers
+   * such as "4 buttons" or "4-way joystick".
+   */
+  function parseMaxPlayers(value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value === "number") {
+      if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1) return null;
+      return clampInt(value, MIN_PLAYERS, MAX_PLAYERS);
     }
-    const parsed = parseMaxPlayers(value);
-    return parsed || MAX_PLAYERS;
+    let raw = String(value).trim().toLowerCase();
+    if (!raw) return null;
+    raw = raw.replace(/[\u2013\u2014]/g, "-");
+    if (/^-\s*\d/.test(raw) || /^\d*\.\d/.test(raw) || /^\.\d/.test(raw)) return null;
+    raw = raw.replace(/^(?:up\s+to|max(?:imum)?|supports?|for)\s+/, "");
+    if (!raw) return null;
+    if (/^-\s*\d/.test(raw) || /^\d*\.\d/.test(raw)) return null;
+
+    const token = "(?:\\d+|" + Object.keys(WORD_NUMBERS).join("|") + ")";
+    const m = raw.match(new RegExp(`^(${token})(?:\\s*(?:-|to|~|through)\\s*(${token}))?(.*)$`));
+    if (!m) return null;
+    const first = parseCountToken(m[1]);
+    if (first === null || first < 1) return null;
+
+    let second = null;
+    if (m[2] !== undefined) {
+      second = parseCountToken(m[2]);
+      if (second === null || second < 1 || second < first) return null;
+    }
+
+    let rest = String(m[3] || "").trim();
+    if (/^[.\d]/.test(rest)) return null;
+    if (/^-/.test(rest)) {
+      const suffixPlayer = rest.match(/^-\s*players?\b/i);
+      if (!suffixPlayer) return null;
+      rest = rest.slice(suffixPlayer[0].length).trim();
+    }
+    if (rest) {
+      if (/^(-?\s*)?(?:way|ways|button|buttons|joystick|joysticks|control|controls|axis|axes|key|keys|switch|switches)\b/i.test(rest)) {
+        return null;
+      }
+      if (!/^(?:players?|people|persons?|p\b|simultaneous|alternating|co-?op|max(?:imum)?|\(|,)/i.test(rest)) {
+        return null;
+      }
+    }
+
+    const count = second === null ? first : second;
+    if (!Number.isFinite(count) || count < 1) return null;
+    return clampInt(count, MIN_PLAYERS, MAX_PLAYERS);
+  }
+
+  function getGameMaxPlayers(game, entry) {
+    const gameValue = game && typeof game === "object" ? game.players : undefined;
+    const fromGame = parseMaxPlayers(gameValue);
+    if (fromGame !== null) return fromGame;
+    const entryValue = entry && typeof entry === "object" ? entry.players : undefined;
+    const fromEntry = parseMaxPlayers(entryValue);
+    if (fromEntry !== null) return fromEntry;
+    return MAX_PLAYERS;
   }
 
   function isUsablePad(pad) {
@@ -479,6 +585,10 @@
 
   function countPads(pads) {
     if (!pads || (typeof pads !== "object" && typeof pads !== "function")) return 0;
+    const api = getDeviceApi();
+    if (api && typeof api.getConnectedPads === "function") {
+      try { return api.getConnectedPads(pads).length; } catch (_) { /* fall through */ }
+    }
     let count = 0;
     try {
       const length = Number(pads.length);
@@ -497,21 +607,27 @@
     return count;
   }
 
+  function connectedPadsFromContext(c, dev) {
+    let source;
+    if (c.gamePads !== undefined) source = c.gamePads;
+    else if (c.pads !== undefined) source = c.pads;
+    else if (dev.pads !== undefined) source = dev.pads;
+    else if (dev.pad !== undefined && dev.pad !== null) source = [dev.pad];
+    else source = [];
+    return countPads(source);
+  }
+
   function normalizeContext(context) {
     const c = context && typeof context === "object" ? context : {};
     const game = c.game && typeof c.game === "object" ? c.game : null;
     const entry = c.entry && typeof c.entry === "object" ? c.entry : null;
     const dev = c.deviceInfo && typeof c.deviceInfo === "object" ? c.deviceInfo : {};
     const maxPlayers = getGameMaxPlayers(game, entry);
+
     let primaryControl = c.primaryControl;
     if (primaryControl === undefined && entry && entry.primaryControl !== undefined) primaryControl = entry.primaryControl;
     if (primaryControl === undefined && game && game.primaryControl !== undefined) primaryControl = game.primaryControl;
     primaryControl = String(primaryControl || "unknown").trim().toLowerCase();
-
-    let hasFinePointer;
-    if (dev.hasFinePointer !== undefined) hasFinePointer = !!dev.hasFinePointer;
-    else if (c.hasFinePointer !== undefined) hasFinePointer = !!c.hasFinePointer;
-    else hasFinePointer = !dev.isTV;
 
     const hasTouch = !!(
       dev.hasTouch
@@ -521,11 +637,15 @@
       || c.isTouchPrimary
     );
 
-    let connectedPads;
-    if (c.gamePads !== undefined) connectedPads = countPads(c.gamePads);
-    else if (dev.gamePads !== undefined) connectedPads = countPads(dev.gamePads);
-    else if (dev.pad) connectedPads = 1;
-    else connectedPads = 0;
+    // Trackball requires an explicit/derived fine pointer. Unknown capability
+    // safely defaults to false rather than assuming a desktop pointer.
+    let hasFinePointer;
+    if (typeof dev.hasFinePointer === "boolean") hasFinePointer = dev.hasFinePointer;
+    else if (typeof c.hasFinePointer === "boolean") hasFinePointer = c.hasFinePointer;
+    else if (dev.coarsePointer === true || c.coarsePointer === true || dev.hasCoarsePointer === true || hasTouch || dev.isTouchPrimary || c.isTouchPrimary) hasFinePointer = false;
+    else hasFinePointer = false;
+
+    const connectedPads = connectedPadsFromContext(c, dev);
 
     let mappingClass = c.mappingClass;
     if (!mappingClass && entry && entry.mappingClass) mappingClass = entry.mappingClass;
@@ -555,18 +675,11 @@
     };
   }
 
-  function normalizeSetupArg(context, setupArg) {
-    if (setupArg !== undefined && setupArg !== null) return normalizeSetup(setupArg);
-    const c = context && typeof context === "object" ? context : {};
-    if (c.setup !== undefined && c.setup !== null) return normalizeSetup(c.setup);
-    return null;
-  }
-
   function getOptions(context, setupArg) {
     const ctx = normalizeContext(context);
-    const setup = normalizeSetupArg(context, setupArg);
-    const activeCount = setup ? setup.playerCount : 0;
-    const activeMethods = setup ? setup.players.slice(0, activeCount).map((p) => p.method) : [];
+    const setup = normalizeSetupArg(setupArg, context);
+    const activeCount = setup.playerCount;
+    const activeMethods = setup.players.slice(0, activeCount).map((p) => p.method);
 
     const players = [];
     for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -574,13 +687,11 @@
       let otherKeyboard = 0;
       let otherTrackball = 0;
       let gamepadBefore = 0;
-      if (setup) {
-        for (let j = 0; j < activeCount; j++) {
-          if (j === i) continue;
-          if (activeMethods[j] === "keyboard") otherKeyboard += 1;
-          else if (activeMethods[j] === "trackball") otherTrackball += 1;
-          else if (activeMethods[j] === "gamepad" && j < i) gamepadBefore += 1;
-        }
+      for (let j = 0; j < activeCount; j++) {
+        if (j === i) continue;
+        if (activeMethods[j] === "keyboard") otherKeyboard += 1;
+        else if (activeMethods[j] === "trackball") otherTrackball += 1;
+        else if (activeMethods[j] === "gamepad" && j < i) gamepadBefore += 1;
       }
       const methods = [];
       for (const id of METHODS) {
@@ -657,8 +768,8 @@
         reasons,
       });
     }
-    const byMethod = {};
-    for (const option of globalMethods) byMethod[option.id] = option;
+    const globalByMethod = {};
+    for (const option of globalMethods) globalByMethod[option.id] = option;
 
     return {
       maxPlayers: ctx.maxPlayers,
@@ -668,16 +779,52 @@
       hasFinePointer: ctx.hasFinePointer,
       hasTouch: ctx.hasTouch,
       connectedPads: ctx.connectedPads,
-      keyboardLayout: ctx.keyboardLayout,
+      keyboardLayout: setup.keyboardLayout,
       players,
       methods: globalMethods,
-      byMethod,
+      byMethod: globalByMethod,
     };
+  }
+
+  function resolvePlanForSetup(setup, ctx) {
+    const api = getControlsApiForContext(ctx.raw);
+    if (!api || typeof api.resolveControlsPlan !== "function") {
+      return { api, planResult: null };
+    }
+    try {
+      const assignments = setup.players.slice(0, setup.playerCount).map((p) => ({
+        method: p.method || null,
+        layout: p.layout || null,
+      }));
+      const planResult = api.resolveControlsPlan(assignments, {
+        mappingClass: ctx.mappingClass,
+        keyboardLayout: setup.keyboardLayout,
+        playerCount: setup.playerCount,
+      });
+      if (!planResult || !Array.isArray(planResult.plan)) return { api, planResult: null };
+      return { api, planResult };
+    } catch (_) {
+      return { api, planResult: null };
+    }
+  }
+
+  function describeInvalidMethod(playerNo, player) {
+    const markerPresent = hasOwn(player, "invalidMethod");
+    if (markerPresent) {
+      const marker = player.invalidMethod;
+      const text = typeof marker === "string" ? marker.trim() : "";
+      const safeText = text && text.toLowerCase() !== "null" && text.toLowerCase() !== "undefined" ? text : "";
+      if (safeText) {
+        return `Player ${playerNo} has an invalid input method ("${safeText}") and must choose one.`;
+      }
+      return `Player ${playerNo} has an empty input method and must choose one.`;
+    }
+    return `Player ${playerNo} has no input method selected. Choose gamepad, keyboard, trackball, or touchscreen.`;
   }
 
   function validateSetup(setup, context) {
     const ctx = normalizeContext(context);
-    const norm = normalizeSetup(setup);
+    const norm = normalizeSetupArg(setup, context);
     const errors = [];
     const warnings = [];
 
@@ -693,23 +840,22 @@
     }
 
     const active = norm.players.slice(0, norm.playerCount);
-    const keyboardPlayers = [];
     const trackballPlayers = [];
+    let keyboardCount = 0;
     let gamepadSeat = 0;
 
     for (let i = 0; i < active.length; i++) {
-      const p = active[i] || {};
+      const p = active[i] || { method: null };
       const playerNo = i + 1;
       const method = p.method;
 
       if (!method) {
-        const bad = p.invalidMethod ? `"${p.invalidMethod}"` : "an unknown input method";
         errors.push({
           code: "invalid-method",
           player: playerNo,
           method: null,
-          message: `Player ${playerNo} has ${bad} and must choose an input method.`,
-          invalidMethod: p.invalidMethod || null,
+          invalidMethod: hasOwn(p, "invalidMethod") ? p.invalidMethod : undefined,
+          message: describeInvalidMethod(playerNo, p),
         });
         continue;
       }
@@ -726,7 +872,15 @@
           });
         }
       } else if (method === "keyboard") {
-        keyboardPlayers.push({ player: playerNo, index: i, layout: p.layout || null });
+        keyboardCount += 1;
+        if (keyboardCount > 2) {
+          errors.push({
+            code: "too-many-keyboards",
+            player: playerNo,
+            method: "keyboard",
+            message: `Player ${playerNo}: at most two keyboard players can share one keyboard.`,
+          });
+        }
       } else if (method === "trackball") {
         trackballPlayers.push({ player: playerNo, index: i });
         if (!POINTER_CONTROLS.includes(ctx.primaryControl)) {
@@ -767,48 +921,10 @@
           code: "invalid-method",
           player: playerNo,
           method: null,
-          message: `Player ${playerNo} has an unsupported input method and must choose one.`,
           invalidMethod: String(method),
+          message: `Player ${playerNo} has an unsupported input method and must choose one.`,
         });
       }
-    }
-
-    if (keyboardPlayers.length > 2) {
-      for (const kp of keyboardPlayers.slice(2)) {
-        errors.push({
-          code: "too-many-keyboards",
-          player: kp.player,
-          method: "keyboard",
-          message: `Player ${kp.player}: at most two keyboard players can share one keyboard.`,
-        });
-      }
-    }
-
-    const baseLayout = normalizeLayoutId(norm.keyboardLayout || ctx.keyboardLayout);
-    let firstLayout = null;
-    const usedKeys = new Map();
-    for (let idx = 0; idx < keyboardPlayers.length; idx++) {
-      const kp = keyboardPlayers[idx];
-      let layout;
-      if (idx === 0) layout = normalizeLayoutId(kp.layout || baseLayout);
-      else layout = normalizeLayoutId(kp.layout || companionLayoutFor(firstLayout || baseLayout));
-      const keys = layoutKeysFor(layout);
-      let conflictReported = false;
-      for (const key of keys) {
-        if (usedKeys.has(key) && usedKeys.get(key) !== kp.player && !conflictReported) {
-          errors.push({
-            code: "keyboard-layout-conflict",
-            player: kp.player,
-            method: "keyboard",
-            key,
-            layout,
-            message: `Player ${kp.player} keyboard layout (${layoutLabel(layout)}) conflicts with Player ${usedKeys.get(key)} on key "${key}".`,
-          });
-          conflictReported = true;
-        }
-        if (!usedKeys.has(key)) usedKeys.set(key, kp.player);
-      }
-      if (idx === 0) firstLayout = layout;
     }
 
     if (trackballPlayers.length > 1) {
@@ -822,6 +938,39 @@
       }
     }
 
+    let plan = null;
+    const planInfo = resolvePlanForSetup(norm, ctx);
+    if (!planInfo.planResult) {
+      errors.push({
+        code: "controls-unavailable",
+        player: null,
+        method: null,
+        message: "Control layout resolver is unavailable; cannot verify keyboard layouts.",
+      });
+    } else {
+      plan = planInfo.planResult.plan;
+      const usedKeys = new Map();
+      for (const entry of plan) {
+        if (entry.method !== "keyboard") continue;
+        const keys = layoutKeysFor(entry.layout, planInfo.api);
+        let conflictReported = false;
+        for (const key of keys) {
+          if (usedKeys.has(key) && usedKeys.get(key) !== entry.player && !conflictReported) {
+            errors.push({
+              code: "keyboard-layout-conflict",
+              player: entry.player,
+              method: "keyboard",
+              key,
+              layout: entry.layout,
+              message: `Player ${entry.player} keyboard layout (${layoutLabel(entry.layout, planInfo.api)}) conflicts with Player ${usedKeys.get(key)} on key "${key}".`,
+            });
+            conflictReported = true;
+          }
+          if (!usedKeys.has(key)) usedKeys.set(key, entry.player);
+        }
+      }
+    }
+
     const needsRechoice = errors.some((err) => err.player !== null && err.player !== undefined);
     return {
       valid: errors.length === 0,
@@ -831,6 +980,7 @@
       warnings,
       setup: norm,
       maxPlayers: ctx.maxPlayers,
+      controlPlan: plan,
     };
   }
 
@@ -841,7 +991,7 @@
    */
   function reconcileSetup(setup, context) {
     const ctx = normalizeContext(context);
-    const normalized = normalizeSetup(setup);
+    const normalized = normalizeSetupArg(setup, context);
     const originalPlayerCount = normalized.playerCount;
     const playerCount = Math.min(originalPlayerCount, ctx.maxPlayers);
     const reconciled = {
@@ -872,7 +1022,7 @@
           player: err.player,
           index: err.player - 1,
           method: p.method || null,
-          invalidMethod: p.invalidMethod || null,
+          invalidMethod: hasOwn(p, "invalidMethod") ? p.invalidMethod : null,
           codes: [],
           reasons: [],
           messages: [],
@@ -901,43 +1051,27 @@
       warnings,
       valid: validation.valid,
       ok: validation.valid,
+      controlPlan: validation.controlPlan,
     });
-  }
-
-  function resolvedLayoutsForSetup(setup) {
-    const norm = normalizeSetup(setup);
-    const layouts = [];
-    let firstLayout = null;
-    let keyboardSeats = 0;
-    for (let i = 0; i < norm.playerCount; i++) {
-      const p = norm.players[i] || {};
-      let layout = null;
-      if (p.method === "keyboard") {
-        if (p.layout) layout = normalizeLayoutId(p.layout);
-        else if (keyboardSeats === 0) layout = normalizeLayoutId(norm.keyboardLayout);
-        else layout = companionLayoutFor(firstLayout || norm.keyboardLayout);
-        if (keyboardSeats === 0) firstLayout = layout;
-        keyboardSeats += 1;
-      } else if (p.method === "trackball" || p.method === "touch") {
-        layout = normalizeLayoutId(p.layout || norm.keyboardLayout);
-      }
-      layouts[i] = layout;
-    }
-    return layouts;
   }
 
   function summarizeSetup(setup, context) {
     const ctx = normalizeContext(context);
-    const norm = normalizeSetup(setup);
-    const layouts = resolvedLayoutsForSetup(norm);
+    const norm = normalizeSetupArg(setup, context);
+    const planInfo = resolvePlanForSetup(norm, ctx);
+    const planByIndex = {};
+    if (planInfo.planResult) {
+      for (const entry of planInfo.planResult.plan) planByIndex[entry.index] = entry;
+    }
     const players = [];
     for (let i = 0; i < norm.playerCount; i++) {
       const p = norm.players[i] || {};
       const method = p.method || null;
       const meta = method ? METHOD_META[method] : { label: "Needs input", shortLabel: "Needs input" };
-      const layout = layouts[i] || null;
+      const planEntry = planByIndex[i] || null;
+      const layout = planEntry ? planEntry.layout : null;
       let detail = meta.label;
-      if (method === "keyboard" && layout) detail = `Keyboard (${layoutLabel(layout)})`;
+      if (method === "keyboard" && layout) detail = `Keyboard (${layoutLabel(layout, planInfo.api)})`;
       else if (method === "trackball") detail = "Mouse / trackball";
       const label = `P${i + 1}: ${detail}`;
       players.push({
@@ -949,7 +1083,7 @@
         label,
         detail,
         layout,
-        layoutLabel: layout ? layoutLabel(layout) : null,
+        layoutLabel: layout ? layoutLabel(layout, planInfo.api) : null,
       });
     }
     const validation = validateSetup(norm, context);
@@ -967,78 +1101,130 @@
       errors: validation.errors,
       warnings: validation.warnings,
       valid: validation.valid,
+      controlPlan: validation.controlPlan,
     };
   }
 
   function buildLaunchConfig(setup, context) {
     const c = context && typeof context === "object" ? context : {};
     const ctx = normalizeContext(c);
-    const reconciled = reconcileSetup(setup, c);
+    const normalized = normalizeSetupArg(setup, c);
+    const reconciled = reconcileSetup(normalized, c);
     const activeSetup = reconciled.setup;
-    const explicitLayout = c.keyboardLayout;
-    const keyboardLayout = normalizeKeyboardLayoutName(explicitLayout || activeSetup.keyboardLayout || "keyboard-default");
-    const api = getControlsApi();
-    let mappingClass = ctx.mappingClass;
-    if (api && typeof api.normalizeMappingClass === "function") {
-      try { mappingClass = api.normalizeMappingClass(mappingClass); } catch (_) { /* ignore */ }
+    const errors = reconciled.errors.slice();
+    const warnings = reconciled.warnings.slice();
+
+    const planInfo = resolvePlanForSetup(activeSetup, ctx);
+    const api = planInfo.api;
+    const plan = planInfo.planResult ? planInfo.planResult.plan : null;
+    let controls = { 0: {}, 1: {}, 2: {}, 3: {} };
+    let controlsReady = false;
+    const addControlsError = () => {
+      if (errors.some((e) => e.code === "controls-unavailable")) return;
+      errors.push({
+        code: "controls-unavailable",
+        player: null,
+        method: null,
+        message: "Control layout generator is unavailable; cannot build launch controls.",
+      });
+    };
+    if (!planInfo.planResult || !api) {
+      addControlsError();
+    } else if (typeof api.getControlsForAssignments !== "function") {
+      addControlsError();
+    } else {
+      try {
+        const assignments = activeSetup.players.slice(0, activeSetup.playerCount).map((p) => ({
+          method: p.method,
+          layout: p.layout || null,
+        }));
+        const built = api.getControlsForAssignments(assignments, {
+          mappingClass: ctx.mappingClass,
+          keyboardLayout: activeSetup.keyboardLayout,
+          playerCount: activeSetup.playerCount,
+        });
+        if (built && typeof built === "object" && built[0] && typeof built[0] === "object") {
+          controls = built;
+          controlsReady = true;
+        }
+      } catch (_) {
+        controlsReady = false;
+      }
+      if (!controlsReady) addControlsError();
     }
 
+    const planByIndex = {};
+    if (plan) {
+      for (const entry of plan) planByIndex[entry.index] = entry;
+    }
     const players = [];
     for (let i = 0; i < activeSetup.playerCount; i++) {
       const p = activeSetup.players[i] || {};
-      const item = { player: i + 1, index: i, method: p.method || null };
-      if (p.layout) item.layout = p.layout;
+      const planEntry = planByIndex[i] || null;
+      const item = {
+        player: i + 1,
+        index: i,
+        method: p.method || null,
+        layout: planEntry ? planEntry.layout : null,
+      };
+      if (p.layout) item.requestedLayout = p.layout;
       players.push(item);
-    }
-    const assignments = activeSetup.players.slice(0, activeSetup.playerCount).map((p) => ({
-      method: p.method,
-      layout: p.layout || null,
-    }));
-
-    let controls = { 0: {}, 1: {}, 2: {}, 3: {} };
-    if (api && typeof api.getControlsForAssignments === "function") {
-      controls = api.getControlsForAssignments(assignments, {
-        mappingClass,
-        keyboardLayout,
-        playerCount: activeSetup.playerCount,
-      });
-    } else if (api && typeof api.buildDefaultControls === "function") {
-      controls = api.buildDefaultControls(assignments, {
-        mappingClass,
-        keyboardLayout,
-        playerCount: activeSetup.playerCount,
-      });
     }
 
     const trackballPlayer = players.find((p) => p.method === "trackball") || null;
+    const trackballErrors = trackballPlayer
+      ? errors.filter((e) => e.player === trackballPlayer.player && (e.method === "trackball" || String(e.code || "").indexOf("trackball") === 0))
+      : [];
+    const trackballEnabled = !!trackballPlayer && trackballErrors.length === 0;
     const trackball = trackballPlayer
       ? {
-          enabled: true,
+          enabled: trackballEnabled,
+          requested: true,
           port: trackballPlayer.player,
           portIndex: trackballPlayer.index,
           player: trackballPlayer.player,
           optionKey: MOUSE_TRACKBALL_OPTION_PREFIX + trackballPlayer.player,
           deviceId: TRACKBALL_DEVICE_ID,
           lockMouse: true,
+          reason: trackballEnabled ? null : (trackballErrors[0] ? trackballErrors[0].message : null),
         }
       : {
           enabled: false,
+          requested: false,
           port: null,
           portIndex: -1,
           player: null,
           optionKey: null,
           deviceId: null,
           lockMouse: false,
+          reason: null,
         };
 
     const touchPlayer = players.find((p) => p.method === "touch") || null;
     const touchPreset = c.touchPreset && typeof c.touchPreset === "object" ? c.touchPreset : null;
+    const touchPresetMissing = !!touchPlayer && !touchPreset;
+    if (touchPresetMissing) {
+      errors.push({
+        code: "touch-preset-missing",
+        player: touchPlayer.player,
+        method: "touch",
+        message: `Player ${touchPlayer.player}: touch controls require a virtual gamepad preset for this game.`,
+      });
+    }
+    const touchErrors = touchPlayer
+      ? errors.filter((e) => e.player === touchPlayer.player && e.method === "touch")
+      : [];
+    const touchEnabled = !!touchPlayer && !!touchPreset && touchErrors.length === 0;
     const touch = {
-      enabled: !!touchPlayer,
+      enabled: touchEnabled,
+      requested: !!touchPlayer,
       player: touchPlayer ? touchPlayer.player : null,
       portIndex: touchPlayer ? touchPlayer.index : -1,
-      presetId: touchPlayer && touchPreset && touchPreset.id ? touchPreset.id : null,
-      preset: touchPlayer ? touchPreset : null,
+      presetId: touchEnabled && touchPreset.id ? String(touchPreset.id) : null,
+      preset: touchEnabled ? touchPreset : null,
+      settings: touchEnabled && touchPreset.settings !== undefined ? touchPreset.settings : null,
+      label: touchEnabled && typeof touchPreset.label === "string" ? touchPreset.label : null,
+      reason: touchEnabled ? null : (touchErrors[0] ? touchErrors[0].message : null),
     };
 
     const defaultOptions = {};
@@ -1051,15 +1237,17 @@
       defaultOptions["virtual-gamepad"] = "enabled";
     }
 
-    const errors = reconciled.errors.slice();
-    const warnings = reconciled.warnings.slice();
+    const needsRechoice = errors.some((e) => e.player !== null && e.player !== undefined);
+    const valid = errors.length === 0;
     const first = players[0] || null;
-    const presetName = first && first.method && first.method !== "gamepad" ? keyboardLayout : "gamepad";
+    const presetName = first && first.method === "keyboard"
+      ? activeSetup.keyboardLayout
+      : (first && first.method === "trackball" ? activeSetup.keyboardLayout : "gamepad");
 
     return {
-      ok: errors.length === 0 && !reconciled.needsRechoice,
-      valid: errors.length === 0,
-      needsRechoice: reconciled.needsRechoice,
+      ok: valid,
+      valid,
+      needsRechoice,
       errors,
       warnings,
       playerCount: activeSetup.playerCount,
@@ -1067,16 +1255,21 @@
       maxPlayers: reconciled.maxPlayers,
       capped: reconciled.capped,
       players,
-      assignments,
+      assignments: activeSetup.players.slice(0, activeSetup.playerCount).map((p) => ({
+        method: p.method,
+        layout: p.layout || null,
+      })),
       setup: activeSetup,
-      keyboardLayout,
-      mappingClass,
+      keyboardLayout: activeSetup.keyboardLayout,
+      mappingClass: planInfo.planResult ? planInfo.planResult.mappingClass : ctx.mappingClass,
       presetName,
       controls,
+      controlPlan: plan,
       trackball,
       touch,
       defaultOptions,
       requiresNightly: trackball.enabled,
+      cdn: trackball.enabled ? "nightly" : "stable",
       reconciled,
     };
   }
@@ -1087,7 +1280,12 @@
     LEGACY_TRACKBALL_KEY,
     METHODS,
     METHOD_META,
+    KEYBOARD_LAYOUT_IDS,
+    KEYBOARD_COMPANION_LAYOUT_IDS,
+    ALL_KEYBOARD_LAYOUT_IDS,
     KEYBOARD_LAYOUTS,
+    ALL_KEYBOARD_LAYOUTS,
+    TRACKBALL_FALLBACK_LAYOUT_ID,
     POINTER_CONTROLS,
     MIN_PLAYERS,
     MAX_PLAYERS,
@@ -1095,6 +1293,7 @@
     MOUSE_TRACKBALL_OPTION_PREFIX,
     normalizeMethodName,
     normalizeKeyboardLayoutName,
+    normalizeSetupArg,
     createSetup,
     normalizeSetup,
     readLegacyPreferences,

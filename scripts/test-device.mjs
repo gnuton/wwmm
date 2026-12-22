@@ -36,6 +36,18 @@ function pad(overrides = {}) {
   assert.equal(device.selectPad([pad({ connected: false })]), null);
   assert.equal(device.selectPad(null), null);
   assert.equal(device.selectPad(undefined), null);
+
+  // Reliable connected/usable pad collection for multi-player setup.
+  const disconnected = pad({ connected: false, id: 'offline pad' });
+  const usable = device.getConnectedPads([virtualRemote, disconnected, xbox, nonStandard]);
+  assert.equal(usable.length, 2);
+  assert.ok(usable.includes(xbox));
+  assert.ok(usable.includes(nonStandard));
+  assert.equal(device.countConnectedPads([virtualRemote, disconnected, xbox, nonStandard]), 2);
+  assert.equal(device.countConnectedPads(null), 0);
+  assert.equal(device.countConnectedPads([virtualRemote, disconnected]), 0);
+  const many = device.getConnectedPads(Array.from({ length: 4 }, (_, i) => pad({ id: `pad ${i}` })));
+  assert.equal(many.length, 4);
 }
 
 // ---- pad family / issues ----
@@ -110,6 +122,24 @@ function pad(overrides = {}) {
   assert.equal(desktopWithPad.inputMode, 'gamepad');
   assert.equal(desktopWithPad.padFamily, 'xbox');
   assert.equal(desktopWithPad.padIssue, null);
+  assert.equal(desktopWithPad.pads.length, 1);
+
+  // detect() exposes only connected, usable pads (no virtual remotes/disconnected).
+  const multiPads = device.detect({
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130 Safari/537.36',
+    finePointer: true,
+    coarsePointer: false,
+    pads: [
+      pad({ id: 'pad 1' }),
+      pad({ id: 'webOS Virtual Smart Remote' }),
+      pad({ id: 'offline', connected: false }),
+      pad({ id: 'pad 2' }),
+      pad({ id: 'pad 3' }),
+      pad({ id: 'pad 4' }),
+    ],
+  });
+  assert.equal(multiPads.pads.length, 4);
+  assert.equal(device.countConnectedPads(multiPads.pads), 4);
 
   const phone = device.detect({
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36',

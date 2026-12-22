@@ -97,12 +97,24 @@
   }
 
   /**
+   * Return all connected, usable gamepads: ignores disconnected entries and
+   * webOS-style virtual TV remotes, tolerates sparse arrays/non-arrays.
+   */
+  function getConnectedPads(pads) {
+    return padList(pads).filter((pad) => pad.connected !== false && !isVirtualRemote(pad));
+  }
+
+  function countConnectedPads(pads) {
+    return getConnectedPads(pads).length;
+  }
+
+  /**
    * Pick the best connected gamepad: skip webOS-style virtual remotes, prefer
    * standard-mapped pads, otherwise fall back to the first connected pad.
    * Sparse arrays (gamepads[i] === undefined) are handled safely.
    */
   function selectPad(pads) {
-    const list = padList(pads).filter((pad) => pad.connected !== false && !isVirtualRemote(pad));
+    const list = getConnectedPads(pads);
     return list.find((pad) => pad.mapping === "standard") || list[0] || null;
   }
 
@@ -154,7 +166,7 @@
       ? !!e.finePointer
       : mediaMatches(e.media, "(pointer: fine)");
     const touch = e.touch !== undefined ? !!e.touch : (maxTouchPoints > 0 || coarse);
-    const pads = padList(e.pads).filter((pad) => pad.connected !== false);
+    const pads = getConnectedPads(e.pads);
     const primaryPad = selectPad(pads);
     const valvePad = pads.some((pad) => padFamily(pad.id) === "steam-input");
     const linux = /Linux|X11/i.test(ua);
@@ -202,6 +214,7 @@
       hasFinePointer,
       hasTouch: touch,
       maxTouchPoints,
+      pads: pads.slice(),
       pad: primaryPad,
       padFamily: primaryPad ? padFamily(primaryPad.id) : null,
       padIssue: primaryPad ? padIssue(primaryPad) : null,
@@ -334,6 +347,8 @@
     padFamilyLabel,
     padIssue,
     padIssueText,
+    getConnectedPads,
+    countConnectedPads,
     selectPad,
     normalizeRemoteKey,
     isBackEvent,
