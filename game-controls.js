@@ -60,11 +60,16 @@
     return state.entries[id] || null;
   }
 
-  function getModel(game, presetName) {
+  function getModel(game, presetName, options) {
     const core = window.GameControlsCore;
     const entry = getEntry(game && game.id);
+    const o = options && typeof options === "object" ? options : {};
     if (core && typeof core.buildDisplayModel === "function") {
-      return core.buildDisplayModel({ game, controlsEntry: entry, presetName });
+      const base = core.buildDisplayModel({ game, controlsEntry: entry, presetName });
+      if (o.launchConfig && typeof core.applyLaunchConfigToModel === "function") {
+        return core.applyLaunchConfigToModel(base, o.launchConfig);
+      }
+      return base;
     }
     // Minimal fallback if core not loaded.
     return {
@@ -218,7 +223,8 @@
       unknown: "❔",
     };
     const sym = icons[icon] || "🕹️";
-    const input = m.input === "pad" ? "PAD" : "KEY";
+    const inputBadges = { pad: "PAD", touch: "TOUCH", pointer: "MOUSE", key: "KEY" };
+    const input = inputBadges[m.input] || "KEY";
     const isStick = m.kind === "joystick" || m.kind === "only_buttons" || m.kind === "unknown";
     let scene;
     if (isStick) {
@@ -234,7 +240,7 @@
         ${m.kind === "only_buttons" ? buttonsPadSvg() : joystickSvg()}
       </div>`;
     } else {
-      scene = `<div class="gc-alt-control"><span class="gc-alt-icon" aria-hidden="true">${sym}</span><div class="gc-alt-title">${esc(m.label || "Movement")}</div><div class="gc-move-keys">${keys || '<span class="muted">Default</span>'}</div></div>`;
+      scene = `<div class="gc-alt-control"><span class="gc-alt-icon" aria-hidden="true">${sym}</span><div class="gc-alt-title">${esc(m.label || "Movement")}</div><div class="gc-move-keys">${keys || `<span class="muted">${esc(m.emptyKeys || "Default")}</span>`}</div></div>`;
     }
     return `<div class="gc-move-panel">
       <div class="gc-move-head">
@@ -364,8 +370,7 @@
 
   function renderCard(model, opts) {
     const o = opts || {};
-    const mode = o.mode || "preflight"; // preflight | loading | ready | modal
-    const showStart = mode === "preflight";
+    const mode = o.mode || "loading"; // loading | modal
     const showLoading = mode === "loading";
     const title = model.title || "Game";
     const hasButtons = (model.actionBindings || []).length > 0;
@@ -373,12 +378,12 @@
       ? "Control metadata unavailable. Showing default movement and coin/start."
       : (model.state === "zero" ? "This game uses no action buttons." : `Action buttons for this game (P1).`);
     const coinStart = model.coinStart || { coinKey: "5", startKey: "1" };
-    const isPad = model.preset === "gamepad";
+    const isPad = model.showPad !== undefined ? !!model.showPad : model.preset === "gamepad";
     const padLabels = o.padLabels || { coin: "Select", start: "Start" };
     const coinRow = (label, padLabel, key) => `<div class="gc-coinstart-row">
       <span class="gc-k">${esc(label)}</span>
       ${isPad ? `<span class="gc-k">PAD</span><span class="gc-padpill">${esc(padLabel)}</span>` : ""}
-      <span class="gc-k">KEY</span><kbd>${esc(key)}</kbd>
+      <span class="gc-k">KEY</span><kbd>${esc(key || "—")}</kbd>
     </div>`;
     const buttons = buttonsPanelHtml(model);
     const notes = (model.notes || []).filter(Boolean).map((n) => `<li>${esc(n)}</li>`).join("");
@@ -419,10 +424,9 @@
 
         <div class="gc-footer">
           <div class="gc-footer-left">
-            ${showLoading ? `<div class="gc-loading-inline"><span class="gc-spinner" aria-hidden="true"></span><span id="gc-loading-text">${esc(o.loadingText || "Loading ROM…")}</span></div>` : `<div class="gc-loading-inline is-idle">${esc(o.idleText || "Review controls, then start.")}</div>`}
+            ${showLoading ? `<div class="gc-loading-inline"><span class="gc-spinner" aria-hidden="true"></span><span id="gc-loading-text">${esc(o.loadingText || "Loading ROM…")}</span></div>` : `<div class="gc-loading-inline is-idle">${esc(o.idleText || (mode === "modal" ? "Press Close to return to the game." : ""))}</div>`}
           </div>
           <div class="gc-footer-right">
-            ${showStart ? `<button type="button" class="hud-btn hud-btn-accent" id="gc-start-btn">Start playing</button>` : ""}
             ${mode === "modal" ? `<button type="button" class="hud-btn" id="gc-close-btn">Close</button>` : `<button type="button" class="hud-btn" id="gc-hide-btn">Hide controls</button>`}
             <button type="button" class="hud-btn" id="gc-back-btn">Back to library</button>
           </div>

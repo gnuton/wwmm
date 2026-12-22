@@ -18,11 +18,6 @@
     try { return window.WWWMAMEDevice || null; } catch (_) { return null; }
   }
 
-  function isArcadeCore(game) {
-    const core = String((game && game.core) || "").toLowerCase();
-    return core === "arcade" || core === "fbneo";
-  }
-
   function isBackEvent(e) {
     if (!e) return false;
     if (e.key === "Escape" || e.key === "Esc") return true;
@@ -51,7 +46,6 @@
     controlsCard: $("#game-controls-card"),
     controlsDock: $("#game-controls-dock"),
     dockStatus: $("#gc-dock-status"),
-    dockStartBtn: $("#gc-dock-start-btn"),
     dockShowBtn: $("#gc-dock-show-btn"),
     dockBackBtn: $("#gc-dock-back-btn"),
   };
@@ -62,8 +56,7 @@
   let coinTimer = null;
   let overlayPauseReasons = new Set();
   let pausedByOverlay = false;
-  let pendingLaunch = null;     // { game, romSource }
-  let preflightVisible = false;
+  let pendingLaunch = null;     // { game, romSource, returnFocus }
   let activeControlsModel = null;
   let cardInputCleanup = null;
   let activeLaunchConfig = null;
@@ -91,7 +84,6 @@
   function hideCardToDock(mode) {
     disposeCardInput();
     if (el.controlsOverlay) el.controlsOverlay.hidden = true;
-    preflightVisible = false;
     showDock(mode);
   }
 
@@ -230,9 +222,6 @@
       else showControlsCard("loading");
     });
     if (el.dockBackBtn) el.dockBackBtn.addEventListener("click", backToLibrary);
-    if (el.dockStartBtn) el.dockStartBtn.addEventListener("click", () => {
-      if (pendingLaunch && !started) showInputSetupForLaunch();
-    });
 
     const gcBtn = document.getElementById("player-game-controls-btn");
     if (gcBtn) gcBtn.addEventListener("click", () => {
@@ -243,10 +232,7 @@
 
     if (el.controlsOverlay) el.controlsOverlay.addEventListener("click", (e) => {
       if (e.target !== el.controlsOverlay) return;
-      // Backdrop click: hide to dock during preflight/loading, close during modal.
-      if (pendingLaunch && !started) {
-        hideCardToDock("preflight");
-      } else if (started && el.hud.hidden) {
+      if (started && el.hud.hidden) {
         hideCardToDock("loading");
       } else {
         hideControlsUi();
@@ -257,10 +243,7 @@
       if (isInputSetupOpen()) return;
       if (!isBackEvent(e)) return;
       if (el.controlsOverlay && !el.controlsOverlay.hidden) {
-        // Preflight: hide to dock (keeps start path). Loading: hide to loading dock. Modal during play: close.
-        if (pendingLaunch && !started) {
-          hideCardToDock("preflight");
-        } else if (started && el.hud.hidden) {
+        if (started && el.hud.hidden) {
           hideCardToDock("loading");
         } else {
           hideControlsUi();
@@ -285,21 +268,6 @@
     return "fbneo-generic";
   }
 
-  function layoutToReferencePreset(layout) {
-    const core = window.WWWMAMEInputSetup;
-    let id = "";
-    try {
-      id = core && typeof core.normalizeKeyboardLayoutName === "function"
-        ? core.normalizeKeyboardLayoutName(layout)
-        : String(layout || "");
-    } catch (_) {
-      id = String(layout || "");
-    }
-    if (id === "keyboard-wasd" || id === "keyboard-companion-arrows") return "keyboard-wasd";
-    if (id === "keyboard-arrows" || id === "keyboard-companion-ijkl") return "keyboard-arrows";
-    return "keyboard-default";
-  }
-
   function getReferencePresetForGame(game) {
     const core = window.WWWMAMEInputSetup;
     if (!core) return "gamepad";
@@ -308,7 +276,8 @@
       const setup = core.normalizeSetup(read.setup);
       const p1 = setup.players && setup.players[0] ? setup.players[0] : null;
       if (p1 && p1.method === "keyboard") {
-        return layoutToReferencePreset(p1.layout || setup.keyboardLayout);
+        const id = core.normalizeKeyboardLayoutName(p1.layout || setup.keyboardLayout);
+        return id || "keyboard-default";
       }
     } catch (_) { /* fall back to controller reference */ }
     return "gamepad";
@@ -322,10 +291,10 @@
     const firstPlayer = config && Array.isArray(config.players) ? config.players[0] : null;
     const p1Method = firstPlayer ? firstPlayer.method : null;
     const touchEnabled = !!(config && config.touch && config.touch.enabled);
-    if ((info && info.isTouchPrimary) || touchEnabled) {
+    if (touchEnabled) {
       hintText.innerHTML = '<kbd>Coin</kbd> then <kbd>Start</kbd> <span class="muted">(on-screen buttons)</span>';
     } else if (p1Method === "gamepad" && dev && info) {
-      const labels = dev.getCoinStartLabels(info);
+      const labels = dev.getCoinStartLabels(Object.assign({}, info, { isTouchPrimary: false }));
       hintText.innerHTML = `<kbd>${labels.coin}</kbd> Coin <span class="muted">·</span> <kbd>${labels.start}</kbd> Start <span class="muted">(coin first · keyboard: <kbd>5</kbd>/<kbd>1</kbd>)</span>`;
     } else {
       hintText.innerHTML = '<kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start <span class="muted">(coin first)</span>';
@@ -384,6 +353,19 @@
     };
   }
 
+  function captureLauncherReturnFocus() {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement
+      && typeof active.focus === "function"
+      && !(active.closest && active.closest("#input-setup-sheet"))
+      && !(typeof active.getClientRects === "function" && active.getClientRects().length === 0)) {
+      return active;
+    }
+    const stage = document.getElementById("stage");
+    if (stage && typeof stage.getClientRects === "function" && stage.getClientRects().length > 0) return stage;
+    return document.getElementById("play-btn") || null;
+  }
+
   function showInputSetupForLaunch() {
     const ui = window.WWWMAMEInputSetupUI;
     if (!ui || typeof ui.open !== "function") {
@@ -397,6 +379,7 @@
       mode: "launch",
       storage: getStorage(),
       context: ctx,
+      returnFocus: pendingLaunch.returnFocus || null,
       onStart: (config) => {
         startPendingLaunch(config);
       },
@@ -406,24 +389,35 @@
     });
   }
 
-  function getDeviceCardOpts(game, trackball, touchPreset) {
+  function getDeviceCardOpts(game, trackball, touchPreset, config) {
     const dev = getDeviceApi();
     const info = dev ? dev.detectBrowser() : null;
     const hints = dev && info ? dev.hints(info) : [];
+    const configTouch = !!(config && config.touch && config.touch.enabled);
+    const firstPlayer = config && Array.isArray(config.players) ? config.players[0] : null;
+    const p1Method = firstPlayer ? firstPlayer.method : null;
+    const touchLabel = configTouch
+      ? (config.touch.label || (touchPreset && touchPreset.label) || "on-screen layout")
+      : "";
+    let padLabels = null;
+    if (dev && info) {
+      if (configTouch) padLabels = { coin: "Coin", start: "Start" };
+      else if (p1Method === "gamepad") padLabels = dev.getCoinStartLabels(Object.assign({}, info, { isTouchPrimary: false }));
+      else padLabels = dev.getCoinStartLabels(Object.assign({}, info, { isTouchPrimary: false }));
+    }
     return {
       trackballHint: trackball && trackball.enabled
         ? "Mouse trackball is enabled for this game: click the game screen to capture the mouse, press Esc to release."
         : "",
-      touch: !!(info && info.isTouchPrimary),
-      touchHint: touchPreset ? `Touch controls: ${touchPreset.label}.` : "",
-      deviceHint: hints.length ? hints[0] : "",
-      padLabels: dev && info ? dev.getCoinStartLabels(info) : null,
+      touch: configTouch,
+      touchHint: configTouch ? `Touch controls: ${touchLabel}.` : "",
+      deviceHint: configTouch ? (hints[1] || "") : (hints[0] || ""),
+      padLabels,
     };
   }
 
   function hideControlsUi() {
     disposeCardInput();
-    preflightVisible = false;
     if (el.controlsOverlay) el.controlsOverlay.hidden = true;
     if (el.controlsDock) el.controlsDock.hidden = true;
     resumeFromOverlay("game-controls");
@@ -442,27 +436,17 @@
   function showDock(mode) {
     if (!el.controlsDock) return;
     el.controlsDock.hidden = false;
-    const hasPending = !!pendingLaunch && !started;
-    if (el.dockStartBtn) el.dockStartBtn.hidden = !(hasPending && mode !== "loading");
     if (el.dockStatus) {
-      if (mode === "loading") el.dockStatus.textContent = "Loading ROM… controls hidden";
-      else if (hasPending) el.dockStatus.textContent = "Controls hidden — ready to start";
-      else el.dockStatus.textContent = "Controls hidden";
+      el.dockStatus.textContent = mode === "loading" ? "Loading ROM… controls hidden" : "Controls hidden";
     }
   }
 
   function bindCardButtons(mode) {
     if (!el.controlsCard) return;
-    const startBtn = el.controlsCard.querySelector("#gc-start-btn");
     const hideBtn = el.controlsCard.querySelector("#gc-hide-btn");
     const backBtn = el.controlsCard.querySelector("#gc-back-btn");
     const closeBtn = el.controlsCard.querySelector("#gc-close-btn");
-    if (startBtn) startBtn.addEventListener("click", () => {
-      if (pendingLaunch && !started) showInputSetupForLaunch();
-    });
-    if (hideBtn) hideBtn.addEventListener("click", () => {
-      hideCardToDock(started ? "loading" : "preflight");
-    });
+    if (hideBtn) hideBtn.addEventListener("click", () => hideCardToDock("loading"));
     if (closeBtn) closeBtn.addEventListener("click", () => hideControlsUi());
     if (backBtn) backBtn.addEventListener("click", backToLibrary);
   }
@@ -470,13 +454,15 @@
   function renderControlsCard(mode, loadingText) {
     if (!el.controlsOverlay || !el.controlsCard || !window.GameControls) return null;
     disposeCardInput();
-    const presetName = getReferencePresetForGame(activeGame || (pendingLaunch && pendingLaunch.game) || {});
     const game = activeGame || (pendingLaunch && pendingLaunch.game) || {};
-    const model = window.GameControls.getModel(game, presetName);
+    const presetName = getReferencePresetForGame(game);
+    const model = window.GameControls.getModel(game, presetName, activeLaunchConfig ? { launchConfig: activeLaunchConfig } : undefined);
     activeControlsModel = model;
     const trackball = { enabled: !!(activeLaunchConfig && activeLaunchConfig.trackball && activeLaunchConfig.trackball.enabled) };
-    const touchPreset = resolveTouchPreset(game, model.mappingClass);
-    const opts = Object.assign({ mode, loadingText }, getDeviceCardOpts(game, trackball, touchPreset));
+    const touchPreset = activeLaunchConfig && activeLaunchConfig.touch && activeLaunchConfig.touch.preset
+      ? activeLaunchConfig.touch.preset
+      : null;
+    const opts = Object.assign({ mode, loadingText }, getDeviceCardOpts(game, trackball, touchPreset, activeLaunchConfig));
     el.controlsCard.innerHTML = window.GameControls.renderCard(model, opts);
     bindCardButtons(mode);
     return model;
@@ -484,19 +470,14 @@
 
   function showControlsCard(mode, loadingText) {
     if (!el.controlsOverlay) return;
-    const cardMode = mode || (pendingLaunch && !started ? "preflight" : "loading");
-    if (cardMode === "preflight") {
-      showInputSetupForLaunch();
-      return;
-    }
+    const cardMode = mode || "loading";
     setHudMenuOpen(false);
     if (el.controlsDock) el.controlsDock.hidden = true;
     const model = renderControlsCard(cardMode, loadingText);
     el.controlsOverlay.hidden = false;
-    preflightVisible = true;
     if (cardMode === "modal") pauseForOverlay("game-controls");
     // focus primary action
-    const primary = el.controlsCard && (el.controlsCard.querySelector("#gc-start-btn") || el.controlsCard.querySelector("#gc-close-btn") || el.controlsCard.querySelector("#gc-hide-btn"));
+    const primary = el.controlsCard && (el.controlsCard.querySelector("#gc-close-btn") || el.controlsCard.querySelector("#gc-hide-btn"));
     if (primary) primary.focus({ preventScroll: true });
     if (model && el.controlsCard && cardInputCleanup === null && window.GameControls && typeof window.GameControls.bindCard === "function") {
       cardInputCleanup = window.GameControls.bindCard(el.controlsCard, model);
@@ -608,11 +589,13 @@
       return;
     }
 
+    // Capture where focus should return before the launcher is hidden.
+    const returnFocus = captureLauncherReturnFocus();
     // If a setup sheet is already pending, replace it with the new selection.
     closeInputSetupSilently();
     activeLaunchConfig = null;
     activeGame = launchGame;
-    pendingLaunch = { game: launchGame, romSource };
+    pendingLaunch = { game: launchGame, romSource, returnFocus };
     document.getElementById("launcher").hidden = true;
     el.view.hidden = false;
     el.error.hidden = true;
@@ -760,7 +743,7 @@
     showControlsCard("modal");
   }
 
-  function getState() { return { started, activeGame, pausedByModal: pausedByOverlay, preflightVisible, hasPendingLaunch: !!pendingLaunch, setupOpen: isInputSetupOpen() }; }
+  function getState() { return { started, activeGame, pausedByModal: pausedByOverlay, controlsVisible: !!(el.controlsOverlay && !el.controlsOverlay.hidden), hasPendingLaunch: !!pendingLaunch, setupOpen: isInputSetupOpen() }; }
   function setPausedByModal(v) {
     if (v) pauseForOverlay("legacy-modal");
     else resumeFromOverlay("legacy-modal");

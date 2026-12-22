@@ -2338,7 +2338,7 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
 }
 .is-method {
   appearance: none; -webkit-appearance: none;
-  position: relative; min-width: 0; min-height: 0;
+  position: relative; min-width: 0; min-height: 44px;
   padding: 10px 9px;
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px;
   border: 1px solid rgba(255, 255, 255, .11); border-radius: 15px;
@@ -2355,7 +2355,7 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
 }
 .is-method-icon svg { width: 19px; height: 19px; display: block; }
 .is-method-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-right: 13px; }
-.is-method-label { font: 700 11.5px/1.15 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
+.is-method-label { font: 700 11.5px/1.15 var(--font-ui); color: var(--ink); overflow-wrap: break-word; }
 .is-method-desc { color: var(--muted); font: 500 9.5px/1.25 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-method-reason, .is-method-warning {
   font: 600 8.5px/1.25 var(--mono); letter-spacing: .01em; overflow-wrap: anywhere;
@@ -2531,22 +2531,22 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
 
 /* --- Footer -------------------------------------------------------------- */
 .is-foot {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
-  align-items: center; gap: 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
   min-width: 0;
   padding: 10px var(--is-px) 12px;
   border-top: 1px solid rgba(255, 255, 255, .09);
   background: linear-gradient(0deg, rgba(255, 255, 255, .025), transparent);
 }
-.is-foot-left { justify-self: start; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; }
-.is-foot-right { justify-self: end; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; }
-.is-foot-center { min-width: 0; }
-.is-foot > .is-foot-status { justify-self: center; }
+.is-foot-left { flex: 0 1 auto; min-width: 0; max-width: 45%; display: flex; align-items: center; gap: 8px; }
+.is-foot-right { flex: 0 0 auto; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; }
+.is-foot-center { flex: 1 1 0; min-width: 0; }
+.is-foot > .is-foot-status { flex: 1 1 0; min-width: 0; max-width: 100%; text-align: center; }
 .is-foot-status {
   min-width: 0; max-width: 100%; display: block;
   color: var(--muted); font: 600 9.5px/1.35 var(--mono); letter-spacing: .03em; text-align: center;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.is-foot-left .is-foot-status { text-align: left; }
 .is-btn {
   appearance: none; -webkit-appearance: none;
   min-height: 44px; padding: 10px 16px;
@@ -2628,7 +2628,7 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
   .is-player-tab .is-tab-num { font-size: 8.5px; letter-spacing: .08em; }
   .is-player-tab .is-tab-method { font-size: 9.5px; max-width: 100%; }
   .is-player-tab.is-active { border-left-color: rgba(255, 255, 255, .1); border-bottom-color: var(--accent); }
-  .is-method-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 174px; }
+  .is-method-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 94px; max-height: 174px; }
   .is-method { padding: 8px 7px; gap: 6px; border-radius: 13px; }
   .is-method-icon { width: 27px; height: 27px; border-radius: 8px; }
   .is-method-icon svg { width: 17px; height: 17px; }
@@ -2659,9 +2659,11 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
   .is-player-panel { gap: 7px; }
   .is-detail { padding: 6px 8px; gap: 4px; }
   .is-layout-btn { padding: 5px 4px; font-size: 8.5px; }
-  .is-foot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 8px 12px 10px; gap: 6px; }
+  .is-foot { max-width: none; padding: 8px 12px 10px; gap: 6px; }
+  .is-foot-left { max-width: calc(100% - 104px); }
+  .is-foot-center { display: none; }
   .is-foot > .is-foot-status { display: none; }
-  .is-foot .is-btn { min-height: 44px; padding: 9px 13px; font-size: 9.5px; }
+  .is-foot .is-btn { flex: 0 0 auto; min-height: 44px; padding: 9px 13px; font-size: 9.5px; }
   .is-cancel-label { display: none; }
   .is-cancel-btn { width: 44px; padding: 0; }
   .is-step-pill { min-height: 24px; padding: 1px 6px; font-size: 8.5px; }
@@ -2722,7 +2724,7 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
   .is-step-ready { gap: 5px; }
   .is-ready-title { font-size: 15px; }
   .is-ready-sub { font-size: 8.5px; }
-  .is-ready-grid { height: clamp(104px, 27vh, 132px); max-height: 148px; gap: 6px; }
+  .is-ready-grid { gap: 6px; }
   .is-ready-card { padding: 7px 8px; gap: 2px; border-radius: 12px; }
   .is-ready-icon { width: 20px; height: 20px; border-radius: 7px; }
   .is-ready-icon svg { width: 13px; height: 13px; }
@@ -2736,14 +2738,25 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
 
 /* Short landscape phones: 667x375 and similar keep 4 method cards in one row */
 @media (max-height: 430px) and (min-aspect-ratio: 1/1) {
-  .is-methods-layout { grid-template-columns: 88px minmax(0, 1fr); gap: 9px; }
-  .is-player-rail { flex-direction: column; height: auto; flex: 1 1 auto; gap: 4px; }
+  .is-methods-layout {
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .is-player-rail { flex-direction: column; height: 100%; flex: 1 1 auto; gap: 4px; }
   .is-player-tab {
     align-items: flex-start; justify-content: center; text-align: left; gap: 1px;
     padding: 3px 7px; border-left: 3px solid transparent; border-bottom: 1px solid rgba(255, 255, 255, .1); border-radius: 9px;
   }
   .is-player-tab.is-active { border-left-color: var(--accent); border-bottom-color: rgba(255, 255, 255, .1); }
-  .is-method-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 92px; gap: 6px; }
+  .is-method-grid {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: clamp(64px, 22vh, 84px);
+    min-height: 44px;
+    max-height: 84px;
+    gap: 6px;
+  }
   .is-method { padding: 6px 6px; gap: 5px; border-radius: 11px; }
   .is-method-icon { width: 24px; height: 24px; border-radius: 7px; }
   .is-method-icon svg { width: 15px; height: 15px; }
@@ -2754,6 +2767,75 @@ html[data-motion="reduce"] .letter-intro-overlay { display: none !important; }
   .is-ready-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); height: 112px; max-height: 122px; }
   .is-ready-card { padding: 6px 7px; }
   .is-ready-detail { -webkit-line-clamp: 2; }
+}
+
+/* Extra-short landscape phones (568x320, 512x320) */
+@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
+  .is-overlay {
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .is-sheet {
+    height: min(700px, calc(100vh - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(700px, calc(100dvh - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    border-radius: 14px;
+  }
+  .is-head { padding: 3px var(--is-px); gap: 6px; }
+  .is-cancel-btn { min-height: 44px; padding: 0 9px; }
+  .is-sheet-title { font-size: 12.5px; }
+  .is-sheet-sub { display: none; }
+  .is-step-pill { min-height: 22px; font-size: 8px; }
+  .is-body { padding: 4px var(--is-px); }
+  .is-foot { padding: 3px var(--is-px) 4px; gap: 6px; }
+  .is-btn { min-height: 44px; padding: 8px 12px; font-size: 9px; }
+  .is-methods-layout { grid-template-columns: 82px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; max-height: none; }
+  .is-player-rail { gap: 2px; }
+  .is-player-tab { min-height: 44px; padding: 2px 5px; border-radius: 8px; }
+  .is-player-tab .is-tab-num { font-size: 8px; }
+  .is-player-tab .is-tab-method { font-size: 9px; }
+  .is-player-panel { gap: 4px; }
+  .is-player-head { min-height: 0; }
+  .is-player-title { font-size: 13px; }
+  .is-player-head-hint { display: none; }
+  .is-player-ghost { display: none; }
+  .is-method-grid {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 58px; min-height: 58px; max-height: 58px;
+    gap: 5px;
+  }
+  .is-method { display: flex; align-items: center; padding: 4px 6px; gap: 4px; border-radius: 9px; min-height: 44px; }
+  .is-method-icon { display: none; }
+  .is-method-label { font-size: 8.5px; line-height: 1.1; }
+  .is-method-copy { gap: 1px; padding-right: 10px; }
+  .is-method-reason, .is-method-warning { font-size: 7px; line-height: 1.15; }
+  .is-method-indicator { top: 3px; right: 3px; width: 11px; height: 11px; }
+  .is-method-indicator svg { width: 8px; height: 8px; }
+  .is-detail { min-height: 0; max-height: 68px; padding: 4px 6px; gap: 3px; border-radius: 9px; }
+  .is-detail-note { display: none; }
+  .is-detail-label { font-size: 7.5px; }
+  .is-detail-text { font-size: 8.5px; line-height: 1.25; }
+  .is-layout-btn { min-height: 44px; padding: 3px 4px; font-size: 7.5px; border-radius: 7px; }
+  .is-warning-area { max-height: 26px; gap: 2px; }
+  .is-warning-line { font-size: 7.5px; line-height: 1.2; }
+  .is-step-count { gap: 6px; }
+  .is-step-title { font-size: 16px; }
+  .is-step-sub { margin-top: 2px; font-size: 10px; }
+  .is-count-tile { min-height: 64px; padding: 6px 4px; }
+  .is-count-num { font-size: 28px; }
+  .is-ready-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); height: 92px; max-height: 92px; gap: 5px; }
+  .is-ready-card { padding: 5px 6px; border-radius: 9px; }
+  .is-ready-head { gap: 4px; }
+  .is-ready-title { font-size: 13px; }
+  .is-ready-sub { font-size: 8px; }
+  .is-ready-method { font-size: 10px; }
+  .is-ready-layout { font-size: 8px; }
+  .is-ready-detail { font-size: 8px; line-height: 1.2; }
+  .is-ready-notes { max-height: 26px; }
+  .is-ready-note { font-size: 8px; }
+}
+
+@media (max-height: 520px) and (min-width: 641px) {
+  .is-ready-grid { height: clamp(104px, 27vh, 132px); max-height: 148px; }
 }
 
 /* Portrait phones with short height (320x480): keep everything reachable */

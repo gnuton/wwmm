@@ -280,11 +280,19 @@ test('getOptions enforces availability rules and requires explicit fine pointer 
   const noFine = core.getOptions({
     entry: { primaryControl: 'trackball' },
     deviceInfo: { hasFinePointer: false, hasTouch: true },
+    touchPreset: { id: 'four', settings: [{ type: 'dpad' }] },
   });
   assert.equal(noFine.players[0].byMethod.trackball.available, false);
   assert.match(noFine.players[0].byMethod.trackball.reason, /fine pointer/i);
   assert.equal(noFine.players[0].byMethod.touch.available, true);
   assert.equal(noFine.players[1].byMethod.touch.available, false);
+
+  const noTouchPreset = core.getOptions({
+    entry: { primaryControl: 'joystick' },
+    deviceInfo: { hasFinePointer: false, hasTouch: true, isTouchPrimary: true },
+  });
+  assert.equal(noTouchPreset.players[0].byMethod.touch.available, false);
+  assert.match(noTouchPreset.players[0].byMethod.touch.reason, /usable virtual gamepad preset/i);
 
   // Unknown pointer capability must safely default to unavailable.
   for (const deviceInfo of [{}, { isTouchPrimary: true }, { hasTouch: true }, { coarsePointer: true }, { isTV: true }]) {
@@ -327,6 +335,7 @@ test('validateSetup accepts mixed setups and missing pads are warnings only', ()
     entry: { primaryControl: 'joystick' },
     deviceInfo: { hasTouch: true, isTouchPrimary: true, hasFinePointer: false },
     gamePads: [pad()],
+    touchPreset: { id: 'two', label: 'D-pad + 2 buttons', settings: [{ type: 'dpad' }] },
   };
   const touchMixed = core.validateSetup(
     { playerCount: 2, players: [{ method: 'touch' }, { method: 'gamepad' }, {}, {}] },
@@ -459,6 +468,41 @@ test('validateSetup reports count, method, trackball and touch constraint errors
   assert.equal(invalidMethod.valid, false);
   assert.equal(invalidMethod.needsRechoice, true);
   assert.ok(invalidMethod.errors.some((e) => e.code === 'invalid-method' && e.player === 1));
+});
+
+test('touch availability and validation require a usable touch preset with settings', () => {
+  const deviceInfo = { hasTouch: true, isTouchPrimary: true, hasFinePointer: false };
+  const setup = { playerCount: 1, players: [{ method: 'touch' }, {}, {}, {}], keyboardLayout: 'keyboard-default' };
+  const badPresets = [
+    null,
+    undefined,
+    {},
+    { id: 'missing-settings' },
+    { id: 'empty', settings: [] },
+    { id: '', settings: [{ type: 'dpad' }] },
+    { id: 'bad-item', settings: [null] },
+    { id: 'bad-array', settings: 'dpad' },
+  ];
+  for (const touchPreset of badPresets) {
+    const opts = core.getOptions({ entry: { primaryControl: 'joystick' }, deviceInfo, touchPreset });
+    assert.equal(opts.players[0].byMethod.touch.available, false, JSON.stringify(touchPreset));
+    assert.match(opts.players[0].byMethod.touch.reason, /usable virtual gamepad preset/i);
+    const validation = core.validateSetup(setup, { deviceInfo, touchPreset });
+    assert.equal(validation.valid, false);
+    assert.ok(validation.errors.some((e) => e.code === 'touch-preset-missing' && e.player === 1));
+    const config = core.buildLaunchConfig(setup, { deviceInfo, touchPreset, touchPresetExpected: true });
+    assert.equal(config.ok, false);
+    assert.equal(config.errors.filter((e) => e.code === 'touch-preset-missing').length, 1, 'no duplicate touch-preset error');
+    assert.equal(config.touch.enabled, false);
+  }
+  const usable = { id: 'dpad-four', label: 'D-pad + 4 buttons', settings: [{ type: 'dpad' }] };
+  const opts = core.getOptions({ entry: { primaryControl: 'joystick' }, deviceInfo, touchPreset: usable });
+  assert.equal(opts.players[0].byMethod.touch.available, true);
+  assert.equal(core.validateSetup(setup, { deviceInfo, touchPreset: usable }).valid, true);
+  const config = core.buildLaunchConfig(setup, { deviceInfo, touchPreset: usable });
+  assert.equal(config.ok, true);
+  assert.equal(config.touch.enabled, true);
+  assert.equal(config.touch.presetId, 'dpad-four');
 });
 
 test('primary and companion keyboard layouts, aliases and cross-module normalization agree', () => {

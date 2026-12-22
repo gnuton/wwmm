@@ -617,6 +617,21 @@
     return countPads(source);
   }
 
+  function normalizeTouchPreset(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const id = value.id === undefined || value.id === null ? "" : String(value.id).trim();
+    if (!id) return null;
+    if (!Array.isArray(value.settings) || value.settings.length === 0) return null;
+    for (const item of value.settings) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    }
+    return value;
+  }
+
+  function isUsableTouchPreset(value) {
+    return !!normalizeTouchPreset(value);
+  }
+
   function normalizeContext(context) {
     const c = context && typeof context === "object" ? context : {};
     const game = c.game && typeof c.game === "object" ? c.game : null;
@@ -658,6 +673,8 @@
       || "keyboard-default"
     );
 
+    const touchPreset = normalizeTouchPreset(c.touchPreset);
+
     return {
       raw: c,
       game,
@@ -670,7 +687,7 @@
       connectedPads,
       mappingClass,
       keyboardLayout,
-      touchPreset: c.touchPreset || null,
+      touchPreset,
       setup: c.setup || null,
     };
   }
@@ -717,6 +734,7 @@
         } else if (id === "touch") {
           if (playerNo !== 1) reasons.push("Touchscreen controls are only available for Player 1.");
           if (!ctx.hasTouch) reasons.push("Touchscreen controls require a touch-capable device.");
+          if (!ctx.touchPreset) reasons.push("Touchscreen controls require a usable virtual gamepad preset for this game.");
         }
         const available = reasons.length === 0;
         methods.push({
@@ -755,6 +773,7 @@
         }
       } else if (id === "touch") {
         if (!ctx.hasTouch) reasons.push("Touchscreen controls require a touch-capable device.");
+        if (!ctx.touchPreset) reasons.push("Touchscreen controls require a usable virtual gamepad preset for this game.");
       }
       const available = reasons.length === 0;
       globalMethods.push({
@@ -914,6 +933,14 @@
             player: playerNo,
             method,
             message: `Player ${playerNo}: touchscreen controls require a touch-capable device.`,
+          });
+        }
+        if (!ctx.touchPreset) {
+          errors.push({
+            code: "touch-preset-missing",
+            player: playerNo,
+            method,
+            message: `Player ${playerNo}: touch controls require a virtual gamepad preset for this game.`,
           });
         }
       } else {
@@ -1203,9 +1230,9 @@
         };
 
     const touchPlayer = players.find((p) => p.method === "touch") || null;
-    const touchPreset = c.touchPreset && typeof c.touchPreset === "object" ? c.touchPreset : null;
+    const touchPreset = normalizeTouchPreset(c.touchPreset);
     const touchPresetMissing = !!touchPlayer && !touchPreset;
-    if (touchPresetMissing) {
+    if (touchPresetMissing && !errors.some((e) => e.code === "touch-preset-missing" && e.player === touchPlayer.player)) {
       errors.push({
         code: "touch-preset-missing",
         player: touchPlayer.player,
@@ -1296,6 +1323,8 @@
     normalizeMethodName,
     normalizeKeyboardLayoutName,
     normalizeSetupArg,
+    normalizeTouchPreset,
+    isUsableTouchPreset,
     createSetup,
     normalizeSetup,
     readLegacyPreferences,

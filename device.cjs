@@ -323,7 +323,7 @@
       case "phone":
       case "tablet":
         return [
-          "Touch controls appear automatically during play, with a layout matched to the game.",
+          "Touch controls are available to Player 1 in Players & inputs (matched per game); choose Touchscreen in setup for on-screen controls.",
           "Pair a gamepad for the classic arcade feel; press any button to activate it.",
         ];
       default:

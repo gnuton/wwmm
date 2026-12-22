@@ -165,8 +165,9 @@ roms/
 The **Players & inputs** panel at the top of Settings → Controls shows the saved default player setup and opens the same setup sheet used at launch (**Edit setup**).
 
 - Saved setup lives in `localStorage` under `wwwmame.inputSetup.v1` and includes player count, each player's method, and the primary keyboard layout. Settings mode runs count → methods → **Save setup** and closes; launch mode continues to the **Ready to play** summary.
-- Keyboard layouts: Arrows + JKL (default), WASD + JKL, and Arrows + ZXC. A second keyboard player automatically receives a non-overlapping companion layout. Mouse / trackball uses F1–F6 as reserved keyboard fallback keys.
-- The **Controls** reference previews the saved keyboard layout; press keys to test mapped keys. Keyboard labels assume US QWERTY. The in-game player HUD **Controls** button opens Settings as an overlay above the game and pauses play while it is open.
+- Keyboard layouts: Arrows + JKL (default), WASD + JKL, and Arrows + ZXC. A second keyboard player automatically receives a non-overlapping companion layout; the Methods note identifies primary vs companion seat. Mouse / trackball uses F1–F6 as reserved keyboard fallback keys.
+- The **Controls** reference previews the saved keyboard layout (including companion/fallback layout keys); press keys to test mapped keys. Keyboard labels assume US QWERTY. The in-game player HUD **Controls** button opens Settings as an overlay above the game and pauses play while it is open.
+- If saving setup is blocked (storage unavailable/full), launch continues with a visible "using it for this launch only" warning; Settings keeps the sheet open with a session-only error instead of closing silently.
 - **Test Pad** stays in Settings as an inline live readout.
 - In-game EmulatorJS remaps are stored per game and override the saved defaults for that game. **Reset in-game remaps** in Controller test restores the saved setup defaults. Per-game remaps load after defaults, so an existing remap still wins.
 - Old single-preset keys (`wwwmame.controlPreset`) and the `wwwmame.mouseTrackball.v1` Auto/On/Off preference are no longer used for launching; if present they are read once via `input-setup-core.cjs` only to seed the keyboard layout for first-time setup. Saving a setup writes only `wwwmame.inputSetup.v1`.
@@ -197,9 +198,9 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 
 ### Phone & tablet (touch)
 
-- On touch-capable devices (coarse pointer, no mouse), touchscreen controls are available to Player 1 in **Players & inputs** and matched per game from the game's control metadata: D-pad + 0–4 buttons (e.g. Pac-Man, 1942), a 6-button fighter layout (Street Fighter), or an analog stick/zone layout for trackball/spinner/paddle games. On-screen **Coin** and **Start** are always included. If Player 1 uses another method, the touch method is simply not selected.
+- On touch-capable devices (coarse pointer, no mouse), touchscreen controls are available to Player 1 in **Players & inputs** only when a usable per-game touch preset is available, and layouts are matched per game from the game's control metadata: D-pad + 0–4 buttons (e.g. Pac-Man, 1942), a 6-button fighter layout (Street Fighter), or an analog stick/zone layout for trackball/spinner/paddle games. On-screen **Coin** and **Start** are always included when touch is selected. If Player 1 uses another method (for example a gamepad), hints and coin/start text reflect that method rather than claiming on-screen controls are active.
 - Pairing a gamepad still works; gamepad warnings are non-blocking during setup.
-- The How-to-play/loading card names the active touch layout when touch is enabled. The EmulatorJS menu bar button is hidden on touch to avoid the empty-zone menu bug.
+- The How-to-play/loading card names the active touch layout only when touch is enabled. The EmulatorJS menu bar button is hidden on touch to avoid the empty-zone menu bug.
 - On touch/small screens the in-game HUD collapses into a small top-right menu button so the game stays unobstructed; tap it for Library, Game Controls, Test Pad, Controls, and Fullscreen (hidden when the browser has no element fullscreen support). Tapping outside the menu or pressing Esc / a TV remote Back button closes it.
 
 ### TV browsers
@@ -225,7 +226,7 @@ wwwmame detects the platform and input capabilities at runtime (PC, phone/tablet
 
 ## Game controls card
 
-After setup, while the emulator/ROM loads and from the in-game HUD **Game Controls** button, a "How to play" card shows the required action buttons, movement control type, and the mapped keyboard/gamepad keys. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, and places the direction keys around the joystick or directional pad. Press a mapped key or gamepad button to see the arcade button press and the joystick move. The pre-game setup itself is the separate no-scroll **Player setup** sheet; the How-to-play card is no longer the preflight gate.
+After setup, while the emulator/ROM loads and from the in-game HUD **Game Controls** button, a "How to play" card derives the displayed action/movement keys from the actual per-player launch controls (`EJS_defaultControls` + the active launch config): keyboard layouts show their real keys, trackball shows F1–F6 fallback keys, and gamepad/touch players show pad/on-screen bindings without cleared keyboard gameplay keys. It renders only the buttons the game actually uses, labels bindings as KEY and/or PAD, lists mixed launch player setups, and places the direction keys around the joystick or directional pad. Press a mapped key or gamepad button to see the arcade button press and the joystick move. The pre-game gate is the separate no-scroll **Player setup** sheet.
 
 - Control metadata is loaded from `data/game-controls.json` (MAME-derived, committed) and merged with `data/game-controls-overrides.json` (hand-authored labels/layouts).
 - The committed catalog covers all 1,646 current MAME catalog IDs: MAME 0.285 `-listxml` supplies counts/types for 1,644, with curated fallbacks for the two sets MAME does not include (`donight`, `jojobane`). Sixteen hand-authored overrides add labels/layouts and win over the MAME data.

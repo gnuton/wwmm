@@ -1003,7 +1003,7 @@
       return "Arrows + JKL";
     }
 
-    function layoutToPreset(layout) {
+    function normalizePreviewLayout(layout) {
       let id = "";
       try {
         id = inputCore && typeof inputCore.normalizeKeyboardLayoutName === "function"
@@ -1012,9 +1012,7 @@
       } catch (_) {
         id = String(layout || "");
       }
-      if (id === "keyboard-wasd" || id === "keyboard-companion-arrows") return "keyboard-wasd";
-      if (id === "keyboard-arrows" || id === "keyboard-companion-ijkl") return "keyboard-arrows";
-      return "keyboard-default";
+      return id || "keyboard-default";
     }
 
     function renderReference() {
@@ -1147,7 +1145,11 @@
         deviceInfo: info,
         gamePads: info && Array.isArray(info.pads) ? info.pads : [],
         primaryControl: "trackball",
-        touchPreset: null,
+        touchPreset: {
+          id: "settings-preview",
+          label: "Per-game touch layout",
+          settings: [{ type: "dpad", inputValues: [4, 5, 6, 7] }],
+        },
       };
     }
 
@@ -1173,7 +1175,7 @@
         setupDetailEl.hidden = !detail;
       }
       const layout = info && info.keyboardLayout ? info.keyboardLayout : "keyboard-default";
-      previewPreset = layoutToPreset(layout);
+      previewPreset = normalizePreviewLayout(layout);
       if (noteEl) {
         noteEl.textContent = `Previewing saved keyboard layout: ${layoutLabelText(layout)}. Change keyboard layouts in Players & inputs; in-game remaps override these defaults per game.`;
       }
@@ -1228,7 +1230,8 @@
           storage: getStorage(),
           context: settingsSetupContext(),
           returnFocus: setupEditBtn,
-          onSaved: () => {
+          onSaved: (setup, savedOk) => {
+            if (savedOk === false) return;
             refreshSavedSummary();
             syncUI();
             updateDevicePanel();
@@ -1317,7 +1320,12 @@
 
     function renderPad() {
       raf = null;
-      if (!isOpen()) return;
+      if (!isOpen()) {
+        // Keep the loop alive while Settings stays open over the setup sheet;
+        // the next frame resumes normal polling once the sheet closes.
+        if (active && settingsView && !settingsView.hidden) raf = requestAnimationFrame(renderPad);
+        return;
+      }
       const gp = getPad();
       const dev = getDeviceApi();
       if (status) {

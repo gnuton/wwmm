@@ -379,7 +379,8 @@ test('reconciliation marks unavailable saved methods for re-choice without silen
   assert.match(vm.methods.issue, /pointer-control/);
   assert.equal(vm.methods.options.find((o) => o.id === 'trackball').disabled, true);
   assert.equal(vm.methods.continueDisabled, true);
-  assert.equal(vm.playerTabs[0].label, 'Choose');
+  assert.equal(vm.playerTabs[0].status, 'invalid');
+  assert.equal(vm.playerTabs[0].label, 'Fix');
 
   state = ui.chooseMethod(state, 'gamepad');
   assert.equal(state.setup.players[0].method, 'gamepad');
@@ -483,6 +484,265 @@ test('legacy/missing/corrupt storage descriptions and legacy seeding', () => {
   assert.equal(blocked.status, 'blocked');
 });
 
+test('edit setup no-op on capped launch preserves saved profile; real edits persist', () => {
+  const storage = memoryStorage();
+  const saved = {
+    version: 1,
+    playerCount: 4,
+    players: [{ method: 'keyboard' }, { method: 'keyboard' }, { method: 'gamepad' }, { method: 'gamepad' }],
+    keyboardLayout: 'keyboard-default',
+  };
+  core.writeStoredSetup(storage, saved);
+  const before = storage.getItem(core.STORAGE_KEY);
+  const writes = storage.writes;
+  let state = ui.createSession({ mode: 'launch', storage, context: pointerContext({ gamePads: [pad(), pad()] }) });
+  assert.equal(state.step, 'ready');
+  assert.equal(state.setup.playerCount, 2);
+  assert.equal(state.savedProfile.playerCount, 4);
+
+  // Open edit and continue with zero changes: storage must not be touched.
+  state = ui.editSetup(state);
+  assert.equal(state.step, 'methods');
+  assert.equal(state.setup.playerCount, 2);
+  let next = ui.methodsContinue(state);
+  assert.equal(next.step, 'ready');
+  assert.equal(next.setup.playerCount, 2);
+  assert.equal(next.cappedInfo.capped, true);
+  assert.equal(next.cappedInfo.originalPlayerCount, 4);
+  assert.equal(storage.writes, writes, 'no-op capped edit must not write');
+  assert.equal(storage.getItem(core.STORAGE_KEY), before);
+  assert.match(ui.getViewModel(next).ready.cappedNote, /Using 2 of 4 saved players/);
+
+  // Real method edit while capped merges into the original 4-player profile,
+  // preserving slots 3 and 4 and the capped Ready note.
+  state = ui.editSetup(next);
+  state = ui.chooseMethod(state, 'gamepad', 0);
+  next = ui.methodsContinue(state);
+  assert.equal(next.step, 'ready');
+  assert.equal(storage.writes, writes + 1);
+  const merged = JSON.parse(storage.getItem(core.STORAGE_KEY));
+  assert.equal(merged.playerCount, 4);
+  assert.deepEqual(merged.players.slice(0, 4).map((p) => p.method), ['gamepad', 'keyboard', 'gamepad', 'gamepad']);
+  assert.equal(next.setup.playerCount, 2);
+  assert.equal(next.cappedInfo.originalPlayerCount, 4);
+  assert.match(ui.getViewModel(next).ready.cappedNote, /Using 2 of 4 saved players/);
+
+  // Real count edit (explicitly reducing to 1 in the count step) does persist.
+  state = ui.editSetup(next);
+  state = ui.methodsBack(state);
+  state = ui.selectCount(state, 1);
+  state = ui.countContinue(state);
+  next = ui.methodsContinue(state);
+  assert.equal(next.step, 'ready');
+  assert.equal(storage.writes, writes + 2);
+  const reduced = JSON.parse(storage.getItem(core.STORAGE_KEY));
+  assert.equal(reduced.playerCount, 1);
+  assert.equal(reduced.players[0].method, 'gamepad');
+  assert.equal(next.cappedInfo, null);
+});
+
+test('reducing player count clears hidden player methods and issues', () => {
+  const storage = memoryStorage();
+  let state = ui.createSession({
+    mode: 'launch',
+    storage,
+    context: pointerContext({ game: { id: 'centiped', title: 'Centipede', players: '4' } }),
+  });
+  state = ui.countContinue(ui.selectCount(state, 3));
+  state = ui.chooseMethod(state, 'keyboard'); // P1
+  state = ui.chooseMethod(state, 'gamepad');  // P2
+  state = ui.chooseMethod(state, 'keyboard'); // P3 -> now all answered, active stays P3? auto-advance none
+  assert.equal(state.setup.players[2].method, 'keyboard');
+  state = ui.methodsBack(state);
+  const reduced = ui.selectCount(state, 2);
+  assert.equal(reduced.setup.playerCount, 2);
+  assert.equal(reduced.setup.players[2].method || null, null, 'P3 method cleared when lowering count');
+  assert.equal(reduced.setup.players[3].method || null, null);
+  const raised = ui.selectCount(reduced, 3);
+  assert.equal(raised.setup.players[2].method || null, null, 'P3 stays unanswered after raising count again');
+  const methods = ui.countContinue(raised);
+  assert.equal(methods.activePlayer, 2, 'count continue lands on the cleared player');
+  assert.equal(ui.getViewModel(methods).methods.continueDisabled, true);
+});
+
+test('save failure is surfaced in launch and settings mode', () => {
+  const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  let state = ui.countContinue(ui.createSession({ mode: 'launch', storage: blocked, context: pointerContext({ gamePads: [pad()] }) }));
+  state = ui.chooseMethod(state, 'gamepad');
+  const ready = ui.methodsContinue(state);
+  assert.equal(ready.step, 'ready');
+  assert.equal(ready.saveAttempted, true);
+  assert.equal(ready.saveOk, false);
+  const rvm = ui.getViewModel(ready);
+  assert.ok(rvm.ready.warnings.some((w) => w.code === 'save-failed'));
+  assert.match(rvm.ready.warnings.find((w) => w.code === 'save-failed').text, /using it for this launch only/i);
+
+  // Null storage must behave the same as a blocked storage write.
+  let noStorage = ui.countContinue(ui.createSession({ mode: 'launch', storage: null, context: pointerContext({ gamePads: [pad()] }) }));
+  noStorage = ui.chooseMethod(noStorage, 'gamepad');
+  const noStorageReady = ui.methodsContinue(noStorage);
+  assert.equal(noStorageReady.saveAttempted, true);
+  assert.equal(noStorageReady.saveOk, false);
+  assert.ok(ui.getViewModel(noStorageReady).ready.warnings.some((w) => w.code === 'save-failed'));
+
+  // Settings save failure stays on methods with a session-only error and no close.
+  let settings = ui.countContinue(ui.createSession({ mode: 'settings', storage: blocked, context: settingsContext() }));
+  settings = ui.chooseMethod(settings, 'keyboard');
+  const failed = ui.methodsContinue(settings);
+  assert.equal(failed.step, 'methods');
+  assert.equal(failed.completed, false);
+  assert.equal(failed.saveAttempted, true);
+  assert.equal(failed.saveOk, false);
+  assert.match(failed.saveError, /session-only/i);
+  const svm = ui.getViewModel(failed);
+  assert.match(svm.methods.saveError, /Could not save setup/);
+  assert.match(svm.methods.statusText, /Could not save setup/);
+  assert.equal(svm.methods.continueDisabled, false);
+  let nullSettings = ui.countContinue(ui.createSession({ mode: 'settings', storage: null, context: settingsContext() }));
+  nullSettings = ui.chooseMethod(nullSettings, 'keyboard');
+  const nullFailed = ui.methodsContinue(nullSettings);
+  assert.equal(nullFailed.step, 'methods');
+  assert.equal(nullFailed.saveOk, false);
+  assert.match(nullFailed.saveError, /session-only/i);
+});
+
+test('settings invalid saved methods show actual attention errors and disabled reasons', () => {
+  const invalidStorage = memoryStorage({
+    [core.STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      playerCount: 1,
+      players: [{ method: 'banana' }, {}, {}, {}],
+      keyboardLayout: 'keyboard-default',
+    }),
+  });
+  let state = ui.createSession({ mode: 'settings', storage: invalidStorage, context: settingsContext() });
+  state = ui.countContinue(state);
+  let vm = ui.getViewModel(state);
+  assert.match(vm.methods.issue, /invalid input method/i);
+  assert.match(vm.methods.issue, /banana/);
+  assert.equal(vm.methods.headHint, "Fix this player's input setup to save.");
+  assert.equal(vm.playerTabs[0].status, 'invalid');
+  assert.equal(vm.playerTabs[0].label, 'Fix');
+  assert.equal(vm.methods.statusText, vm.methods.issue);
+
+  // Trackball saved on a device without a fine pointer reports the actual
+  // disabled/preset reason instead of a generic missing-method message.
+  const noPointerStorage = memoryStorage({
+    [core.STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      playerCount: 1,
+      players: [{ method: 'trackball' }, {}, {}, {}],
+      keyboardLayout: 'keyboard-default',
+    }),
+  });
+  state = ui.countContinue(ui.createSession({
+    mode: 'settings',
+    storage: noPointerStorage,
+    context: settingsContext({ deviceInfo: { hasFinePointer: false, hasTouch: false } }),
+  }));
+  vm = ui.getViewModel(state);
+  assert.match(vm.methods.issue, /fine pointer|mouse or trackpad/i);
+  assert.equal(vm.methods.options.find((o) => o.id === 'trackball').disabled, true);
+  assert.equal(vm.playerTabs[0].status, 'invalid');
+  assert.equal(vm.playerTabs[0].label, 'Trackball');
+
+  // Keyboard layout conflict surfaces the core error and needs-attention state.
+  const conflictStorage = memoryStorage({
+    [core.STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      playerCount: 2,
+      players: [
+        { method: 'keyboard', layout: 'keyboard-default' },
+        { method: 'keyboard', layout: 'keyboard-default' },
+        {},
+        {},
+      ],
+      keyboardLayout: 'keyboard-default',
+    }),
+  });
+  state = ui.countContinue(ui.createSession({ mode: 'settings', storage: conflictStorage, context: settingsContext() }));
+  state = ui.selectPlayer(state, 1);
+  vm = ui.getViewModel(state);
+  assert.match(vm.methods.issue, /conflicts with Player 1/i);
+  assert.equal(vm.playerTabs[1].status, 'invalid');
+  assert.equal(vm.playerTabs[1].label, 'Keyboard');
+  assert.equal(vm.methods.continueDisabled, true);
+});
+
+test('keyboard layout notes are tailored to primary vs companion seats', () => {
+  const storage = memoryStorage();
+  let state = ui.countContinue(ui.selectCount(
+    ui.createSession({ mode: 'launch', storage, context: pointerContext({ game: { id: 'centiped', title: 'Centipede', players: '2' }, gamePads: [pad()] }) }),
+    2
+  ));
+  state = ui.selectPlayer(state, 0);
+  state = ui.chooseMethod(state, 'keyboard'); // P1
+  state = ui.chooseMethod(state, 'keyboard', 1); // P2
+  state = ui.chooseKeyboardLayout(state, 'keyboard-wasd');
+  state = ui.selectPlayer(state, 0);
+  let vm = ui.getViewModel(state);
+  assert.equal(vm.methods.activePlayer, 0);
+  assert.equal(vm.methods.layout.resolvedLabel, 'WASD + JKL');
+  assert.match(vm.methods.layout.note, /P1 primary/);
+  assert.match(vm.methods.layout.note, /companion/i);
+
+  state = ui.selectPlayer(state, 1);
+  vm = ui.getViewModel(state);
+  assert.equal(vm.methods.layout.isCompanion, true);
+  assert.equal(vm.methods.layout.resolvedLayout, 'keyboard-companion-arrows');
+  assert.equal(vm.methods.layout.resolvedLabel, 'Arrows + QERVBN');
+  assert.match(vm.methods.layout.note, /P2 companion: Arrows \+ QERVBN/);
+  assert.match(vm.methods.layout.note, /P1 primary/);
+  assert.equal(vm.methods.detail.title, 'Primary layout (P1)');
+});
+
+test('touch option requires a usable preset with settings in setup UI', () => {
+  const base = pointerContext({ deviceInfo: { hasFinePointer: false, hasTouch: true, isTouchPrimary: true } });
+  for (const bad of [null, {}, { id: 'x', settings: [] }, { id: 'x', settings: [null] }]) {
+    const state = ui.countContinue(ui.createSession({ mode: 'launch', storage: memoryStorage(), context: { ...base, touchPreset: bad } }));
+    const vm = ui.getViewModel(state);
+    const touch = vm.methods.options.find((o) => o.id === 'touch');
+    assert.equal(touch.disabled, true, JSON.stringify(bad));
+    assert.match(touch.reason, /usable virtual gamepad preset/i);
+    assert.equal(touch.shortReason, 'No touch preset');
+  }
+  const usable = ui.countContinue(ui.createSession({
+    mode: 'launch',
+    storage: memoryStorage(),
+    context: { ...base, touchPreset: { id: 'six', label: '6-button layout', settings: [{ type: 'dpad' }] } },
+  }));
+  assert.equal(ui.getViewModel(usable).methods.options.find((o) => o.id === 'touch').disabled, false);
+});
+
+test('pad focus routing helper defines body/footer navigation per step', () => {
+  assert.equal(ui.resolvePadDirection('count', 'body', 'down'), 'focus-footer');
+  assert.equal(ui.resolvePadDirection('count', 'footer', 'up'), 'focus-body');
+  assert.equal(ui.resolvePadDirection('count', 'body', 'left'), 'context');
+  assert.equal(ui.resolvePadDirection('methods', 'body', 'down'), 'focus-footer');
+  assert.equal(ui.resolvePadDirection('methods', 'footer', 'up'), 'focus-body');
+  assert.equal(ui.resolvePadDirection('methods', 'footer', 'left'), 'context');
+  assert.equal(ui.resolvePadDirection('ready', 'footer', 'up'), 'context');
+  assert.equal(ui.resolvePadDirection('ready', 'footer', 'left'), 'context');
+});
+
+test('saved companion layout descriptions and preview ids are not downgraded', () => {
+  const storage = memoryStorage();
+  core.writeStoredSetup(storage, {
+    version: 1,
+    playerCount: 1,
+    players: [{ method: 'keyboard' }, {}, {}, {}],
+    keyboardLayout: 'keyboard-companion-wasd',
+  });
+  const desc = ui.describeSavedSetup(storage, settingsContext());
+  assert.equal(desc.hasSaved, true);
+  assert.equal(desc.keyboardLayout, 'keyboard-companion-wasd');
+  assert.match(desc.detail, /WASD \+ QERVBN/);
+  const state = ui.createSession({ mode: 'launch', storage, context: pointerContext({ gamePads: [pad()] }) });
+  const config = ui.buildConfigForState(state);
+  assert.equal(config.keyboardLayout, 'keyboard-companion-wasd');
+  assert.equal(config.players[0].layout, 'keyboard-companion-wasd');
+});
+
 test('rendering escapes titles, exposes radio/disabled reasons, and emits SVG icons', () => {
   const storage = memoryStorage();
   const evil = ui.createSession({
@@ -567,19 +827,31 @@ test('static integration: markup, script order, no-scroll CSS, legacy path remov
   assert.match(setupCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(setupCss, /@media \(max-height: 520px\)/);
   assert.match(setupCss, /@media \(max-height: 430px\) and \(min-aspect-ratio: 1\/1\)/);
+  assert.match(setupCss, /@media \(max-height: 340px\) and \(min-aspect-ratio: 1\/1\)/);
   assert.match(setupCss, /@media \(max-width: 400px\)/);
+  assert.match(setupCss, /\.is-foot\s*\{[^}]*display:\s*flex/);
+  assert.doesNotMatch(setupCss, /\.is-foot\s*\{[^}]*minmax\(0,\s*auto\)/);
+  assert.match(setupCss, /grid-template-rows:\s*minmax\(0,\s*1fr\)/);
 
   assert.ok(!/readStoredPreset|writeStoredPreset|controlPreset|mouseTrackball|getTrackballPreference|setTrackballPreference|showControlsCard\(["']preflight["']\)/.test(playerSource));
+  assert.match(playerSource, /captureLauncherReturnFocus/);
+  assert.match(playerSource, /pendingLaunch = \{ game: launchGame, romSource, returnFocus \}/);
+  assert.match(playerSource, /getModel\(game, presetName, activeLaunchConfig/);
   assert.match(playerSource, /config\.controls/);
   assert.match(playerSource, /config\.trackball/);
   assert.match(playerSource, /config\.touch/);
   assert.match(playerSource, /config\.defaultOptions/);
   assert.match(playerSource, /WWWMAMEInputSetupUI/);
+  assert.ok(!/layoutToReferencePreset/.test(playerSource));
   assert.ok(!/readStoredPreset|writeStoredPreset|controlPreset|mouseTrackball|getTrackballPreference|setTrackballPreference/.test(appSource));
   assert.match(appSource, /input-setup-edit-btn|setupEditBtn/);
   assert.match(appSource, /describeSavedSetup/);
   assert.match(appSource, /getControlsForAssignments/);
-  assert.match(swSource, /arcade-launcher-v18/);
+  assert.ok(!/layoutToPreset/.test(appSource));
+  assert.match(appSource, /requestAnimationFrame\(renderPad\)/);
+  assert.doesNotMatch(indexSource, /gc-dock-start-btn/);
+  assert.doesNotMatch(indexSource, /gc-start-btn/);
+  assert.match(swSource, /arcade-launcher-v19/);
 });
 
 console.log('input-setup-ui tests passed');

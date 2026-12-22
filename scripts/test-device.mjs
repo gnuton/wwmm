@@ -259,7 +259,8 @@ function pad(overrides = {}) {
   assert.ok(device.hints({ platform: 'steamdeck' }).some((h) => /Menu/.test(h)));
   assert.ok(device.hints({ platform: 'webos' }).some((h) => /D-pad/.test(h)));
   assert.ok(device.hints({ platform: 'androidtv' }).some((h) => /Chrome/.test(h)));
-  assert.ok(device.hints({ platform: 'phone' }).some((h) => /Touch controls/.test(h)));
+  assert.ok(device.hints({ platform: 'phone' }).some((h) => /Touch controls are available to Player 1 in Players & inputs/i.test(h)));
+  assert.ok(!device.hints({ platform: 'phone' }).some((h) => /appear automatically/i.test(h)));
   assert.ok(device.hints({ platform: 'pc' }).length > 0);
 }
 

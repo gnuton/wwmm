@@ -209,8 +209,26 @@
     if (!layout && read && read.setup && read.setup.keyboardLayout) layout = read.setup.keyboardLayout;
     if (!layout && prefs && prefs.keyboardLayout) layout = prefs.keyboardLayout;
     const normalized = normalizeLayoutName(layout || "keyboard-default");
-    const allowed = core && Array.isArray(core.KEYBOARD_LAYOUT_IDS) ? core.KEYBOARD_LAYOUT_IDS : ["keyboard-default", "keyboard-wasd", "keyboard-arrows"];
+    const fallback = ["keyboard-default", "keyboard-wasd", "keyboard-arrows"];
+    const allowed = read && read.status === "stored" && core && Array.isArray(core.ALL_KEYBOARD_LAYOUT_IDS)
+      ? core.ALL_KEYBOARD_LAYOUT_IDS
+      : (core && Array.isArray(core.KEYBOARD_LAYOUT_IDS) ? core.KEYBOARD_LAYOUT_IDS : fallback);
     return allowed.includes(normalized) ? normalized : "keyboard-default";
+  }
+
+  function canonicalSetup(setup) {
+    const src = setup || {};
+    const count = clamp(Math.floor(Number(src.playerCount) || 1), 1, 4);
+    return JSON.stringify({
+      playerCount: count,
+      keyboardLayout: normalizeLayoutName(src.keyboardLayout),
+      players: Array.from({ length: count }, (_, i) => {
+        const p = (src.players && src.players[i]) || {};
+        const out = { method: p.method || null };
+        if (p.layout) out.layout = p.layout;
+        return out;
+      }),
+    });
   }
 
   function buildContext(options) {
@@ -257,7 +275,10 @@
       storedStatus: read.status || "missing",
       saveAttempted: false,
       saveOk: null,
+      saveError: null,
       completed: false,
+      savedProfile: null,
+      editBaseline: null,
     };
 
     if (mode === "launch" && read.status === "stored") {
@@ -277,6 +298,7 @@
           activePlayer: 0,
           source: "stored",
           cappedInfo,
+          savedProfile: cloneSetup(storedSetup),
         });
       }
       const setup = cloneSetup(reconciled.setup);
@@ -304,12 +326,14 @@
         playerIssues: issues,
         source: "reconciled",
         cappedInfo,
+        savedProfile: cloneSetup(storedSetup),
+        editBaseline: cloneSetup(setup),
       });
     }
 
     if (mode === "settings") {
       if (read.status === "stored") {
-        const setup = stripActiveLayouts(cloneSetup(core.normalizeSetup(read.setup)));
+        const setup = cloneSetup(core.normalizeSetup(read.setup));
         return Object.assign({}, base, {
           step: "count",
           setup,
@@ -352,8 +376,13 @@
     if (n === state.setup.playerCount) return state;
     const setup = cloneSetup(state.setup);
     setup.playerCount = n;
+    for (let i = n; i < 4; i += 1) setup.players[i] = {};
+    const issues = Object.assign({}, state.playerIssues || {});
+    for (let i = n; i < 4; i += 1) delete issues[i];
     return Object.assign({}, state, {
       setup,
+      playerIssues: issues,
+      saveError: null,
       activePlayer: clamp(state.activePlayer, 0, n - 1),
       lastDirection: "none",
     });
@@ -469,36 +498,116 @@
     });
   }
 
+  function mergeSavedProfile(savedSetup, viewSetup) {
+    const merged = cloneSetup(savedSetup);
+    const activeCount = viewSetup.playerCount;
+    for (let i = 0; i < activeCount; i += 1) {
+      const next = (viewSetup.players && viewSetup.players[i]) || {};
+      const previous = (savedSetup.players && savedSetup.players[i]) || {};
+      const player = {};
+      if (next.method) player.method = next.method;
+      if (next.layout) player.layout = next.layout;
+      else if (next.method && previous.method === next.method && previous.layout && savedSetup.keyboardLayout === viewSetup.keyboardLayout) {
+        player.layout = previous.layout;
+      }
+      merged.players[i] = player;
+    }
+    merged.keyboardLayout = normalizeLayoutName(viewSetup.keyboardLayout);
+    return merged;
+  }
+
+  function readyFromSavedProfile(state, profile, core) {
+    const reconciled = core.reconcileSetup(profile, state.context);
+    const baseSetup = reconciled.valid ? cloneSetup(reconciled.setup) : cloneSetup(profile);
+    const cappedInfo = reconciled.capped ? {
+      capped: true,
+      originalPlayerCount: reconciled.originalPlayerCount,
+      playerCount: reconciled.playerCount,
+      maxPlayers: reconciled.maxPlayers,
+      removed: reconciled.removed,
+    } : null;
+    return { setup: baseSetup, cappedInfo };
+  }
+
   function methodsContinue(state) {
     if (state.step !== "methods") return state;
     const core = getCoreApi();
     if (!core) return state;
     const validation = core.validateSetup(state.setup, state.context);
     if (!validation || !validation.valid) return state;
-    const setup = cloneSetup(core.normalizeSetup(state.setup));
-    const saveAttempted = !!state.storage;
+    const viewSetup = cloneSetup(core.normalizeSetup(state.setup));
+    const saveAttempted = true;
     let saveOk = false;
-    if (saveAttempted) {
-      try { saveOk = !!core.writeStoredSetup(state.storage, setup); } catch (_) { saveOk = false; }
-    }
+
     if (state.mode === "settings") {
+      try { saveOk = !!core.writeStoredSetup(state.storage, viewSetup); } catch (_) { saveOk = false; }
+      if (!saveOk) {
+        return Object.assign({}, state, {
+          setup: viewSetup,
+          saveAttempted,
+          saveOk: false,
+          saveError: "Could not save setup — browser storage is unavailable or full. This setup is session-only and has not been saved.",
+          lastDirection: "none",
+        });
+      }
       return Object.assign({}, state, {
-        setup,
+        setup: viewSetup,
         step: "done",
         completed: true,
         saveAttempted,
-        saveOk,
+        saveOk: true,
+        saveError: null,
         lastDirection: "forward",
       });
     }
+
+    const baseline = state.editBaseline || null;
+    const noOp = !!(baseline && canonicalSetup(baseline) === canonicalSetup(viewSetup));
+    if (noOp) {
+      return Object.assign({}, state, {
+        setup: viewSetup,
+        step: "ready",
+        completed: true,
+        saveAttempted: state.saveAttempted || false,
+        saveOk: state.saveOk,
+        saveError: null,
+        lastDirection: "forward",
+      });
+    }
+
+    const saved = state.savedProfile ? cloneSetup(state.savedProfile) : null;
+    const baselineCount = baseline ? baseline.playerCount : (saved ? saved.playerCount : viewSetup.playerCount);
+    const keepSavedCount = !!(saved && viewSetup.playerCount === baselineCount);
+    const profile = keepSavedCount ? mergeSavedProfile(saved, viewSetup) : viewSetup;
+    const changedFromSaved = !saved || canonicalSetup(profile) !== canonicalSetup(saved);
+    if (!changedFromSaved) {
+      const readyState = readyFromSavedProfile(state, saved, core);
+      return Object.assign({}, state, {
+        setup: readyState.setup,
+        cappedInfo: readyState.cappedInfo,
+        step: "ready",
+        completed: true,
+        saveAttempted: state.saveAttempted || false,
+        saveOk: state.saveOk,
+        saveError: null,
+        playerIssues: {},
+        editBaseline: null,
+        lastDirection: "forward",
+      });
+    }
+    try { saveOk = !!core.writeStoredSetup(state.storage, profile); } catch (_) { saveOk = false; }
+    const readyState = keepSavedCount ? readyFromSavedProfile(state, profile, core) : { setup: profile, cappedInfo: null };
     return Object.assign({}, state, {
-      setup,
+      setup: readyState.setup,
       step: "ready",
       completed: true,
       saveAttempted,
       saveOk,
-      cappedInfo: null,
+      saveError: null,
+      cappedInfo: readyState.cappedInfo,
       playerIssues: {},
+      savedProfile: profile,
+      editBaseline: null,
       source: "edited",
       lastDirection: "forward",
     });
@@ -511,6 +620,8 @@
       setup,
       step: "methods",
       activePlayer: findFirstNeedsChoice(Object.assign({}, state, { setup })),
+      editBaseline: cloneSetup(setup),
+      saveError: null,
       lastDirection: "back",
     });
   }
@@ -540,7 +651,7 @@
     if (/Only one trackball/i.test(text)) return "One trackball only";
     if (/pointer-control games/i.test(text)) return "Pointer games only";
     if (/fine pointer/i.test(text)) return "Needs mouse/trackpad";
-    if (/touch controls require a virtual gamepad preset/i.test(text)) return "No touch preset";
+    if (/preset/i.test(text) && /touch/i.test(text)) return "No touch preset";
     if (method === "touch") return "Not available";
     return text.length > 26 ? `${text.slice(0, 25).trim()}…` : text;
   }
@@ -654,13 +765,16 @@
     for (let i = 0; i < setup.playerCount; i += 1) {
       const player = setup.players[i] || {};
       const method = player.method || null;
-      const playerIssue = Array.isArray(issues[i]) && issues[i].length && !method;
+      const playerIssue = Array.isArray(issues[i]) && issues[i].length;
+      const hasInvalidMarker = hasOwn(player, "invalidMethod");
       const playerErrors = errorsByPlayer.get(i) || [];
+      const attention = hasInvalidMarker || playerIssue || (!!method && playerErrors.length > 0);
       let status = "set";
-      if (!method || playerIssue) status = "choose";
-      else if (playerErrors.length) status = "invalid";
-      const label = method ? (METHOD_SHORT[method] || method) : "Choose";
+      if (attention) status = "invalid";
+      else if (!method) status = "choose";
+      const label = method ? (METHOD_SHORT[method] || method) : (attention ? "Fix" : "Choose");
       const ariaStatus = status === "choose" ? "needs an input method" : (status === "invalid" ? "needs attention" : "configured");
+      const ariaName = method ? (METHOD_LABELS[method] || method) : (attention ? "Input needs attention" : "Choose");
       playerTabs.push({
         index: i,
         player: i + 1,
@@ -668,7 +782,7 @@
         label,
         status,
         active: i === activeIndex,
-        ariaLabel: `Player ${i + 1}: ${method ? (METHOD_LABELS[method] || method) : "Choose"}, ${ariaStatus}`,
+        ariaLabel: `Player ${i + 1}: ${ariaName}, ${ariaStatus}`,
       });
     }
 
@@ -704,12 +818,15 @@
       };
     });
 
+    const activeHasInvalidMarker = hasOwn(activePlayer, "invalidMethod");
+    const activeStoredIssues = Array.isArray(issues[activeIndex]) && issues[activeIndex].length ? issues[activeIndex] : null;
+    const activeErrors = errorsByPlayer.get(activeIndex) || [];
     const activeIssueMessages = [];
-    if (!selectedMethod && Array.isArray(issues[activeIndex]) && issues[activeIndex].length) {
-      activeIssueMessages.push(...issues[activeIndex]);
-    }
-    if (selectedMethod && errorsByPlayer.has(activeIndex)) {
-      activeIssueMessages.push(...errorsByPlayer.get(activeIndex).map((error) => error.message));
+    if (activeStoredIssues) activeIssueMessages.push(...activeStoredIssues);
+    if (activeErrors.length && (selectedMethod || activeHasInvalidMarker)) {
+      for (const error of activeErrors) {
+        if (error && error.message && !activeIssueMessages.includes(error.message)) activeIssueMessages.push(error.message);
+      }
     }
     const activeIssue = activeIssueMessages.length ? activeIssueMessages.join(" ") : "";
 
@@ -719,15 +836,40 @@
       selected: setup.keyboardLayout === id,
     }));
     const showLayout = selectedMethod === "keyboard";
-    const keyboardPlayerCount = setup.players.slice(0, setup.playerCount).filter((p) => p && p.method === "keyboard").length;
-    const layoutNote = keyboardPlayerCount > 1
-      ? "Primary keyboard player; extra keyboard players use a matching companion layout."
-      : "Applies when this player uses the keyboard.";
+    const activeSlice = setup.players.slice(0, setup.playerCount);
+    const keyboardPlayers = [];
+    activeSlice.forEach((p, i) => { if (p && p.method === "keyboard") keyboardPlayers.push(i); });
+    const keyboardPlayerCount = keyboardPlayers.length;
+    const keyboardSeatIndex = keyboardPlayers.indexOf(activeIndex);
+    const isCompanionKeyboard = keyboardSeatIndex > 0;
+    const primaryKeyboardIndex = keyboardPlayers.length ? keyboardPlayers[0] : activeIndex;
+    let resolvedLayoutId = normalizeLayoutName(setup.keyboardLayout);
+    let resolvedLayoutLabel = layoutLabel(resolvedLayoutId);
+    if (showLayout) {
+      try {
+        const summaryForLayout = core.summarizeSetup(setup, context);
+        const playerSummary = summaryForLayout && summaryForLayout.players ? summaryForLayout.players[activeIndex] : null;
+        if (playerSummary && playerSummary.layout) {
+          resolvedLayoutId = normalizeLayoutName(playerSummary.layout);
+          resolvedLayoutLabel = playerSummary.layoutLabel || layoutLabel(resolvedLayoutId);
+        }
+      } catch (_) { /* fall back to primary label */ }
+    }
+    let layoutNote = "";
+    if (showLayout) {
+      if (isCompanionKeyboard) {
+        layoutNote = `P${activeIndex + 1} companion: ${resolvedLayoutLabel}; auto-matched to P${primaryKeyboardIndex + 1} primary.`;
+      } else if (keyboardPlayerCount > 1) {
+        layoutNote = `P${activeIndex + 1} primary; other keyboard players get a matching companion layout.`;
+      } else {
+        layoutNote = `Applies to P${activeIndex + 1} when using the keyboard.`;
+      }
+    }
     const touchLabel = getStoredTouchLabel(context);
     let detailText = "";
     let detailTitle = "";
     if (selectedMethod === "keyboard") {
-      detailTitle = "Keyboard layout";
+      detailTitle = isCompanionKeyboard ? `Primary layout (P${primaryKeyboardIndex + 1})` : "Keyboard layout";
       detailText = layoutNote;
     } else if (selectedMethod === "gamepad") {
       detailTitle = "Controller";
@@ -755,12 +897,21 @@
     }
 
     const missingPlayers = [];
-    for (let i = 0; i < setup.playerCount; i += 1) {
-      const p = setup.players[i] || {};
-      if (!p.method || (errorsByPlayer.get(i) || []).length || (issues[i] && issues[i].length && !p.method)) missingPlayers.push(i + 1);
+    const attentionPlayers = [];
+    for (let i = 1; i <= setup.playerCount; i += 1) {
+      const idx = i - 1;
+      const p = setup.players[idx] || {};
+      const errs = errorsByPlayer.get(idx) || [];
+      const issue = Array.isArray(issues[idx]) && issues[idx].length;
+      const marker = hasOwn(p, "invalidMethod");
+      const attention = marker || issue || (!!p.method && errs.length > 0);
+      if (attention) attentionPlayers.push(i);
+      else if (!p.method) missingPlayers.push(i);
     }
     let methodsStatus = "";
     if (activeIssue) methodsStatus = activeIssue;
+    else if (state.saveError) methodsStatus = state.saveError;
+    else if (attentionPlayers.length) methodsStatus = `${attentionPlayers.length} player${attentionPlayers.length === 1 ? "" : "s"} need attention — review the error.`;
     else if (missingPlayers.length) methodsStatus = `${missingPlayers.length} player${missingPlayers.length === 1 ? "" : "s"} still need an input method.`;
     else if (!validation.valid && otherErrors.length) methodsStatus = otherErrors[0].message;
     else methodsStatus = state.mode === "settings" ? "Ready to save." : "All players ready — continue to review.";
@@ -799,10 +950,13 @@
         activePlayer: activeIndex,
         playerTitle: `Player ${activeIndex + 1}`,
         players: playerTabs,
-        headHint: activeIssue ? "Saved choice is not available for this game — pick another." : `Configure Player ${activeIndex + 1}`,
+        headHint: activeIssue
+          ? (state.mode === "settings" ? "Fix this player's input setup to save." : "Saved choice needs attention — pick another.")
+          : `Configure Player ${activeIndex + 1}`,
         options: methodOptions,
         selectedMethod,
         issue: activeIssue,
+        saveError: state.saveError || "",
         detail: {
           title: detailTitle,
           text: detailText,
@@ -811,9 +965,15 @@
         layout: {
           show: showLayout,
           note: layoutNote,
+          noteTitle: layoutNote,
           options: layoutOptions,
           value: setup.keyboardLayout,
-          label: layoutLabel(setup.keyboardLayout),
+          label: resolvedLayoutLabel,
+          resolvedLayout: resolvedLayoutId,
+          resolvedLabel: resolvedLayoutLabel,
+          primaryLabel: layoutLabel(setup.keyboardLayout),
+          isCompanion: isCompanionKeyboard,
+          primaryPlayer: primaryKeyboardIndex + 1,
         },
         warnings: warningItems,
         globalErrors: otherErrors.map((error) => ({ code: error.code, text: error.message, tone: "error" })),
@@ -948,7 +1108,7 @@
           </div>
         </div>`;
       foot = `
-        <div class="is-foot-left"><span class="is-foot-status">${escapeHtml(view.countStatus)}</span></div>
+        <div class="is-foot-left"><span class="is-foot-status" title="${escapeHtml(view.countStatus)}">${escapeHtml(view.countStatus)}</span></div>
         <span class="is-foot-center" aria-hidden="true"></span>
         <div class="is-foot-right">
           <button type="button" class="is-btn is-btn-primary" data-is-action="count-continue" ${view.count.canContinue ? "" : "disabled"}>${escapeHtml(view.count.continueLabel)}</button>
@@ -981,7 +1141,7 @@
       const layoutHtml = view.methods.layout.show
         ? `<div class="is-detail-row">
              <span class="is-detail-label">${escapeHtml(view.methods.detail.title)}</span>
-             <span class="is-detail-note" title="${escapeHtml(view.methods.layout.note)}">${escapeHtml(view.methods.layout.note)}</span>
+             <span class="is-detail-note" title="${escapeHtml(view.methods.layout.noteTitle || view.methods.layout.note)}">${escapeHtml(view.methods.layout.note)}</span>
            </div>
            <div class="is-layout-options" role="radiogroup" aria-label="Primary keyboard layout">
              ${view.methods.layout.options.map((option) => `
@@ -994,11 +1154,14 @@
            </div>`
         : `<p class="is-detail-text">${escapeHtml(view.methods.detail.text)}</p>`;
       const warningLines = [];
+      if (view.methods.saveError) {
+        warningLines.push(`<p class="is-warning-line is-error">${ICONS.warning}<span title="${escapeHtml(view.methods.saveError)}">${escapeHtml(view.methods.saveError)}</span></p>`);
+      }
       if (view.methods.issue) {
-        warningLines.push(`<p class="is-warning-line is-error">${ICONS.warning}<span>${escapeHtml(view.methods.issue)}</span></p>`);
+        warningLines.push(`<p class="is-warning-line is-error">${ICONS.warning}<span title="${escapeHtml(view.methods.issue)}">${escapeHtml(view.methods.issue)}</span></p>`);
       }
       for (const warning of view.methods.warnings) {
-        warningLines.push(`<p class="is-warning-line${warning.tone === "error" ? " is-error" : ""}">${ICONS.warning}<span>${escapeHtml(warning.text)}</span></p>`);
+        warningLines.push(`<p class="is-warning-line${warning.tone === "error" ? " is-error" : ""}">${ICONS.warning}<span title="${escapeHtml(warning.text)}">${escapeHtml(warning.text)}</span></p>`);
       }
       for (const error of view.methods.globalErrors) {
         warningLines.push(`<p class="is-warning-line is-error">${ICONS.warning}<span>${escapeHtml(error.text)}</span></p>`);
@@ -1034,7 +1197,7 @@
         <div class="is-foot-left">
           <button type="button" class="is-btn is-btn-secondary" data-is-action="back">← Back</button>
         </div>
-        <span class="is-foot-status">${escapeHtml(view.methods.statusText)}</span>
+        <span class="is-foot-status" title="${escapeHtml(view.methods.statusText)}">${escapeHtml(view.methods.statusText)}</span>
         <div class="is-foot-right">
           <button type="button" class="is-btn is-btn-primary" data-is-action="methods-continue"
             ${view.methods.continueDisabled ? "disabled aria-disabled=\"true\"" : ""}>${escapeHtml(view.methods.continueLabel)}</button>
@@ -1078,7 +1241,7 @@
         <div class="is-foot-left">
           <button type="button" class="is-btn is-btn-secondary" data-is-action="edit">${escapeHtml(view.ready.editLabel)}</button>
         </div>
-        <span class="is-foot-status">${escapeHtml(view.ready.statusText)}</span>
+        <span class="is-foot-status" title="${escapeHtml(view.ready.statusText)}">${escapeHtml(view.ready.statusText)}</span>
         <div class="is-foot-right">
           <button type="button" class="is-btn is-btn-primary" data-is-action="start" ${view.ready.canStart ? "" : "disabled"}>${escapeHtml(view.ready.startLabel)}</button>
         </div>`;
@@ -1399,10 +1562,74 @@
     return true;
   }
 
+  function resolvePadDirection(step, focusArea, direction) {
+    if (step === "ready") return "context";
+    if (focusArea === "body" && direction === "down") return "focus-footer";
+    if (focusArea === "footer" && direction === "up") return "focus-body";
+    return "context";
+  }
+
+  function focusInFooter() {
+    if (!dom) return false;
+    const active = document.activeElement;
+    return !!(active && dom.foot.contains(active));
+  }
+
+  function focusFooterAction() {
+    if (!dom || !activeSession) return false;
+    const active = document.activeElement;
+    if (!focusInFooter()) {
+      const bodyFocus = captureFocusDescriptor() || defaultFocusSelector(activeSession.state);
+      if (bodyFocus) activeSession.lastBodyFocus = bodyFocus;
+    }
+    const primary = dom.foot.querySelector(
+      '[data-is-action="count-continue"]:not([disabled]), [data-is-action="methods-continue"]:not([disabled]), [data-is-action="start"]:not([disabled])'
+    );
+    const target = primary || dom.foot.querySelector("button:not([disabled])");
+    if (!target) return false;
+    try { target.focus({ preventScroll: true }); } catch (_) { try { target.focus(); } catch (__) { /* ignore */ } }
+    return true;
+  }
+
+  function focusBodyFromFooter() {
+    if (!dom || !activeSession) return false;
+    const session = activeSession;
+    const selector = session.lastBodyFocus || defaultFocusSelector(session.state);
+    session.lastBodyFocus = null;
+    if (selector) {
+      try {
+        const target = dom.sheet.querySelector(selector);
+        if (target && !target.disabled && target.getAttribute("aria-disabled") !== "true") {
+          try { target.focus({ preventScroll: true }); } catch (_) { try { target.focus(); } catch (__) { /* ignore */ } }
+          return true;
+        }
+      } catch (_) { /* fall through */ }
+    }
+    focusSheetTarget(defaultFocusSelector(session.state));
+    return true;
+  }
+
   function handleArrow(key, fromPad) {
     if (!activeSession) return false;
     const state = activeSession.state;
-    const dir = (key === "ArrowLeft" || key === "ArrowUp" || key === "up" || key === "left") ? -1 : 1;
+    const isUp = key === "ArrowUp" || key === "up";
+    const isDown = key === "ArrowDown" || key === "down";
+    const isLeft = key === "ArrowLeft" || key === "left";
+    const isRight = key === "ArrowRight" || key === "right";
+    const dir = (isLeft || isUp) ? -1 : 1;
+    if (fromPad && dom) {
+      const active = document.activeElement;
+      const inFooter = !!(active && dom.foot.contains(active));
+      const inBody = !!(active && dom.sheet.contains(active) && !inFooter);
+      const focusArea = inFooter ? "footer" : (inBody ? "body" : "none");
+      const direction = isUp ? "up" : (isDown ? "down" : (isLeft ? "left" : (isRight ? "right" : "")));
+      const move = resolvePadDirection(state.step, focusArea, direction);
+      if (move === "focus-footer") return focusFooterAction();
+      if (move === "focus-body") return focusBodyFromFooter();
+      if (inFooter && state.step !== "ready") {
+        return moveFootFocus(isLeft || isUp ? -1 : 1);
+      }
+    }
     if (state.step === "count") {
       const vm = getViewModel(state);
       const nextCount = clamp(vm.count.value + dir, 1, vm.maxPlayers);
@@ -1415,7 +1642,10 @@
     if (state.step === "ready") {
       if (fromPad) {
         const active = document.activeElement;
-        if (active && dom && dom.foot.contains(active)) return moveFootFocus(dir);
+        if (active && dom && dom.foot.contains(active)) {
+          if (isLeft || isRight) return moveFootFocus(dir);
+          return true;
+        }
         focusSheetTarget(defaultFocusSelector(state));
         return true;
       }
@@ -1614,10 +1844,19 @@
     }
     session.state = next;
     if (next.mode === "settings") {
+      if (next.step !== "done" || next.saveOk === false) {
+        const vm = getViewModel(next);
+        renderSheet({ announce: next.saveError || vm.methods.statusText || "Could not save setup." });
+        return;
+      }
       finishSheet("save", { setup: next.setup, savedOk: next.saveOk });
       return;
     }
-    renderSheet({ announce: `Setup saved. Ready to start ${getViewModel(next).gameTitle}.` });
+    renderSheet({
+      announce: next.saveOk === false
+        ? `Could not save setup; using it for this launch only. Ready to start ${getViewModel(next).gameTitle}.`
+        : `Setup saved. Ready to start ${getViewModel(next).gameTitle}.`,
+    });
   }
 
   function cancelCurrent() {
@@ -1775,6 +2014,9 @@
     const current = {
       a: down(0),
       b: down(1),
+      l1: down(4),
+      r1: down(5),
+      start: down(9),
       up: down(12) || axisY < -0.55,
       down: down(13) || axisY > 0.55,
       left: down(14) || axisX < -0.55,
@@ -1789,6 +2031,9 @@
     const edges = {
       a: pressed("a"),
       b: pressed("b"),
+      l1: pressed("l1"),
+      r1: pressed("r1"),
+      start: pressed("start"),
       up: pressed("up"),
       down: pressed("down"),
       left: pressed("left"),
@@ -1797,6 +2042,15 @@
     padPrev = current;
     if (edges.b) {
       cancelCurrent();
+      return;
+    }
+    if (edges.start) {
+      activatePrimaryAction();
+      return;
+    }
+    if (edges.l1 || edges.r1) {
+      if (focusInFooter()) focusBodyFromFooter();
+      else focusFooterAction();
       return;
     }
     if (edges.a) {
@@ -1813,6 +2067,20 @@
         /* direction not handled in this state */
       }
     }
+  }
+
+  function activatePrimaryAction() {
+    if (!dom || !activeSession) return;
+    const state = activeSession.state;
+    const selector = state.step === "count"
+      ? '[data-is-action="count-continue"]'
+      : (state.step === "methods" ? '[data-is-action="methods-continue"]' : '[data-is-action="start"]');
+    const btn = dom.foot.querySelector(selector);
+    if (btn && !btn.disabled && btn.getAttribute("aria-disabled") !== "true") {
+      btn.click();
+      return;
+    }
+    if (state.step === "methods") announce("Finish every player's input method first.");
   }
 
   function activateFocused() {
@@ -1878,6 +2146,7 @@
       lastFocused,
       inertRecords,
       prev: null,
+      lastBodyFocus: null,
     };
     dom.overlay.hidden = false;
     dom.overlay.classList.remove("is-open");
@@ -1926,6 +2195,7 @@
     editSetup,
     buildConfigForState,
     updateContext,
+    resolvePadDirection,
     getViewModel,
     renderSheetHtml,
     describeSavedSetup,

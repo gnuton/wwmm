@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const core = require('../game-controls-core.cjs');
+const controls = require('../controls.cjs');
 const committed = JSON.parse(readFileSync(new URL('../data/game-controls.json', import.meta.url), 'utf8'));
 
 function test(name, fn) {
@@ -243,6 +244,94 @@ test('gamepad helpers use standard raw indices', () => {
   const sparse = [];
   sparse[1] = pad;
   assert.equal(core.selectGamepad(sparse), pad);
+});
+
+test('buildDisplayModel accepts companion and trackball layout ids', () => {
+  const entry = { id:'sf2ce', buttons:3, players:2, controlTypes:[{type:'joystick',detail:'8-way'}], primaryControl:'joystick', ways:8,
+    labels:['LP','MP','HP'], mappingClass:'fbneo-street-fighter', confidence:'high', labelsSource:'curated' };
+  const comp = core.buildDisplayModel({ game:{id:'sf2ce',title:'SF2CE'}, controlsEntry: entry, presetName:'keyboard-companion-wasd' });
+  assert.deepEqual(comp.actionBindings.map((b) => b.key), ['q','e','r']);
+  assert.equal(comp.movement.input, 'key');
+  assert.deepEqual(comp.movement.directions, { up:'W', left:'A', down:'S', right:'D' });
+  const ijkl = core.buildDisplayModel({ game:{id:'sf2ce',title:'SF2CE'}, controlsEntry: entry, presetName:'keyboard-companion-ijkl' });
+  assert.deepEqual(ijkl.actionBindings.map((b) => b.key), ['q','e','r']);
+  assert.deepEqual(ijkl.movement.directions, { up:'I', left:'J', down:'K', right:'L' });
+  const tb = core.buildDisplayModel({ game:{id:'sf2ce',title:'SF2CE'}, controlsEntry: entry, presetName:'keyboard-trackball' });
+  assert.deepEqual(tb.actionBindings.map((b) => b.key), ['f1','f2','f3']);
+  assert.equal(tb.movement.input, 'pointer');
+});
+
+test('applyLaunchConfigToModel matches actual per-player EJS controls', () => {
+  const entry = { id:'sf2ce', buttons:2, players:2, controlTypes:[{type:'joystick',detail:'8-way'}], primaryControl:'joystick', ways:8,
+    labels:['Fire','Bomb'], mappingClass:'fbneo-generic', confidence:'high', labelsSource:'curated' };
+  const base = core.buildDisplayModel({ game:{id:'sf2ce',title:'SF2CE'}, controlsEntry: entry, presetName:'keyboard-default' });
+  const mkConfig = (method, controlsMap, extra = {}) => ({
+    controls: controlsMap,
+    mappingClass: 'fbneo-generic',
+    playerCount: 1,
+    players: [{ player:1, index:0, method }],
+    assignments: [{ method }],
+    keyboardLayout: 'keyboard-default',
+    setup: { playerCount: 1, players: [{ method }], keyboardLayout: 'keyboard-default' },
+    trackball: { enabled: false },
+    touch: { enabled: false },
+    ...extra,
+  });
+
+  // Gamepad/touch: gameplay keyboard keys are cleared; pad bindings only.
+  const gamepadControls = controls.getControlsForAssignments([{ method:'gamepad' }], { mappingClass:'fbneo-generic', playerCount:1 });
+  const pad = core.applyLaunchConfigToModel(base, mkConfig('gamepad', gamepadControls));
+  assert.deepEqual(pad.actionBindings.map((b) => b.key), ['', '']);
+  assert.deepEqual(pad.actionBindings.map((b) => b.padLabel), ['A', 'B']);
+  assert.equal(pad.movement.input, 'pad');
+  assert.equal(pad.showPad, true);
+  assert.equal(pad.coinStart.coinKey, '5');
+  assert.equal(core.resolveKeyInput(pad, { key:'j', code:'KeyJ' }), null, 'no keyboard gameplay key for gamepad P1');
+  assert.equal(core.resolveKeyInput(pad, { key:'ArrowUp', code:'ArrowUp' }), null, 'no keyboard direction key for gamepad P1');
+
+  const touchControls = controls.getControlsForAssignments([{ method:'touch' }], { mappingClass:'fbneo-generic', playerCount:1 });
+  const touch = core.applyLaunchConfigToModel(base, mkConfig('touch', touchControls, { touch: { enabled: true, label: 'D-pad + 2 buttons' } }));
+  assert.deepEqual(touch.actionBindings.map((b) => b.key), ['', '']);
+  assert.deepEqual(touch.actionBindings.map((b) => b.padLabel), ['A', 'B']);
+  assert.equal(touch.movement.input, 'touch');
+  assert.equal(touch.showPad, true);
+  assert.match(touch.notes.join(' '), /on-screen touch pad/);
+  assert.equal(core.resolveKeyInput(touch, { key:'j', code:'KeyJ' }), null);
+
+  // Keyboard WASD uses actual keys and no pad bindings.
+  const kbControls = controls.getControlsForAssignments([{ method:'keyboard' }], { mappingClass:'fbneo-generic', keyboardLayout:'keyboard-wasd', playerCount:1 });
+  const kb = core.applyLaunchConfigToModel(base, mkConfig('keyboard', kbControls, { keyboardLayout:'keyboard-wasd' }));
+  assert.deepEqual(kb.actionBindings.map((b) => b.key), ['j', 'k']);
+  assert.deepEqual(kb.actionBindings.map((b) => b.padLabel), ['A', 'B']);
+  assert.equal(kb.movement.input, 'key');
+  assert.deepEqual(kb.movement.directions, { up:'W', down:'S', left:'A', right:'D' });
+  assert.equal(kb.showPad, false);
+  assert.equal(core.resolveKeyInput(kb, { key:'w', code:'KeyW' }).direction, 'up');
+  assert.equal(core.resolveKeyInput(kb, { key:'j', code:'KeyJ' }).button.buttonNum, 1);
+
+  // Trackball uses F1-F6 fallback keys and pointer movement, never JKL.
+  const tbControls = controls.getControlsForAssignments([{ method:'trackball' }], { mappingClass:'fbneo-generic', playerCount:1 });
+  const tb = core.applyLaunchConfigToModel(base, mkConfig('trackball', tbControls, { trackball: { enabled: true } }));
+  assert.deepEqual(tb.actionBindings.map((b) => b.key), ['f1', 'f2']);
+  assert.deepEqual(tb.actionBindings.map((b) => b.padLabel), ['A', 'B']);
+  assert.equal(tb.movement.input, 'pointer');
+  assert.deepEqual(tb.movement.keys, []);
+  assert.equal(tb.showPad, false);
+  assert.equal(core.resolveKeyInput(tb, { key:'j', code:'KeyJ' }), null);
+  assert.equal(core.resolveKeyInput(tb, { key:'F1', code:'F1' }).button.buttonNum, 1);
+  assert.match(tb.notes.join(' '), /Launch setup — P1: Mouse \/ trackball/);
+
+  // Mixed setup notes include every player while bindings stay P1-accurate.
+  const mixed = core.applyLaunchConfigToModel(base, Object.assign(mkConfig('keyboard', kbControls, { keyboardLayout:'keyboard-wasd' }), {
+    playerCount: 2,
+    players: [
+      { player:1, index:0, method:'keyboard', layout:'keyboard-wasd' },
+      { player:2, index:1, method:'gamepad' },
+    ],
+    assignments: [{ method:'keyboard' }, { method:'gamepad' }],
+  }));
+  assert.match(mixed.notes.join(' '), /P1: Keyboard \(WASD \+ JKL\) · P2: Controller/);
+  assert.equal(mixed.actionBindings[0].key, 'j');
 });
 
 console.log('ok - game-controls-core tests passed');

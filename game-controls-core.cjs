@@ -26,6 +26,10 @@
     "keyboard-default": ["j","k","l","u","i","o","","","",""],
     "keyboard-wasd":    ["j","k","l","u","i","o","","","",""],
     "keyboard-arrows":  ["z","x","c","a","s","d","","","",""],
+    "keyboard-companion-wasd":   ["q","e","r","v","b","n","","","",""],
+    "keyboard-companion-arrows": ["q","e","r","v","b","n","","","",""],
+    "keyboard-companion-ijkl":   ["q","e","r","u","o","p","","","",""],
+    "keyboard-trackball":        ["f1","f2","f3","f4","f5","f6","","","",""],
   };
 
   const MOVEMENT_BY_PRESET = {
@@ -33,6 +37,10 @@
     "keyboard-default": { label: "Arrow keys", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
     "keyboard-wasd":    { label: "WASD", keys: ["W","A","S","D"], directions: { up: "W", left: "A", down: "S", right: "D" }, input: "key" },
     "keyboard-arrows":  { label: "Arrow keys", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
+    "keyboard-companion-wasd":   { label: "WASD (companion)", keys: ["W","A","S","D"], directions: { up: "W", left: "A", down: "S", right: "D" }, input: "key" },
+    "keyboard-companion-arrows": { label: "Arrow keys (companion)", keys: ["↑","↓","←","→"], directions: { up: "↑", down: "↓", left: "←", right: "→" }, input: "key" },
+    "keyboard-companion-ijkl":   { label: "IJKL (companion)", keys: ["I","J","K","L"], directions: { up: "I", left: "J", down: "K", right: "L" }, input: "key" },
+    "keyboard-trackball":        { label: "Mouse / trackball", keys: [], directions: {}, input: "pointer" },
   };
 
   const ARROW_KEY_VALUES = { "↑": "up arrow", "↓": "down arrow", "←": "left arrow", "→": "right arrow" };
@@ -79,7 +87,9 @@
       actions.set(String(b.key).toLowerCase(), b);
     }
     const directions = new Map();
-    const dirs = (model && model.movement && model.movement.directions) || {};
+    const movement = (model && model.movement) || {};
+    const allowKeyboardDirections = movement.input !== "pad" && movement.input !== "touch" && movement.input !== "pointer";
+    const dirs = allowKeyboardDirections ? (movement.directions || {}) : {};
     for (const name of ["up", "down", "left", "right"]) {
       if (dirs[name]) directions.set(directionEventKey(dirs[name]), name);
     }
@@ -526,6 +536,177 @@
     };
   }
 
+  function launchLayoutLabel(layout) {
+    const map = {
+      "keyboard-default": "Arrows + JKL",
+      "keyboard-wasd": "WASD + JKL",
+      "keyboard-arrows": "Arrows + ZXC",
+      "keyboard-companion-wasd": "WASD + QERVBN",
+      "keyboard-companion-arrows": "Arrows + QERVBN",
+      "keyboard-companion-ijkl": "IJKL + QERUOP",
+      "keyboard-trackball": "Trackball buttons (F1–F6)",
+    };
+    const id = String(layout || "").trim().toLowerCase();
+    return map[id] || map["keyboard-default"];
+  }
+
+  function launchMethodLabel(method) {
+    switch (method) {
+      case "gamepad": return "Controller";
+      case "keyboard": return "Keyboard";
+      case "trackball": return "Mouse / trackball";
+      case "touch": return "Touchscreen";
+      default: return "Unknown";
+    }
+  }
+
+  function padLabelForId(value2) {
+    const id = String(value2 || "").trim();
+    if (!id) return "";
+    if (id === "SELECT") return "Select";
+    if (id === "START") return "Start";
+    for (const pad of PAD_BY_LOGICAL) {
+      if (pad && pad.id === id) return pad.label;
+    }
+    return id;
+  }
+
+  function directionGlyph(value) {
+    const raw = String(value || "").trim().toLowerCase();
+    if (raw === "up arrow") return "↑";
+    if (raw === "down arrow") return "↓";
+    if (raw === "left arrow") return "←";
+    if (raw === "right arrow") return "→";
+    return String(value || "").trim().toUpperCase();
+  }
+
+  /**
+   * Overlay a built launch config's actual P1 EJS_defaultControls onto a base
+   * display model so the How-to-play card and key tester show the exact
+   * keyboard/pad bindings that EmulatorJS will receive.
+   */
+  function applyLaunchConfigToModel(baseModel, launchConfig) {
+    const model = Object.assign({}, baseModel || {});
+    if (!launchConfig || !launchConfig.controls) return model;
+    const controls = launchConfig.controls[0] || {};
+    const launchPlayers = Array.isArray(launchConfig.players) ? launchConfig.players : [];
+    const p1 = launchPlayers[0] || null;
+    const method = (p1 && p1.method)
+      || (Array.isArray(launchConfig.assignments) && launchConfig.assignments[0] && launchConfig.assignments[0].method)
+      || null;
+    const mappingClass = normalizeMappingClass(launchConfig.mappingClass || model.mappingClass);
+    const table = getMappingTable(mappingClass);
+    const count = typeof model.buttons === "number" && model.buttons >= 0 ? Math.min(model.buttons, 10) : 0;
+    const baseBindings = Array.isArray(model.actionBindings) ? model.actionBindings : [];
+    const actionBindings = [];
+    for (let logical = 1; logical <= count; logical += 1) {
+      const base = baseBindings.find((b) => b && b.buttonNum === logical) || { buttonNum: logical, label: `Button ${logical}`, shortLabel: `B${logical}` };
+      const ejsIndex = table[logical - 1];
+      const cell = controls[ejsIndex] || {};
+      const key = cell.value ? String(cell.value).trim() : "";
+      const padId = cell.value2 ? String(cell.value2).trim() : "";
+      const padLabel = padId ? padLabelForId(padId) : "";
+      actionBindings.push(Object.assign({}, base, {
+        ejsIndex,
+        key,
+        padId,
+        padLabel,
+      }));
+    }
+    const sockets = [];
+    for (let i = 1; i <= 6; i += 1) {
+      const b = actionBindings.find((entry) => entry.buttonNum === i) || null;
+      sockets.push({
+        index: i,
+        active: !!b,
+        label: b ? b.label : "",
+        key: b ? b.key : "",
+        padLabel: b ? b.padLabel : "",
+        shortLabel: b ? b.shortLabel : "",
+      });
+    }
+    const baseMove = Object.assign({}, model.movement || {});
+    const rawMove = [4, 5, 6, 7].map((idx) => (controls[idx] && controls[idx].value ? String(controls[idx].value).trim() : ""));
+    const [upVal, downVal, leftVal, rightVal] = rawMove;
+    let movement;
+    let showPad;
+    let inputBadge;
+    if (method === "gamepad" || method === "touch") {
+      const touch = method === "touch";
+      showPad = true;
+      inputBadge = touch ? "touch" : "pad";
+      movement = Object.assign({}, baseMove, {
+        input: inputBadge,
+        keys: [],
+        directions: { up: "↑", down: "↓", left: "←", right: "→" },
+        emptyKeys: touch ? "On-screen pad" : "D-Pad / stick",
+        moveLabel: touch ? "On-screen controls" : "D-Pad / Left Stick",
+      });
+    } else if (method === "trackball") {
+      showPad = false;
+      inputBadge = "pointer";
+      movement = Object.assign({}, baseMove, {
+        input: inputBadge,
+        keys: [],
+        directions: {},
+        emptyKeys: "Mouse / trackball",
+        moveLabel: "Mouse / trackball",
+      });
+    } else {
+      showPad = false;
+      inputBadge = "key";
+      const up = directionGlyph(upVal);
+      const down = directionGlyph(downVal);
+      const left = directionGlyph(leftVal);
+      const right = directionGlyph(rightVal);
+      const singleLetters = [upVal, leftVal, downVal, rightVal].every((v) => /^[a-z]$/i.test(v));
+      const keys = singleLetters
+        ? [up, left, down, right].filter(Boolean)
+        : [up, down, left, right].filter(Boolean);
+      movement = Object.assign({}, baseMove, {
+        input: inputBadge,
+        keys,
+        directions: { up, down, left, right },
+        emptyKeys: "Keyboard",
+      });
+    }
+    const movementKeys = Array.isArray(movement.keys) ? movement.keys : [];
+    const notes = Array.isArray(model.notes) ? model.notes.slice() : [];
+    if (launchPlayers.length > 0) {
+      const bits = launchPlayers.map((p) => {
+        const num = p.player || (typeof p.index === "number" ? p.index + 1 : 1);
+        const pMethod = p.method || "unknown";
+        let text = `P${num}: ${launchMethodLabel(pMethod)}`;
+        if (pMethod === "keyboard") {
+          const layout = p.layout || launchConfig.keyboardLayout || "keyboard-default";
+          text += ` (${launchLayoutLabel(layout)})`;
+        }
+        return text;
+      });
+      const extra = (launchConfig.trackball && launchConfig.trackball.enabled ? " · mouse capture on" : "")
+        + (launchConfig.touch && launchConfig.touch.enabled ? " · on-screen touch pad" : "");
+      if (bits.length > 1 || extra) notes.push(`Launch setup — ${bits.join(" · ")}${extra}.`);
+    }
+    const coinCell = controls[2] || {};
+    const startCell = controls[3] || {};
+    return Object.assign(model, {
+      preset: method || model.preset,
+      launchMethod: method,
+      showPad,
+      actionBindings,
+      sockets,
+      extraBindings: actionBindings.filter((b) => b.buttonNum > 6),
+      extraCount: actionBindings.filter((b) => b.buttonNum > 6).length,
+      movement: Object.assign({}, movement, { keys: movementKeys }),
+      coinStart: {
+        coinKey: coinCell.value ? String(coinCell.value).trim() : "",
+        startKey: startCell.value ? String(startCell.value).trim() : "",
+      },
+      badges: Array.isArray(model.badges) ? model.badges.slice() : [],
+      notes,
+    });
+  }
+
   function shortActionLabel(label, n) {
     const s = String(label || "").trim();
     if (!s) return `B${n}`;
@@ -595,6 +776,9 @@
     buildActionBindings,
     getMovementModel,
     buildDisplayModel,
+    applyLaunchConfigToModel,
+    launchLayoutLabel,
+    launchMethodLabel,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

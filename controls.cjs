@@ -221,12 +221,53 @@
     return Object.assign({ id }, PRESET_META[id]);
   }
 
+  function directLayoutInfo(name) {
+    const raw = String(name || "").trim().toLowerCase();
+    let id = null;
+    if (Object.prototype.hasOwnProperty.call(KEYBOARD_LAYOUT_ALIASES, raw)) id = KEYBOARD_LAYOUT_ALIASES[raw];
+    else if (Object.prototype.hasOwnProperty.call(KEYBOARD_LAYOUT_DEFS, raw)) id = raw;
+    if (!id || !Object.prototype.hasOwnProperty.call(KEYBOARD_LAYOUT_DEFS, id)) return null;
+    return { id, def: KEYBOARD_LAYOUT_DEFS[id], raw };
+  }
+
+  function layoutKeyCode(key) {
+    const value = String(key || "").trim().toLowerCase();
+    if (value === "up arrow") return "ArrowUp";
+    if (value === "down arrow") return "ArrowDown";
+    if (value === "left arrow") return "ArrowLeft";
+    if (value === "right arrow") return "ArrowRight";
+    if (/^[a-z]$/.test(value)) return `Key${value.toUpperCase()}`;
+    if (/^[0-9]$/.test(value)) return `Digit${value}`;
+    if (/^f\d+$/.test(value)) return value.toUpperCase();
+    if (value === "space") return "Space";
+    if (value === "enter") return "Enter";
+    if (value === "tab") return "Tab";
+    return value;
+  }
+
   function getActionKeys(name) {
+    const raw = String(name || "").trim().toLowerCase();
+    if (raw === "gamepad") return KEYS_BY_PRESET.gamepad.slice(0, 6);
+    const info = directLayoutInfo(raw);
+    if (info) return info.def.actions.slice(0, 6);
     const id = normalizePresetName(name);
     return (KEYS_BY_PRESET[id] || KEYS_BY_PRESET.gamepad).slice(0, 6);
   }
 
   function getMovementKeys(name) {
+    const raw = String(name || "").trim().toLowerCase();
+    const info = directLayoutInfo(raw);
+    if (info && (info.id === "keyboard-companion-wasd" || info.id === "keyboard-companion-arrows" || info.id === "keyboard-companion-ijkl" || info.id === "keyboard-trackball")) {
+      const def = info.def;
+      const movement = def.movement || {};
+      if (!Object.keys(movement).length) return [];
+      const arrowLabels = { "up arrow": "↑", "down arrow": "↓", "left arrow": "←", "right arrow": "→" };
+      const order = [4, 6, 5, 7];
+      return order
+        .map((idx) => movement[idx] !== undefined ? movement[idx] : movement[String(idx)])
+        .filter(Boolean)
+        .map((key) => ({ key: String(key), label: arrowLabels[String(key)] || String(key).toUpperCase() }));
+    }
     const id = normalizePresetName(name);
     if (id === "keyboard-wasd") {
       return [
@@ -245,6 +286,26 @@
   }
 
   function getKeyboardVisualMap(name) {
+    const raw = String(name || "").trim().toLowerCase();
+    if (raw === "gamepad") return {};
+    const info = directLayoutInfo(raw);
+    if (info) {
+      const map = {};
+      const def = info.def;
+      const moveLabels = { 4: "Up", 5: "Down", 6: "Left", 7: "Right" };
+      for (const [idx, key] of Object.entries(def.movement || {})) {
+        if (key) map[layoutKeyCode(key)] = moveLabels[idx] || "Move";
+      }
+      (def.actions || []).forEach((key, i) => {
+        if (key) map[layoutKeyCode(key)] = `B${i + 1}`;
+      });
+      map.Digit5 = "Coin";
+      map.Digit1 = "Start";
+      map.F7 = "Quick save";
+      map.F8 = "Quick load";
+      map.F9 = "State slot";
+      return map;
+    }
     const id = normalizePresetName(name);
     if (id === "gamepad") return {};
     const map = {};
