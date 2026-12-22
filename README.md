@@ -31,7 +31,8 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `assets/fonts/` - self-hosted **Anybody Variable** and **JetBrains Mono Variable** Latin subsets with their SIL Open Font License files
 - `assets/arcade-hero.webp`, `assets/arcade-hero-960.webp` - landing-stage arcade photograph (Moo Lens on Pexels; see credits below)
 - `scripts/test-stage-view.mjs` - unit tests for sentence/platform/meta helpers and artwork selection
-- `controls.cjs`, `game-controls-core.cjs`, `game-controls.js` - in-game control presets and MAME how-to-play metadata/card
+- `controls.cjs`, `game-controls-core.cjs`, `game-controls.js` - in-game control presets, per-player EJS control layout generation, and MAME how-to-play metadata/card
+- `input-setup-core.cjs` - pre-game player count/input-method setup data, availability validation, persistence, legacy migration, and launch config builder (no DOM dependencies)
 - `sources.allowlist.json` - small, auditable legal allowlist/config used by build script
 - `scripts/build-catalog.mjs` - validates platforms/allowlist, optionally traces HF metadata, emits `catalog.json` + `catalog.trace.json`
 - `catalog.json` / `catalog.trace.json` - generated catalog metadata (publishable; no ROMs)
