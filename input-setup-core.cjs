@@ -1186,6 +1186,7 @@
           optionKey: MOUSE_TRACKBALL_OPTION_PREFIX + trackballPlayer.player,
           deviceId: TRACKBALL_DEVICE_ID,
           lockMouse: true,
+          cdn: trackballEnabled ? "nightly" : "stable",
           reason: trackballEnabled ? null : (trackballErrors[0] ? trackballErrors[0].message : null),
         }
       : {
@@ -1197,6 +1198,7 @@
           optionKey: null,
           deviceId: null,
           lockMouse: false,
+          cdn: "stable",
           reason: null,
         };
 
