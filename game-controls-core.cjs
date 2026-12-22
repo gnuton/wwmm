@@ -580,6 +580,27 @@
     return String(value || "").trim().toUpperCase();
   }
 
+  function movementNoteSuffix(note) {
+    const match = String(note || "").match(/\s*(\((?:analog recommended|default; unverified)\))\s*$/i);
+    return match ? ` ${match[1]}` : "";
+  }
+
+  function launchMovementLabel(method, layout) {
+    if (method === "gamepad") return "D-Pad / Left Stick";
+    if (method === "touch") return "On-screen controls";
+    if (method === "trackball") return "Mouse / trackball";
+    if (method === "keyboard") {
+      const id = String(layout || "keyboard-default").trim().toLowerCase();
+      if (id === "keyboard-wasd") return "WASD";
+      if (id === "keyboard-companion-wasd") return "WASD (companion)";
+      if (id === "keyboard-companion-arrows") return "Arrow keys (companion)";
+      if (id === "keyboard-companion-ijkl") return "IJKL (companion)";
+      if (id === "keyboard-trackball") return "Mouse / trackball";
+      return "Arrow keys";
+    }
+    return "";
+  }
+
   /**
    * Overlay a built launch config's actual P1 EJS_defaultControls onto a base
    * display model so the How-to-play card and key tester show the exact
@@ -626,6 +647,8 @@
       });
     }
     const baseMove = Object.assign({}, model.movement || {});
+    const p1Layout = (p1 && p1.layout) || launchConfig.keyboardLayout || "keyboard-default";
+    const actualMoveLabel = launchMovementLabel(method, p1Layout);
     const rawMove = [4, 5, 6, 7].map((idx) => (controls[idx] && controls[idx].value ? String(controls[idx].value).trim() : ""));
     const [upVal, downVal, leftVal, rightVal] = rawMove;
     let movement;
@@ -640,7 +663,7 @@
         keys: [],
         directions: { up: "↑", down: "↓", left: "←", right: "→" },
         emptyKeys: touch ? "On-screen pad" : "D-Pad / stick",
-        moveLabel: touch ? "On-screen controls" : "D-Pad / Left Stick",
+        moveLabel: actualMoveLabel || (touch ? "On-screen controls" : "D-Pad / Left Stick"),
       });
     } else if (method === "trackball") {
       showPad = false;
@@ -650,7 +673,7 @@
         keys: [],
         directions: {},
         emptyKeys: "Mouse / trackball",
-        moveLabel: "Mouse / trackball",
+        moveLabel: actualMoveLabel || "Mouse / trackball",
       });
     } else {
       showPad = false;
@@ -668,7 +691,16 @@
         keys,
         directions: { up, down, left, right },
         emptyKeys: "Keyboard",
+        moveLabel: actualMoveLabel || "Keyboard",
       });
+    }
+    if (actualMoveLabel) {
+      const suffix = movementNoteSuffix(baseMove.note);
+      movement.label = baseMove.label || actualMoveLabel;
+      movement.gameLabel = baseMove.label || "";
+      movement.inputLabel = actualMoveLabel;
+      movement.moveLabel = actualMoveLabel;
+      movement.note = actualMoveLabel + suffix;
     }
     const movementKeys = Array.isArray(movement.keys) ? movement.keys : [];
     const notes = Array.isArray(model.notes) ? model.notes.slice() : [];
@@ -777,6 +809,8 @@
     getMovementModel,
     buildDisplayModel,
     applyLaunchConfigToModel,
+    launchMovementLabel,
+    movementNoteSuffix,
     launchLayoutLabel,
     launchMethodLabel,
   };

@@ -893,7 +893,7 @@
       detailText = "On-screen controls matched per game on touch devices; Coin/Start are always available.";
     }
     if (state.mode === "settings" && selectedMethod === "trackball" && !activeIssue) {
-      detailText = "Used for pointer-control games when a mouse/trackpad is present; each launch uses this method.";
+      detailText = "Used for pointer-control games when a mouse/trackpad is present. Other games will ask this player to choose again at launch.";
     }
 
     const missingPlayers = [];
@@ -1562,11 +1562,79 @@
     return true;
   }
 
-  function resolvePadDirection(step, focusArea, direction) {
-    if (step === "ready") return "context";
-    if (focusArea === "body" && direction === "down") return "focus-footer";
-    if (focusArea === "footer" && direction === "up") return "focus-body";
+  function resolvePadDirection(step, focusGroup, direction, options) {
+    const opts = options && typeof options === "object" ? options : {};
+    const hasLayout = !!opts.hasLayout;
+    if (step === "count") {
+      const group = focusGroup === "footer" ? "footer" : "body";
+      if (group === "body" && direction === "down") return "focus-footer";
+      if (group === "footer" && direction === "up") return "focus-body";
+      return "context";
+    }
+    if (step === "methods") {
+      if (direction === "left" || direction === "right") return "context";
+      const group = ["rail", "methods", "layout", "footer"].includes(focusGroup) ? focusGroup : "methods";
+      if (direction === "up") {
+        if (group === "footer") return hasLayout ? "focus-layout" : "focus-methods";
+        if (group === "layout") return "focus-methods";
+        if (group === "methods") return "focus-rail";
+        return "context";
+      }
+      if (direction === "down") {
+        if (group === "rail") return "focus-methods";
+        if (group === "methods") return hasLayout ? "focus-layout" : "focus-footer";
+        if (group === "layout") return "focus-footer";
+        return "context";
+      }
+    }
     return "context";
+  }
+
+  function focusSheetElement(el) {
+    if (!el) return false;
+    try { el.focus({ preventScroll: true }); } catch (_) { try { el.focus(); } catch (__) { return false; } }
+    return true;
+  }
+
+  function getFocusGroup(active) {
+    if (!dom || !active) return "none";
+    if (dom.foot.contains(active)) return "footer";
+    if (active.closest && active.closest(".is-player-rail")) return "rail";
+    if (active.closest && active.closest(".is-method-grid")) return "methods";
+    if (active.closest && active.closest(".is-layout-options")) return "layout";
+    if (active.closest && active.closest(".is-count-grid")) return "counts";
+    if (dom.body && dom.body.contains(active)) return "body";
+    return "none";
+  }
+
+  function focusGroupTarget(group, state) {
+    if (!dom || !activeSession) return false;
+    const current = state || activeSession.state;
+    if (group === "footer") return focusFooterAction();
+    if (group === "body") {
+      focusSheetTarget(defaultFocusSelector(current));
+      return true;
+    }
+    if (group === "rail") {
+      const tab = dom.sheet.querySelector(`#is-player-tab-${current.activePlayer}`) || dom.sheet.querySelector(".is-player-tab.is-active");
+      return focusSheetElement(tab);
+    }
+    if (group === "methods") {
+      const target = dom.sheet.querySelector(".is-method.is-selected:not([disabled])")
+        || dom.sheet.querySelector(".is-method:not([disabled])");
+      if (target) return focusSheetElement(target);
+      focusSheetTarget(defaultFocusSelector(current));
+      return true;
+    }
+    if (group === "layout") {
+      const vm = getViewModel(current);
+      if (!vm.methods.layout.show) return false;
+      const value = vm.methods.layout.value;
+      const target = dom.sheet.querySelector(`[data-is-action="layout"][data-layout="${value}"]:not([disabled])`)
+        || dom.sheet.querySelector('[data-is-action="layout"]:not([disabled])');
+      return focusSheetElement(target);
+    }
+    return false;
   }
 
   function focusInFooter() {
@@ -1619,16 +1687,20 @@
     const dir = (isLeft || isUp) ? -1 : 1;
     if (fromPad && dom) {
       const active = document.activeElement;
-      const inFooter = !!(active && dom.foot.contains(active));
-      const inBody = !!(active && dom.sheet.contains(active) && !inFooter);
-      const focusArea = inFooter ? "footer" : (inBody ? "body" : "none");
+      const group = getFocusGroup(active);
       const direction = isUp ? "up" : (isDown ? "down" : (isLeft ? "left" : (isRight ? "right" : "")));
-      const move = resolvePadDirection(state.step, focusArea, direction);
+      const hasLayout = state.step === "methods" && !!getViewModel(state).methods.layout.show;
+      const move = resolvePadDirection(state.step, group, direction, { hasLayout });
       if (move === "focus-footer") return focusFooterAction();
       if (move === "focus-body") return focusBodyFromFooter();
-      if (inFooter && state.step !== "ready") {
-        return moveFootFocus(isLeft || isUp ? -1 : 1);
+      if (move === "focus-layout") return focusGroupTarget("layout", state);
+      if (move === "focus-methods") return focusGroupTarget("methods", state);
+      if (move === "focus-rail") return focusGroupTarget("rail", state);
+      if (group === "footer" && state.step !== "ready") {
+        if (isLeft || isRight) return moveFootFocus(dir);
+        return true;
       }
+      if (state.step === "methods" && group === "rail" && isUp) return true;
     }
     if (state.step === "count") {
       const vm = getViewModel(state);
@@ -2088,6 +2160,29 @@
     const active = document.activeElement;
     if (active && dom.sheet.contains(active) && typeof active.click === "function"
       && !active.disabled && active.getAttribute("aria-disabled") !== "true") {
+      const tab = active.closest ? active.closest('[data-is-action="player"]') : null;
+      if (tab) {
+        const state = activeSession.state;
+        const index = Number(tab.dataset.player);
+        if (Number.isFinite(index) && state.activePlayer !== index) {
+          activeSession.state = selectPlayer(state, index);
+          renderSheet();
+        } else {
+          focusGroupTarget("methods", state);
+        }
+        return;
+      }
+      const methodBtn = active.closest ? active.closest('[data-is-action="method"]') : null;
+      if (methodBtn) {
+        const state = activeSession.state;
+        const selected = methodBtn.getAttribute("aria-checked") === "true";
+        if (selected && methodBtn.dataset.method === "keyboard") {
+          const vm = getViewModel(state);
+          if (vm.methods.layout.show && focusGroupTarget("layout", state)) return;
+        }
+        active.click();
+        return;
+      }
       active.click();
       return;
     }

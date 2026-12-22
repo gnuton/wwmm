@@ -714,15 +714,34 @@ test('touch option requires a usable preset with settings in setup UI', () => {
   assert.equal(ui.getViewModel(usable).methods.options.find((o) => o.id === 'touch').disabled, false);
 });
 
-test('pad focus routing helper defines body/footer navigation per step', () => {
+test('pad focus routing helper covers rail, methods, layout, footer and count groups', () => {
+  assert.equal(ui.resolvePadDirection('count', 'counts', 'down'), 'focus-footer');
   assert.equal(ui.resolvePadDirection('count', 'body', 'down'), 'focus-footer');
   assert.equal(ui.resolvePadDirection('count', 'footer', 'up'), 'focus-body');
-  assert.equal(ui.resolvePadDirection('count', 'body', 'left'), 'context');
-  assert.equal(ui.resolvePadDirection('methods', 'body', 'down'), 'focus-footer');
-  assert.equal(ui.resolvePadDirection('methods', 'footer', 'up'), 'focus-body');
+  assert.equal(ui.resolvePadDirection('count', 'counts', 'left'), 'context');
+  assert.equal(ui.resolvePadDirection('methods', 'rail', 'down'), 'focus-methods');
+  assert.equal(ui.resolvePadDirection('methods', 'rail', 'up'), 'context');
+  assert.equal(ui.resolvePadDirection('methods', 'rail', 'left'), 'context');
+  assert.equal(ui.resolvePadDirection('methods', 'methods', 'up'), 'focus-rail');
+  assert.equal(ui.resolvePadDirection('methods', 'methods', 'down', { hasLayout: true }), 'focus-layout');
+  assert.equal(ui.resolvePadDirection('methods', 'methods', 'down', { hasLayout: false }), 'focus-footer');
+  assert.equal(ui.resolvePadDirection('methods', 'layout', 'up'), 'focus-methods');
+  assert.equal(ui.resolvePadDirection('methods', 'layout', 'down'), 'focus-footer');
+  assert.equal(ui.resolvePadDirection('methods', 'footer', 'up', { hasLayout: true }), 'focus-layout');
+  assert.equal(ui.resolvePadDirection('methods', 'footer', 'up', { hasLayout: false }), 'focus-methods');
   assert.equal(ui.resolvePadDirection('methods', 'footer', 'left'), 'context');
   assert.equal(ui.resolvePadDirection('ready', 'footer', 'up'), 'context');
   assert.equal(ui.resolvePadDirection('ready', 'footer', 'left'), 'context');
+});
+
+test('settings trackball copy mentions non-pointer games ask again', () => {
+  let state = ui.countContinue(ui.createSession({ mode: 'settings', storage: memoryStorage(), context: settingsContext() }));
+  state = ui.chooseMethod(state, 'trackball');
+  const vm = ui.getViewModel(state);
+  assert.equal(vm.methods.selectedMethod, 'trackball');
+  assert.match(vm.methods.detail.text, /pointer-control games/i);
+  assert.match(vm.methods.detail.text, /other games.*choose again/i);
+  assert.ok(!/each launch uses this method/i.test(vm.methods.detail.text));
 });
 
 test('saved companion layout descriptions and preview ids are not downgraded', () => {
@@ -832,6 +851,11 @@ test('static integration: markup, script order, no-scroll CSS, legacy path remov
   assert.match(setupCss, /\.is-foot\s*\{[^}]*display:\s*flex/);
   assert.doesNotMatch(setupCss, /\.is-foot\s*\{[^}]*minmax\(0,\s*auto\)/);
   assert.match(setupCss, /grid-template-rows:\s*minmax\(0,\s*1fr\)/);
+  assert.match(setupCss, /\.is-ready-grid\s*\{[^}]*flex:\s*0 0 auto/);
+  assert.match(setupCss, /\.is-ready-card-head\s*\{[^}]*flex:\s*0 0 auto/);
+  assert.match(setupCss, /\.is-ready-detail\s*\{[^}]*flex:\s*0 0 auto/);
+  assert.match(setupCss, /height:\s*clamp\(196px,\s*34vh,\s*214px\)/);
+  assert.match(setupCss, /\.is-ready-notes\s*\{\s*max-height:\s*50px/);
 
   assert.ok(!/readStoredPreset|writeStoredPreset|controlPreset|mouseTrackball|getTrackballPreference|setTrackballPreference|showControlsCard\(["']preflight["']\)/.test(playerSource));
   assert.match(playerSource, /captureLauncherReturnFocus/);
@@ -851,7 +875,7 @@ test('static integration: markup, script order, no-scroll CSS, legacy path remov
   assert.match(appSource, /requestAnimationFrame\(renderPad\)/);
   assert.doesNotMatch(indexSource, /gc-dock-start-btn/);
   assert.doesNotMatch(indexSource, /gc-start-btn/);
-  assert.match(swSource, /arcade-launcher-v19/);
+  assert.match(swSource, /arcade-launcher-v20/);
 });
 
 console.log('input-setup-ui tests passed');

@@ -285,6 +285,9 @@ test('applyLaunchConfigToModel matches actual per-player EJS controls', () => {
   assert.deepEqual(pad.actionBindings.map((b) => b.padLabel), ['A', 'B']);
   assert.equal(pad.movement.input, 'pad');
   assert.equal(pad.showPad, true);
+  assert.equal(pad.movement.note, 'D-Pad / Left Stick');
+  assert.equal(pad.movement.inputLabel, 'D-Pad / Left Stick');
+  assert.equal(pad.movement.label, '8-way joystick');
   assert.equal(pad.coinStart.coinKey, '5');
   assert.equal(core.resolveKeyInput(pad, { key:'j', code:'KeyJ' }), null, 'no keyboard gameplay key for gamepad P1');
   assert.equal(core.resolveKeyInput(pad, { key:'ArrowUp', code:'ArrowUp' }), null, 'no keyboard direction key for gamepad P1');
@@ -294,6 +297,7 @@ test('applyLaunchConfigToModel matches actual per-player EJS controls', () => {
   assert.deepEqual(touch.actionBindings.map((b) => b.key), ['', '']);
   assert.deepEqual(touch.actionBindings.map((b) => b.padLabel), ['A', 'B']);
   assert.equal(touch.movement.input, 'touch');
+  assert.equal(touch.movement.note, 'On-screen controls');
   assert.equal(touch.showPad, true);
   assert.match(touch.notes.join(' '), /on-screen touch pad/);
   assert.equal(core.resolveKeyInput(touch, { key:'j', code:'KeyJ' }), null);
@@ -304,6 +308,8 @@ test('applyLaunchConfigToModel matches actual per-player EJS controls', () => {
   assert.deepEqual(kb.actionBindings.map((b) => b.key), ['j', 'k']);
   assert.deepEqual(kb.actionBindings.map((b) => b.padLabel), ['A', 'B']);
   assert.equal(kb.movement.input, 'key');
+  assert.equal(kb.movement.note, 'WASD');
+  assert.equal(kb.movement.inputLabel, 'WASD');
   assert.deepEqual(kb.movement.directions, { up:'W', down:'S', left:'A', right:'D' });
   assert.equal(kb.showPad, false);
   assert.equal(core.resolveKeyInput(kb, { key:'w', code:'KeyW' }).direction, 'up');
@@ -315,6 +321,7 @@ test('applyLaunchConfigToModel matches actual per-player EJS controls', () => {
   assert.deepEqual(tb.actionBindings.map((b) => b.key), ['f1', 'f2']);
   assert.deepEqual(tb.actionBindings.map((b) => b.padLabel), ['A', 'B']);
   assert.equal(tb.movement.input, 'pointer');
+  assert.equal(tb.movement.note, 'Mouse / trackball');
   assert.deepEqual(tb.movement.keys, []);
   assert.equal(tb.showPad, false);
   assert.equal(core.resolveKeyInput(tb, { key:'j', code:'KeyJ' }), null);
@@ -332,6 +339,64 @@ test('applyLaunchConfigToModel matches actual per-player EJS controls', () => {
   }));
   assert.match(mixed.notes.join(' '), /P1: Keyboard \(WASD \+ JKL\) · P2: Controller/);
   assert.equal(mixed.actionBindings[0].key, 'j');
+});
+
+test('launch config movement copy follows actual method and layout (failed-save mismatches too)', () => {
+  const joystickEntry = { id:'1944', buttons:2, players:2, controlTypes:[{type:'joystick',detail:'8-way'}], primaryControl:'joystick', ways:8,
+    labels:['Fire','Bomb'], mappingClass:'fbneo-generic', confidence:'high', labelsSource:'curated' };
+  const baseGamepad = core.buildDisplayModel({ game:{id:'1944',title:'1944'}, controlsEntry: joystickEntry, presetName:'gamepad' });
+  assert.equal(baseGamepad.movement.note, 'D-Pad / Left Stick');
+  const mkConfig = (method, controlsMap, extra = {}) => Object.assign({
+    controls: controlsMap,
+    mappingClass: 'fbneo-generic',
+    playerCount: 1,
+    players: [{ player:1, index:0, method }],
+    assignments: [{ method }],
+    keyboardLayout: 'keyboard-default',
+    setup: { playerCount: 1, players: [{ method }], keyboardLayout: 'keyboard-default' },
+    trackball: { enabled: false },
+    touch: { enabled: false },
+  }, extra);
+
+  // Blocked-save keyboard WASD on a card base built from stale gamepad preset.
+  const wasdControls = controls.getControlsForAssignments([{ method:'keyboard' }], { mappingClass:'fbneo-generic', keyboardLayout:'keyboard-wasd', playerCount:1 });
+  const wasd = core.applyLaunchConfigToModel(baseGamepad, mkConfig('keyboard', wasdControls, { keyboardLayout:'keyboard-wasd' }));
+  assert.equal(wasd.movement.note, 'WASD');
+  assert.equal(wasd.movement.inputLabel, 'WASD');
+  assert.match(wasd.movement.label, /joystick/i);
+  assert.ok(!/D-Pad|Left Stick|Arrow keys/.test(wasd.movement.note));
+
+  // Keyboard arrows and companion labels.
+  const arrowsControls = controls.getControlsForAssignments([{ method:'keyboard' }], { mappingClass:'fbneo-generic', keyboardLayout:'keyboard-default', playerCount:1 });
+  const arrows = core.applyLaunchConfigToModel(baseGamepad, mkConfig('keyboard', arrowsControls, { keyboardLayout:'keyboard-default' }));
+  assert.equal(arrows.movement.note, 'Arrow keys');
+  assert.equal(core.launchMovementLabel('keyboard', 'keyboard-companion-wasd'), 'WASD (companion)');
+  assert.equal(core.launchMovementLabel('keyboard', 'keyboard-companion-arrows'), 'Arrow keys (companion)');
+  assert.equal(core.launchMovementLabel('keyboard', 'keyboard-companion-ijkl'), 'IJKL (companion)');
+
+  // Blocked-save gamepad on a card base built from stale keyboard preset.
+  const baseKeyboard = core.buildDisplayModel({ game:{id:'1944',title:'1944'}, controlsEntry: joystickEntry, presetName:'keyboard-wasd' });
+  assert.equal(baseKeyboard.movement.note, 'WASD');
+  const padControls = controls.getControlsForAssignments([{ method:'gamepad' }], { mappingClass:'fbneo-generic', playerCount:1 });
+  const stalePad = core.applyLaunchConfigToModel(baseKeyboard, mkConfig('gamepad', padControls));
+  assert.equal(stalePad.movement.note, 'D-Pad / Left Stick');
+  assert.ok(!/WASD|Arrow keys/.test(stalePad.movement.note));
+
+  // Trackball on a dial/paddle/pedal-style base must show pointer movement copy.
+  const dialEntry = { id:'dialgame', buttons:2, players:2, controlTypes:[{type:'dial',detail:''}], primaryControl:'dial', ways:null,
+    labels:['Fire','Bomb'], mappingClass:'fbneo-generic', confidence:'high', labelsSource:'curated' };
+  const baseDial = core.buildDisplayModel({ game:{id:'dialgame',title:'Dial Game'}, controlsEntry: dialEntry, presetName:'gamepad' });
+  assert.equal(baseDial.movement.label, 'Dial / spinner');
+  assert.equal(baseDial.movement.note, 'D-Pad / Left Stick (analog recommended)');
+  const tbControls = controls.getControlsForAssignments([{ method:'trackball' }], { mappingClass:'fbneo-generic', playerCount:1 });
+  const dialTb = core.applyLaunchConfigToModel(baseDial, mkConfig('trackball', tbControls, { trackball: { enabled: true } }));
+  assert.equal(dialTb.movement.note, 'Mouse / trackball (analog recommended)');
+  assert.equal(dialTb.movement.inputLabel, 'Mouse / trackball');
+  assert.ok(!/D-Pad|Left Stick/i.test(dialTb.movement.note));
+  const touchControls = controls.getControlsForAssignments([{ method:'touch' }], { mappingClass:'fbneo-generic', playerCount:1 });
+  const dialTouch = core.applyLaunchConfigToModel(baseDial, mkConfig('touch', touchControls, { touch: { enabled: true } }));
+  assert.equal(dialTouch.movement.note, 'On-screen controls (analog recommended)');
+  assert.ok(!/D-Pad|Left Stick/i.test(dialTouch.movement.note));
 });
 
 console.log('ok - game-controls-core tests passed');
