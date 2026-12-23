@@ -810,10 +810,10 @@ await (async () => {
   env.advance(10);
   env.pointer(active, "pointermove", 100, 200);
   assert.equal(active.style.transform, "translate3d(0.00px, -14.00px, 0) scale(0.8400)");
-  assert.equal(active.style.opacity, "0.8625");
+  assert.equal(active.style.opacity, "0.875");
   assert.equal(nearestNext(env).style.transform, "translate3d(0.00px, -14.00px, 0) scale(1.4444)");
-  assert.equal(nearestNext(env).style.opacity, "0.5875");
-  assert.equal(nearestPrev(env).style.opacity, "0.3375");
+  assert.equal(nearestNext(env).style.opacity, "0.625");
+  assert.equal(nearestPrev(env).style.opacity, "0.375");
   assert.equal(env.wheel.getAttribute("aria-busy"), "true");
   assert.ok(env.stage.classList.contains("is-dragging"));
   env.animations.length = 0;
@@ -824,7 +824,7 @@ await (async () => {
   assert.ok(activeAnim, "commit animates the new active value");
   assert.ok(activeAnim.frames[0].transform.includes("42.00px"), "handoff starts from scrub progress");
   assert.ok(activeAnim.frames[0].transform.includes("scale(0.5200)"));
-  assert.equal(activeAnim.frames[0].opacity, "0.5875");
+  assert.equal(activeAnim.frames[0].opacity, "0.625");
   assert.ok(activeAnim.frames[1].transform.includes("scale(1)"));
   await env.finishAnimations();
   assert.equal(env.wheel.getAttribute("aria-busy"), "false");

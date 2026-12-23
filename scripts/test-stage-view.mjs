@@ -224,6 +224,12 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.doesNotMatch(indexSource, /id="stage-rail"/, "old rail markup removed");
   assert.match(stylesSource, /\.wheel-side-item|\.wheel-neighbor\.is-distance-10/, "distance styling exists up to ten neighbours");
   assert.match(stylesSource, /\.wheel-side\s*\{[^}]*overflow:\s*hidden/, "side lists clip scrolling tracks");
+  assert.match(indexSource, /class="stage-aside"/, "desktop aside wrapper exists");
+  assert.match(indexSource, /class="stage-details"/, "game info/actions are grouped under the visual");
+  assert.match(stylesSource, /\.stage-details\s*\{[^}]*flex-direction:\s*column/, "details stack under the visual on desktop");
+  assert.match(stylesSource, /\.stage-details \.stage-meta\s*\{[^}]*margin-top:\s*0/, "meta sits under the picture");
+  assert.match(stylesSource, /\.sentence-token\.is-active\s*\{[^}]*animation:\s*none/, "active token CSS animation does not fight wheel motion");
+  assert.doesNotMatch(stylesSource, /\.wheel-neighbor\s*\{[^}]*transition:[^}]*opacity/, "neighbour opacity is not transitioned during scrub");
 }
 
 console.log("stage-view tests passed");

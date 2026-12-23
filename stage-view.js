@@ -38,7 +38,7 @@
     wheelMs: 260,
     wheelTravelPx: 56,
     wheelNeighborScale: 0.36,
-    wheelNeighborOpacity: 0.45,
+    wheelNeighborOpacity: 0.5,
   });
 
   const TITLE_SHORT_MAX = 16;
