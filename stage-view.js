@@ -1723,7 +1723,76 @@
         try { element.style.opacity = ""; } catch (error) { /* ignore */ }
         try { element.style.zIndex = ""; } catch (error) { /* ignore */ }
         try { element.style.transformOrigin = ""; } catch (error) { /* ignore */ }
+        try { element.style.clipPath = ""; } catch (error) { /* ignore */ }
+        try { element.style.webkitClipPath = ""; } catch (error) { /* ignore */ }
       }
+    }
+
+    function computedTextMetrics(element) {
+      if (!element) return null;
+      try {
+        if (win && typeof win.getComputedStyle === "function") {
+          const computed = win.getComputedStyle(element);
+          if (computed) {
+            const fontSize = parseFloat(computed.fontSize);
+            let lineHeight = parseFloat(computed.lineHeight);
+            if (!(lineHeight > 0) && fontSize > 0) lineHeight = fontSize * 0.86;
+            return {
+              fontSize: fontSize > 0 ? fontSize : 0,
+              lineHeight: lineHeight > 0 ? lineHeight : 0,
+            };
+          }
+        }
+      } catch (error) { /* ignore */ }
+      try {
+        if (element.style) {
+          const fontSize = parseFloat(element.style.fontSize);
+          let lineHeight = parseFloat(element.style.lineHeight);
+          if (lineHeight > 0 && lineHeight <= 2 && fontSize > 0) lineHeight *= fontSize;
+          return {
+            fontSize: fontSize > 0 ? fontSize : 0,
+            lineHeight: lineHeight > 0 ? lineHeight : 0,
+          };
+        }
+      } catch (error) { /* ignore */ }
+      return null;
+    }
+
+    function wheelLineInfo(element, rect) {
+      const box = rect || elementRectInfo(element);
+      const metrics = computedTextMetrics(element);
+      const fontSize = metrics && metrics.fontSize > 0 ? metrics.fontSize : 0;
+      let lineHeight = metrics && metrics.lineHeight > 0 ? metrics.lineHeight : 0;
+      if (!lineHeight && fontSize > 0) lineHeight = fontSize * 0.86;
+      let layoutHeight = box && box.height > 0 ? box.height : 0;
+      try {
+        const offset = element ? Number(element.offsetHeight) : 0;
+        if (Number.isFinite(offset) && offset > 0) layoutHeight = offset;
+      } catch (error) { /* ignore */ }
+      if (!(layoutHeight > 0)) {
+        return { lines: 1, height: 0, singleLineHeight: 0, fontSize, lineHeight };
+      }
+      let lines = 1;
+      if (lineHeight > 0 && layoutHeight > lineHeight * 1.35) {
+        lines = Math.max(1, Math.round(layoutHeight / lineHeight));
+      }
+      return {
+        lines,
+        height: layoutHeight,
+        singleLineHeight: layoutHeight / lines,
+        fontSize,
+        lineHeight,
+      };
+    }
+
+    function freezeWheelTextMetrics(element, metrics) {
+      if (!element || !element.style || !metrics) return;
+      try {
+        if (metrics.fontSize > 0) element.style.fontSize = `${metrics.fontSize}px`;
+      } catch (error) { /* ignore */ }
+      try {
+        if (metrics.lineHeight > 0) element.style.lineHeight = `${metrics.lineHeight}px`;
+      } catch (error) { /* ignore */ }
     }
 
     function wheelSideTracks() {
@@ -1766,11 +1835,24 @@
       const incomingInfo = elementRectInfo(incomingEl);
       const outgoingInfo = elementRectInfo(outgoingEl);
       const travel = MOTION.wheelTravelPx;
+      const activeShrink = active && outgoingEl ? wheelTransitionScale(active, outgoingEl) : scale;
+      const incomingBase = active && incomingEl ? wheelTransitionScale(active, incomingEl) : scale;
+      const activeLines = active && activeInfo ? wheelLineInfo(active, activeInfo) : null;
+      const activeLineCount = activeLines && activeLines.lines > 1 ? activeLines.lines : 1;
       let activeDx = 0;
       let activeDy = dir > 0 ? -travel : travel;
       if (activeInfo && outgoingInfo) {
         activeDx = outgoingInfo.left - activeInfo.left;
         activeDy = outgoingInfo.cy - activeInfo.cy;
+      }
+      if (activeLineCount > 1 && activeInfo && activeLines) {
+        const topLineOffset = -(activeLines.height - activeLines.singleLineHeight) / 2;
+        activeDy -= topLineOffset * activeShrink;
+      }
+      let activeClip = "";
+      if (activeLineCount > 1) {
+        const collapsed = ((1 - 1 / activeLineCount) * 100) * abs;
+        activeClip = `inset(0px 0px ${collapsed.toFixed(2)}% 0px)`;
       }
       let incomingDx = 0;
       let incomingDy = dir > 0 ? -travel : travel;
@@ -1778,8 +1860,6 @@
         incomingDx = activeInfo.left - incomingInfo.left;
         incomingDy = activeInfo.cy - incomingInfo.cy;
       }
-      const activeShrink = active && outgoingEl ? wheelTransitionScale(active, outgoingEl) : scale;
-      const incomingBase = active && incomingEl ? wheelTransitionScale(active, incomingEl) : scale;
       const activeScale = 1 - (1 - activeShrink) * abs;
       const incomingScale = 1 + (1 / Math.max(incomingBase, 0.05) - 1) * abs;
       return {
@@ -1788,6 +1868,7 @@
         active,
         incomingEl,
         outgoingEl,
+        activeClip,
         activeTransform: `translate3d(${(activeDx * abs).toFixed(2)}px, ${(activeDy * abs).toFixed(2)}px, 0) scale(${activeScale.toFixed(4)})`,
         activeOpacity: String(clampNumber(1 - (1 - neighborOpacity) * abs, 0, 1)),
         incomingTransform: `translate3d(${(incomingDx * abs).toFixed(2)}px, ${(incomingDy * abs).toFixed(2)}px, 0) scale(${incomingScale.toFixed(4)})`,
@@ -1807,6 +1888,10 @@
         try { state.active.style.opacity = state.activeOpacity; } catch (error) { /* ignore */ }
         try { state.active.style.zIndex = "1"; } catch (error) { /* ignore */ }
         try { state.active.style.transformOrigin = "left center"; } catch (error) { /* ignore */ }
+        if (state.activeClip) {
+          try { state.active.style.clipPath = state.activeClip; } catch (error) { /* ignore */ }
+          try { state.active.style.webkitClipPath = state.activeClip; } catch (error) { /* ignore */ }
+        }
       }
       setInlineTransform(state.incomingEl, state.incomingTransform);
       if (state.incomingEl && state.incomingEl.style) {
@@ -1839,7 +1924,7 @@
         }
       }
       const targets = [
-        { el: state.active, transform: state.activeTransform, opacity: state.activeOpacity },
+        { el: state.active, transform: state.activeTransform, opacity: state.activeOpacity, clipPath: state.activeClip || "" },
         { el: state.incomingEl, transform: state.incomingTransform, opacity: state.incomingOpacity },
         { el: state.outgoingEl, transform: "translate3d(0, 0, 0) scale(1)", opacity: String(MOTION.wheelNeighborOpacity) },
       ];
@@ -1852,12 +1937,15 @@
       remaining = activeTargets.length;
       for (const target of activeTargets) {
         const restOpacity = target.el === state.active ? "1" : String(MOTION.wheelNeighborOpacity);
+        const fromFrame = { transform: target.transform, opacity: target.opacity };
+        const toFrame = { transform: "translate3d(0, 0, 0) scale(1)", opacity: restOpacity };
+        if (target.clipPath) {
+          fromFrame.clipPath = target.clipPath;
+          toFrame.clipPath = "inset(0px 0px 0px 0px)";
+        }
         const handle = runAnimation(
           target.el,
-          [
-            { transform: target.transform, opacity: target.opacity },
-            { transform: "translate3d(0, 0, 0) scale(1)", opacity: restOpacity },
-          ],
+          [fromFrame, toFrame],
           { duration, easing: MOTION.easeOut },
           partDone,
         );
@@ -1870,13 +1958,20 @@
       const active = activeValueElement();
       const prevEl = nearestWheelPrev();
       const nextEl = nearestWheelNext();
+      const activeRect = elementRectInfo(active);
+      const prevRect = elementRectInfo(prevEl);
+      const nextRect = elementRectInfo(nextEl);
       return {
         activeEl: active,
-        activeRect: elementRectInfo(active),
+        activeRect,
+        activeMetrics: computedTextMetrics(active),
+        activeLines: wheelLineInfo(active, activeRect),
         prevEl,
         nextEl,
-        prevRect: elementRectInfo(prevEl),
-        nextRect: elementRectInfo(nextEl),
+        prevRect,
+        nextRect,
+        prevMetrics: computedTextMetrics(prevEl),
+        nextMetrics: computedTextMetrics(nextEl),
         height: measureHeight(wheelEl),
       };
     }
@@ -1922,18 +2017,34 @@
       const travel = MOTION.wheelTravelPx;
       const landingEl = direction > 0 ? nearestWheelPrev() : nearestWheelNext();
       const oldNeighborEl = direction > 0 ? before.nextEl : before.prevEl;
+      const oldNeighborMetrics = direction > 0 ? before.nextMetrics : before.prevMetrics;
       const oldActiveRect = before.activeRect;
       const oldNeighborRect = direction > 0 ? before.nextRect : before.prevRect;
       const newActiveRect = elementRectInfo(newActive);
       const landingRect = elementRectInfo(landingEl);
+      const oldActiveInfo = before.activeLines || wheelLineInfo(oldActive, oldActiveRect);
+      const newActiveInfo = wheelLineInfo(newActive, newActiveRect);
+      const oldMultiLine = oldActiveInfo.lines > 1;
+      const newMultiLine = newActiveInfo.lines > 1;
       const ghostScale = wheelTransitionScale(oldActive, landingEl);
       const activeBaseScale = wheelTransitionScale(newActive, oldNeighborEl);
+      let incomingScrubBase = MOTION.wheelNeighborScale;
+      const oldActiveFontSize = before.activeMetrics && before.activeMetrics.fontSize;
+      if (oldActiveFontSize > 0 && oldNeighborMetrics && oldNeighborMetrics.fontSize > 0) {
+        incomingScrubBase = clampNumber(oldNeighborMetrics.fontSize / oldActiveFontSize, 0.10, 0.95);
+      } else if (oldActive && oldNeighborEl) {
+        incomingScrubBase = wheelTransitionScale(oldActive, oldNeighborEl);
+      }
 
       let ghostDx = 0;
       let ghostDy = direction > 0 ? -travel : travel;
       if (oldActiveRect && landingRect) {
         ghostDx = landingRect.left - oldActiveRect.left;
         ghostDy = landingRect.cy - oldActiveRect.cy;
+      }
+      if (oldMultiLine && oldActiveRect) {
+        const topLineOffset = -(oldActiveRect.height - oldActiveInfo.singleLineHeight) / 2;
+        ghostDy -= topLineOffset * ghostScale;
       }
       let activeStartDx = 0;
       let activeStartDy = direction > 0 ? travel : -travel;
@@ -1951,6 +2062,10 @@
       const startDx = activeStartDx * (1 - handoffT);
       const startDy = activeStartDy * (1 - handoffT);
       const startOpacity = neighborOpacity + (1 - neighborOpacity) * handoffT;
+      const ghostStartDx = ghostDx * handoffT;
+      const ghostStartDy = ghostDy * handoffT;
+      const ghostStartScale = 1 - (1 - ghostScale) * handoffT;
+      const ghostStartOpacity = 1 - (1 - neighborOpacity) * handoffT;
 
       const motion = {
         handles: [],
@@ -1996,6 +2111,11 @@
           oldActive.style.pointerEvents = "none";
           oldActive.style.zIndex = "2";
           oldActive.style.transformOrigin = "left center";
+          freezeWheelTextMetrics(oldActive, before.activeMetrics);
+          if (oldMultiLine) {
+            try { oldActive.style.clipPath = "inset(0px 0px 0px 0px)"; } catch (error) { /* ignore */ }
+            try { oldActive.style.webkitClipPath = "inset(0px 0px 0px 0px)"; } catch (error) { /* ignore */ }
+          }
           if (oldActiveRect) {
             oldActive.style.left = `${oldActiveRect.left}px`;
             oldActive.style.top = `${oldActiveRect.top}px`;
@@ -2008,11 +2128,77 @@
         if (landingEl && landingEl.style) {
           try { landingEl.style.opacity = "0"; } catch (error) { /* ignore */ }
         }
+        const ghostStartTransform = ghostStartDx === 0 && ghostStartDy === 0 && ghostStartScale === 1
+          ? "translate3d(0, 0, 0) scale(1)"
+          : `translate3d(${ghostStartDx.toFixed(2)}px, ${ghostStartDy.toFixed(2)}px, 0) scale(${ghostStartScale.toFixed(4)})`;
+        const ghostEndTransform = `translate3d(${ghostDx.toFixed(2)}px, ${ghostDy.toFixed(2)}px, 0) scale(${ghostScale.toFixed(4)})`;
+        let ghostFrames;
+        if (oldMultiLine) {
+          const collapsePercent = ((1 - 1 / oldActiveInfo.lines) * 100).toFixed(2);
+          const startClip = `inset(0px 0px ${(((1 - 1 / oldActiveInfo.lines) * 100) * handoffT).toFixed(2)}% 0px)`;
+          const endClip = `inset(0px 0px ${collapsePercent}% 0px)`;
+          ghostFrames = [
+            { transform: ghostStartTransform, opacity: String(ghostStartOpacity), clipPath: startClip },
+            { transform: ghostEndTransform, opacity: "0", clipPath: endClip },
+          ];
+        } else {
+          ghostFrames = [
+            { transform: ghostStartTransform, opacity: String(ghostStartOpacity) },
+            { transform: ghostEndTransform, opacity: String(neighborOpacity) },
+          ];
+        }
         startAnimation(
           oldActive,
+          ghostFrames,
+          { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+        );
+        if (oldMultiLine && landingEl) {
+          startAnimation(
+            landingEl,
+            [
+              { opacity: "0" },
+              { opacity: String(neighborOpacity) },
+            ],
+            { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+          );
+        }
+      }
+
+      let hasIncomingMorph = false;
+      if (newMultiLine && oldNeighborEl && oldNeighborRect && oldNeighborEl !== oldActive) {
+        const incomingDx = oldActiveRect ? oldActiveRect.left - oldNeighborRect.left : 0;
+        const incomingDy = oldActiveRect ? oldActiveRect.cy - oldNeighborRect.cy : (direction > 0 ? travel : -travel);
+        const incomingScaleAtStart = 1 + (1 / Math.max(incomingScrubBase, 0.05) - 1) * handoffT;
+        const morphStartTransform = handoffT > 0
+          ? `translate3d(${(incomingDx * handoffT).toFixed(2)}px, ${(incomingDy * handoffT).toFixed(2)}px, 0) scale(${incomingScaleAtStart.toFixed(4)})`
+          : "translate3d(0, 0, 0) scale(1)";
+        const morphEndDx = newActiveRect ? newActiveRect.left - oldNeighborRect.left : incomingDx;
+        const morphEndDy = newActiveRect ? newActiveRect.cy - oldNeighborRect.cy : incomingDy;
+        const morphEndTransform = `translate3d(${morphEndDx.toFixed(2)}px, ${morphEndDy.toFixed(2)}px, 0) scale(1)`;
+        const morphStartOpacity = neighborOpacity + (1 - neighborOpacity) * handoffT;
+        addClass(oldNeighborEl, "wheel-morph-ghost");
+        setAttributeSafe(oldNeighborEl, "aria-hidden", "true");
+        try { oldNeighborEl.disabled = true; } catch (error) { /* ignore */ }
+        freezeWheelTextMetrics(oldNeighborEl, oldNeighborMetrics);
+        if (oldNeighborEl.style) {
+          oldNeighborEl.style.position = "fixed";
+          oldNeighborEl.style.margin = "0";
+          oldNeighborEl.style.pointerEvents = "none";
+          oldNeighborEl.style.zIndex = "3";
+          oldNeighborEl.style.transformOrigin = "left center";
+          oldNeighborEl.style.left = `${oldNeighborRect.left}px`;
+          oldNeighborEl.style.top = `${oldNeighborRect.top}px`;
+          oldNeighborEl.style.width = `${oldNeighborRect.width}px`;
+          oldNeighborEl.style.height = `${oldNeighborRect.height}px`;
+        }
+        wheelEl.appendChild(oldNeighborEl);
+        motion.ghosts.push(oldNeighborEl);
+        hasIncomingMorph = true;
+        startAnimation(
+          oldNeighborEl,
           [
-            { transform: "translate3d(0, 0, 0) scale(1)", opacity: "1" },
-            { transform: `translate3d(${ghostDx.toFixed(2)}px, ${ghostDy.toFixed(2)}px, 0) scale(${ghostScale.toFixed(4)})`, opacity: String(neighborOpacity) },
+            { transform: morphStartTransform, opacity: String(morphStartOpacity) },
+            { transform: morphEndTransform, opacity: "0" },
           ],
           { duration: MOTION.wheelMs, easing: MOTION.easeOut },
         );
@@ -2022,14 +2208,39 @@
         if (newActive.style) {
           try { newActive.style.transformOrigin = "left center"; } catch (error) { /* ignore */ }
         }
-        startAnimation(
-          newActive,
-          [
-            { transform: `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)})`, opacity: String(startOpacity) },
-            { transform: "translate3d(0, 0, 0) scale(1)", opacity: "1" },
-          ],
-          { duration: MOTION.wheelMs, easing: MOTION.easeOut },
-        );
+        if (newMultiLine && newActiveRect) {
+          const firstLineOffset = -(newActiveRect.height - newActiveInfo.singleLineHeight) / 2;
+          const morphStartDy = startDy - firstLineOffset * startScale * (1 - handoffT);
+          const collapsePercent = (((newActiveRect.height - newActiveInfo.singleLineHeight) / newActiveRect.height) * 100).toFixed(2);
+          const startClip = `inset(0px 0px ${collapsePercent}% 0px)`;
+          const endClip = "inset(0px 0px 0px 0px)";
+          const activeStartOpacity = hasIncomingMorph ? 0 : startOpacity;
+          startAnimation(
+            newActive,
+            [
+              {
+                transform: `translate3d(${startDx.toFixed(2)}px, ${morphStartDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)})`,
+                opacity: String(activeStartOpacity),
+                clipPath: startClip,
+              },
+              {
+                transform: "translate3d(0, 0, 0) scale(1)",
+                opacity: "1",
+                clipPath: endClip,
+              },
+            ],
+            { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+          );
+        } else {
+          startAnimation(
+            newActive,
+            [
+              { transform: `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)})`, opacity: String(startOpacity) },
+              { transform: "translate3d(0, 0, 0) scale(1)", opacity: "1" },
+            ],
+            { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+          );
+        }
       }
 
       const sampleNeighbor = nearestWheelPrev() || nearestWheelNext();
@@ -4448,10 +4659,10 @@
       setData(root, "level", level);
       setData(root, "scene", selectedGame ? "game" : "hero");
       setData(stage, "level", level);
-      const titleForLength = level === "platform"
-        ? platformName
-        : (level === "letter" ? letterText : title);
-      setData(stage, "titleLength", titleLengthFor(titleForLength));
+      const titleForLength = level === "letter" ? letterText : title;
+      // Platform choices have different label lengths but keep one stable wheel size so
+      // scrolling logos never changes the "Let's play" font size.
+      setData(stage, "titleLength", level === "platform" ? "short" : titleLengthFor(titleForLength));
 
       // Accent hue: deterministic for games, platform-derived elsewhere.
       let hue;

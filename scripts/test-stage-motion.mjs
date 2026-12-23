@@ -581,6 +581,49 @@ function createView(env, options = {}) {
   });
 }
 
+function createLineMorphEnvironment() {
+  const env = createEnvironment();
+  const wrapLines = new Map([
+    ["Street Fighter II' Champion Edition", 2],
+  ]);
+  const activeFontSize = 80;
+  const activeLineHeight = 68.8;
+  const neighborFontSize = 26.4;
+  const neighborLineHeight = 27.72;
+  const isLongTitle = (text) => (wrapLines.get(text) || (String(text).length > 34 ? 2 : 1)) > 1;
+  const originalCreateElement = env.document.createElement.bind(env.document);
+  env.document.createElement = (tag) => {
+    const node = originalCreateElement(tag);
+    if (String(tag).toLowerCase() === "button") {
+      node.getBoundingClientRect = function getButtonRect() {
+        const isActive = this.classList.contains("is-active");
+        if (isActive) {
+          const height = isLongTitle(this.textContent) ? activeLineHeight * 2 : activeLineHeight;
+          return { left: 20, top: 80, width: 360, height, right: 380, bottom: 80 + height };
+        }
+        const inPrev = typeof this.closest === "function" && this.closest("#wheel-prev-list");
+        const top = inPrev ? 30 : 150;
+        return { left: 20, top, width: 360, height: 30, right: 380, bottom: top + 30 };
+      };
+    }
+    return node;
+  };
+  env.win.getComputedStyle = (element) => {
+    const active = !!(element && element.classList && (element.classList.contains("is-active") || element.classList.contains("wheel-ghost")));
+    const neighbor = !!(element && element.classList && element.classList.contains("wheel-neighbor"));
+    const fontSize = active ? activeFontSize : (neighbor ? neighborFontSize : 16);
+    const lineHeight = active ? activeLineHeight : (neighbor ? neighborLineHeight : 16);
+    return {
+      fontSize: `${fontSize}px`,
+      lineHeight: `${lineHeight}px`,
+      opacity: element && element.style && element.style.opacity ? element.style.opacity : "0.5",
+      transform: element && element.style && element.style.transform ? element.style.transform : "none",
+    };
+  };
+  env.wheel.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 320, right: 400, bottom: 320 });
+  return env;
+}
+
 
 // 1. Rest wheel shows previous/next around the active sentence and handles edge cases.
 {
@@ -1306,6 +1349,251 @@ await (async () => {
   assert.ok(platformDone.textContent.includes("MAME"), "accessible platform name remains");
   assert.ok(platformDone.querySelector(".sentence-done-sep"), "comma separator remains");
   view.destroy();
+}
+
+// 21. Platform wheel sentence sizing is stable regardless of platform label length.
+{
+  const env = createEnvironment();
+  const view = createView(env);
+  const platforms = [
+    platformItem("mame", "MAME", "Arcade / MAME"),
+    platformItem("nes", "NES", "Nintendo Entertainment System"),
+    platformItem("snes", "SNES", "Super Nintendo Entertainment System"),
+    platformItem("genesis", "Genesis", "Sega Mega Drive / Genesis"),
+    platformItem("c64", "Commodore 64", "Commodore 64"),
+  ];
+  const lengths = [];
+  for (let index = 0; index < platforms.length; index += 1) {
+    const item = platforms[index];
+    view.render(snapshot({
+      level: "platform",
+      items: platforms,
+      selectedIndex: index,
+      selectedKey: item.key,
+      wheel: { level: "platform", path: "/", items: platforms },
+    }));
+    lengths.push(env.stage.dataset.titleLength);
+    assert.equal(env.sentence.querySelector("[data-active-value]").querySelector(".platform-logo") !== null, true);
+  }
+  assert.deepEqual(lengths, ["short", "short", "short", "short", "short"],
+    "platform selections keep one stable title-length bucket so the wheel font never jumps");
+  view.destroy();
+}
+
+// 22. Long wrapped title -> single-line neighbour collapses its lines and fades into the landing row.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env);
+  const items = [
+    gameItem("long", "Street Fighter II' Champion Edition"),
+    gameItem("a", "Alpha"),
+    gameItem("b", "Beta"),
+  ];
+  const searchSnapshot = (selectedIndex, extra = {}) => snapshot({
+    level: "search",
+    items,
+    selectedIndex,
+    selectedKey: items[selectedIndex].key,
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+    ...extra,
+  });
+  view.render(searchSnapshot(0));
+  env.animations.length = 0;
+  view.render(searchSnapshot(1, { transition: "move", direction: 1 }));
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing wrapped title becomes a ghost");
+  assert.equal(ghostAnim.target.style.fontSize, "80px", "outgoing ghost keeps its pre-transition font size");
+  assert.match(ghostAnim.frames[0].clipPath, /inset\(0px 0px 0(?:\.00)?%/);
+  assert.match(ghostAnim.frames[1].clipPath, /inset\(0px 0px 50\.00%/);
+  assert.equal(ghostAnim.frames[1].opacity, "0", "wrapped ghost fades out as the single-line row fades in");
+  const landingAnim = env.animations.find((a) => a.target.classList.contains("wheel-neighbor") && a.frames.some((f) => f.opacity));
+  assert.ok(landingAnim, "single-line landing row crossfades in under the collapsing ghost");
+  assert.equal(landingAnim.frames[0].opacity, "0");
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming single-line active value animates");
+  assert.equal(activeAnim.frames[0].clipPath, undefined, "single-line incoming active value is not clipped");
+  await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
+  assert.equal(env.wheel.querySelectorAll(".wheel-morph-ghost").length, 0);
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
+  view.destroy();
+})();
+
+// 23. Single-line neighbour -> long wrapped title expands lines while the single-line ghost bridges in.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env);
+  const items = [
+    gameItem("a", "Alpha"),
+    gameItem("long", "Street Fighter II' Champion Edition"),
+    gameItem("b", "Beta"),
+  ];
+  const searchSnapshot = (selectedIndex, extra = {}) => snapshot({
+    level: "search",
+    items,
+    selectedIndex,
+    selectedKey: items[selectedIndex].key,
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+    ...extra,
+  });
+  view.render(searchSnapshot(0));
+  env.animations.length = 0;
+  view.render(searchSnapshot(1, { transition: "move", direction: 1 }));
+  const active = env.sentence.querySelector("[data-active-value]");
+  const activeAnim = env.animations.find((a) => a.target === active);
+  assert.ok(activeAnim, "incoming wrapped active title animates");
+  assert.equal(activeAnim.frames[0].opacity, "0");
+  assert.match(activeAnim.frames[0].clipPath, /inset\(0px 0px 50\.00%/);
+  assert.equal(activeAnim.frames[1].opacity, "1");
+  assert.match(activeAnim.frames[1].clipPath, /inset\(0px 0px 0px 0px\)/);
+  const morphAnim = env.animations.find((a) => a.target.classList.contains("wheel-morph-ghost"));
+  assert.ok(morphAnim, "old single-line neighbour row becomes a morph ghost");
+  assert.equal(morphAnim.target.textContent, "Street Fighter II' Champion Edition");
+  assert.equal(morphAnim.frames[0].opacity, "0.5");
+  assert.equal(morphAnim.frames[1].opacity, "0");
+  assert.match(morphAnim.frames[1].transform, /scale\(1\)/);
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing single-line active value still animates");
+  assert.equal(ghostAnim.frames[0].clipPath, undefined, "single-line outgoing ghost is not clipped");
+  await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
+  assert.equal(env.wheel.querySelectorAll(".wheel-morph-ghost").length, 0);
+  assert.equal(active.style.clipPath || "", "", "active clip is cleared after motion");
+  assert.equal(active.style.transform || "", "");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Street Fighter II' Champion Edition");
+  view.destroy();
+})();
+
+// 24. Multi-line scrub collapses the active title and snapback restores its full layout.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env, { onStep: () => false });
+  const items = [
+    gameItem("long", "Street Fighter II' Champion Edition"),
+    gameItem("a", "Alpha"),
+    gameItem("b", "Beta"),
+  ];
+  view.render(snapshot({
+    level: "search",
+    items,
+    selectedIndex: 0,
+    selectedKey: "long",
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  env.wheel.clientHeight = 400;
+  const active = env.sentence.querySelector("[data-active-value]");
+  env.pointer(active, "pointerdown", 100, 300);
+  env.advance(10);
+  env.pointer(active, "pointermove", 100, 200);
+  assert.match(active.style.clipPath, /^inset\(0px 0px \d/);
+  assert.notEqual(active.style.clipPath, "inset(0px 0px 0px 0px)");
+  env.animations.length = 0;
+  env.pointer(active, "pointercancel", 100, 200, { cancelable: false });
+  const snapAnim = env.animations.find((a) => a.target === active);
+  assert.ok(snapAnim, "multi-line scrub snapback animates active title");
+  assert.match(snapAnim.frames[0].clipPath, /^inset\(0px 0px \d/);
+  assert.equal(snapAnim.frames[1].clipPath, "inset(0px 0px 0px 0px)");
+  await env.finishAnimations();
+  await env.finishAnimations();
+  assert.equal(active.style.clipPath || "", "", "snapback clears clip");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  view.destroy();
+})();
+
+// 25. Scrubbing a wrapped title into a single-line neighbour hands off without restarting from scratch.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env, {
+    onStep(direction) {
+      view.render(snapshot({
+        level: "search",
+        items: [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")],
+        selectedIndex: 1,
+        selectedKey: "a",
+        isSearch: true,
+        searching: true,
+        transition: "move",
+        direction,
+        wheel: { level: "game", path: "/search", items: [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")], platformId: "mame", platformLabel: "Arcade / MAME" },
+      }));
+      return true;
+    },
+  });
+  const items = [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")];
+  view.render(snapshot({
+    level: "search",
+    items,
+    selectedIndex: 0,
+    selectedKey: "long",
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  env.wheel.clientHeight = 400;
+  const active = env.sentence.querySelector("[data-active-value]");
+  env.pointer(active, "pointerdown", 100, 300);
+  env.advance(10);
+  env.pointer(active, "pointermove", 100, 200);
+  assert.match(active.style.clipPath, /^inset\(0px 0px \d/);
+  env.animations.length = 0;
+  env.pointer(active, "pointerup", 100, 200);
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "wrapped ghost animates on scrub commit");
+  assert.match(ghostAnim.frames[0].clipPath, /inset\(0px 0px 12\.50% 0px\)/);
+  assert.equal(ghostAnim.frames[0].opacity, "0.875", "ghost starts at the scrub handoff opacity");
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming active title animates on scrub commit");
+  assert.equal(activeAnim.frames[0].clipPath, undefined, "single-line commit does not clip the incoming title");
+  await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length, 0);
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
+  view.destroy();
+})();
+
+// 26. Reduced motion cuts line morphs instantly and cancellation cleans up morph layers.
+{
+  const items = [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")];
+  const makeSnap = (levelItems, selectedIndex, extra = {}) => snapshot({
+    level: "search",
+    items: levelItems,
+    selectedIndex,
+    selectedKey: levelItems[selectedIndex].key,
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items: levelItems, platformId: "mame", platformLabel: "Arcade / MAME" },
+    ...extra,
+  });
+  const reducedEnv = createLineMorphEnvironment();
+  reducedEnv.document.documentElement.dataset.motion = "reduce";
+  const reducedView = createView(reducedEnv);
+  reducedView.render(makeSnap(items, 0));
+  reducedEnv.animations.length = 0;
+  reducedView.render(makeSnap(items, 1, { transition: "move", direction: 1 }));
+  assert.equal(reducedEnv.animations.length, 0, "reduced motion cuts wrapped-to-single transitions instantly");
+  assert.equal(reducedEnv.wheel.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length, 0);
+  assert.equal(reducedEnv.sentence.querySelector("[data-active-value]").style.clipPath || "", "");
+  reducedView.destroy();
+
+  const cancelEnv = createLineMorphEnvironment();
+  const cancelView = createView(cancelEnv);
+  cancelView.render(makeSnap(items, 1));
+  cancelEnv.animations.length = 0;
+  cancelView.render(makeSnap(items, 0, { transition: "move", direction: -1 }));
+  assert.ok(cancelEnv.wheel.querySelector(".wheel-morph-ghost"), "morph ghost present during wrapped transition");
+  cancelView.cancelMotion();
+  assert.equal(cancelEnv.wheel.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length, 0);
+  assert.equal(cancelEnv.sentence.querySelector("[data-active-value]").style.clipPath || "", "");
+  assert.equal(cancelEnv.wheel.getAttribute("aria-busy"), "false");
+  cancelView.destroy();
 }
 
 console.log("stage-motion tests passed");

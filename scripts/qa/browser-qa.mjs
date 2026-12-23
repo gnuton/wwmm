@@ -784,6 +784,269 @@ async function scenarioManifestLazyLoading() {
   }
 }
 
+async function readPlatformWheelSample(page) {
+  return page.eval(`(() => {
+    const stage = document.querySelector("#stage");
+    const wheel = document.querySelector("#sentence-wheel");
+    const sentence = document.querySelector("#sentence");
+    const lead = document.querySelector(".sentence-lead");
+    const active = document.querySelector("[data-active-value]");
+    const logo = active && active.querySelector(".platform-logo");
+    const rect = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    return {
+      titleLength: stage.dataset.titleLength || "",
+      wheelFont: lead ? getComputedStyle(wheel).fontSize : "",
+      leadFont: lead ? getComputedStyle(lead).fontSize : "",
+      wheelRect: rect(wheel),
+      sentenceRect: rect(sentence),
+      activeRect: rect(active),
+      logoRect: rect(logo),
+      logoSrc: logo ? logo.getAttribute("src") : "",
+      logoLoaded: !!(logo && logo.complete && logo.naturalWidth > 0),
+      wheelScrollWidth: wheel.scrollWidth,
+      wheelClientWidth: wheel.clientWidth,
+      docScrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  })()`);
+}
+
+async function assertPlatformWheelStable(page, label) {
+  await page.eval(`document.querySelector("#stage")?.focus()`);
+  const samples = [];
+  let previousSrc = "";
+  for (let step = 0; step < 5; step += 1) {
+    if (step > 0) {
+      await page.key("ArrowDown", "ArrowDown", 40);
+      await waitFor(page, `(() => {
+        const wheel = document.querySelector("#sentence-wheel");
+        const logo = document.querySelector("[data-active-value] .platform-logo");
+        return !!wheel && wheel.getAttribute("aria-busy") === "false"
+          && !!logo && logo.getAttribute("src") !== ${JSON.stringify(previousSrc)};
+      })()`);
+      await sleep(80);
+    }
+    const sample = await readPlatformWheelSample(page);
+    assert(sample.logoLoaded, `${label}: platform logo failed to load: ${JSON.stringify(sample)}`);
+    assert(sample.titleLength === "short", `${label}: platform title-length must stay stable: ${JSON.stringify(sample)}`);
+    assert(sample.activeRect && sample.activeRect.width > 0 && sample.activeRect.height > 0, `${label}: active platform collapsed: ${JSON.stringify(sample)}`);
+    assert(sample.activeRect.left >= sample.wheelRect.left - 1 && sample.activeRect.right <= sample.wheelRect.right + 1,
+      `${label}: active platform spills outside wheel: ${JSON.stringify(sample)}`);
+    assert(sample.logoRect && sample.logoRect.width > 0 && sample.logoRect.height > 0,
+      `${label}: logo box collapsed: ${JSON.stringify(sample)}`);
+    assert(sample.wheelScrollWidth <= sample.wheelClientWidth + 1, `${label}: wheel overflows horizontally: ${JSON.stringify(sample)}`);
+    assert(sample.docScrollWidth <= sample.innerWidth + 1, `${label}: page overflows horizontally: ${JSON.stringify(sample)}`);
+    samples.push(sample);
+    previousSrc = sample.logoSrc;
+  }
+  const base = samples[0];
+  for (const sample of samples.slice(1)) {
+    assert(sample.wheelFont === base.wheelFont, `${label}: platform wheel font changed ${base.wheelFont} -> ${sample.wheelFont}`);
+    assert(sample.leadFont === base.leadFont, `${label}: Let's play font changed ${base.leadFont} -> ${sample.leadFont}`);
+    assert(Math.abs(sample.wheelRect.height - base.wheelRect.height) <= 1,
+      `${label}: platform wheel height jumped ${base.wheelRect.height} -> ${sample.wheelRect.height}`);
+    assert(Math.abs(sample.sentenceRect.height - base.sentenceRect.height) <= 1,
+      `${label}: platform sentence height jumped ${base.sentenceRect.height} -> ${sample.sentenceRect.height}`);
+  }
+  // Entering the currently selected platform (C64) keeps the logo in the breadcrumb.
+  await page.key("Enter", "Enter", 13);
+  await waitFor(page, `document.querySelector("#stage")?.dataset.level === "letter"`);
+  await waitFor(page, `document.querySelector("#sentence-wheel")?.getAttribute("aria-busy") === "false"`);
+  const crumb = await page.eval(`(() => {
+    const wheel = document.querySelector("#sentence-wheel");
+    const crumbButton = Array.from(document.querySelectorAll(".sentence-token.is-done"))
+      .find((button) => button.getAttribute("data-token") === "platform");
+    const logo = crumbButton && crumbButton.querySelector(".platform-logo");
+    const wr = wheel.getBoundingClientRect();
+    const br = crumbButton ? crumbButton.getBoundingClientRect() : null;
+    const lr = logo ? logo.getBoundingClientRect() : null;
+    return {
+      src: logo ? logo.getAttribute("src") : "",
+      loaded: !!(logo && logo.complete && logo.naturalWidth > 0),
+      crumbRect: br ? { left: br.left, right: br.right } : null,
+      logoRect: lr ? { width: lr.width, height: lr.height, left: lr.left, right: lr.right } : null,
+      wheelRect: { left: wr.left, right: wr.right },
+      docScrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  })()`);
+  assert(/c64\.svg$/.test(crumb.src) && crumb.loaded, `${label}: C64 breadcrumb logo missing: ${JSON.stringify(crumb)}`);
+  assert(crumb.crumbRect && crumb.crumbRect.left >= crumb.wheelRect.left - 1 && crumb.crumbRect.right <= crumb.wheelRect.right + 1,
+    `${label}: breadcrumb logo spills outside wheel: ${JSON.stringify(crumb)}`);
+  assert(crumb.logoRect && crumb.logoRect.width > 0 && crumb.logoRect.height > 0, `${label}: breadcrumb logo collapsed: ${JSON.stringify(crumb)}`);
+  assert(crumb.docScrollWidth <= crumb.innerWidth + 1, `${label}: breadcrumb causes horizontal overflow: ${JSON.stringify(crumb)}`);
+}
+
+async function captureWheelMotion(page, key, code, keyCode) {
+  await page.eval(`(() => {
+    window.__wheelMotionFrames = [];
+    const t0 = performance.now();
+    const rect = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    function snap() {
+      const stage = document.querySelector("#stage");
+      const wheel = document.querySelector("#sentence-wheel");
+      const active = document.querySelector("[data-active-value]");
+      const ghost = document.querySelector(".wheel-ghost");
+      const morph = document.querySelector(".wheel-morph-ghost");
+      const cs = (el) => el ? getComputedStyle(el) : null;
+      window.__wheelMotionFrames.push({
+        t: performance.now() - t0,
+        busy: wheel ? wheel.getAttribute("aria-busy") : null,
+        wheelRect: rect(wheel),
+        active: active ? { rect: rect(active), clip: cs(active).clipPath, opacity: cs(active).opacity, transform: cs(active).transform } : null,
+        ghost: ghost ? { rect: rect(ghost), clip: cs(ghost).clipPath, opacity: cs(ghost).opacity } : null,
+        morph: morph ? { rect: rect(morph), opacity: cs(morph).opacity, transform: cs(morph).transform } : null,
+        wheelStyleHeight: wheel ? (wheel.style.height || "") : "",
+        docScrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      });
+      if (performance.now() - t0 < 520) requestAnimationFrame(snap);
+    }
+    requestAnimationFrame(snap);
+  })()`);
+  await page.key(key, key, keyCode);
+  await sleep(620);
+  return page.eval(`window.__wheelMotionFrames`);
+}
+
+function clipCollapses(clip) {
+  if (!clip || clip === "none") return false;
+  const match = /inset\(0px 0px ([0-9.]+)%(?: 0px)?\)/.exec(clip);
+  return !!match && Number(match[1]) > 0.5;
+}
+
+async function activeTitleState(page) {
+  return page.eval(`(() => {
+    const active = document.querySelector("[data-active-value]");
+    const wheel = document.querySelector("#sentence-wheel");
+    if (!active) return null;
+    const cs = getComputedStyle(active);
+    const r = active.getBoundingClientRect();
+    const lineHeight = parseFloat(cs.lineHeight) || 1;
+    const neighbors = Array.from(document.querySelectorAll(".wheel-neighbor")).map((button) => {
+      const ncs = getComputedStyle(button);
+      return {
+        text: button.textContent,
+        title: button.getAttribute("title") || "",
+        ariaLabel: button.getAttribute("aria-label") || "",
+        textOverflow: ncs.textOverflow,
+        whiteSpace: ncs.whiteSpace,
+        lines: Math.round(button.getBoundingClientRect().height / lineHeight),
+      };
+    });
+    return {
+      text: active.textContent,
+      lines: Math.max(1, Math.round(r.height / lineHeight)),
+      clip: cs.clipPath,
+      transform: cs.transform,
+      busy: wheel ? wheel.getAttribute("aria-busy") : null,
+      wheelStyleHeight: wheel ? (wheel.style.height || "") : "",
+      ghosts: document.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length,
+      neighbors,
+    };
+  })()`);
+}
+
+function assertWheelMotionFrames(frames, label, options = {}) {
+  assert(frames.length > 0, `${label}: no animation frames captured`);
+  const busyFrames = frames.filter((frame) => frame.busy === "true");
+  assert(busyFrames.length > 0, `${label}: wheel was never aria-busy during the transition`);
+  const ghostFrames = frames.filter((frame) => frame.ghost);
+  assert(ghostFrames.length > 0, `${label}: outgoing ghost was not rendered during transition`);
+  if (options.incomingMorph) {
+    const morphFrames = frames.filter((frame) => frame.morph && Number(frame.morph.opacity) > 0);
+    assert(morphFrames.length > 0, `${label}: single-line morph ghost never appeared`);
+    assert(frames.some((frame) => frame.active && clipCollapses(frame.active.clip)),
+      `${label}: incoming wrapped active title never expanded from a clipped single-line state`);
+    assert(frames.some((frame) => frame.active && (frame.active.clip === "none" || /inset\(0px 0px 0(?:\.00)?%(?: 0px)?\)/.test(frame.active.clip || ""))),
+      `${label}: incoming active title clip never settled to full layout`);
+  }
+  if (options.outgoingCollapse) {
+    assert(frames.some((frame) => frame.ghost && clipCollapses(frame.ghost.clip)),
+      `${label}: outgoing wrapped ghost never collapsed toward a single line`);
+  }
+  for (const frame of frames) {
+    if (!frame.wheelRect || !frame.active) continue;
+    const left = frame.wheelRect.left;
+    const right = frame.wheelRect.right;
+    for (const layer of [frame.active, frame.ghost, frame.morph]) {
+      if (!layer || !layer.rect) continue;
+      assert(layer.rect.left >= left - 2 && layer.rect.left <= left + 2,
+        `${label}: transitioning text drifted off the wheel indent: ${JSON.stringify({ layer, wheel: frame.wheelRect })}`);
+      assert(layer.rect.right <= right + 2,
+        `${label}: transitioning text overflowed the wheel horizontally: ${JSON.stringify({ layer, wheel: frame.wheelRect })}`);
+    }
+    assert(frame.docScrollWidth <= frame.innerWidth + 1, `${label}: transition caused horizontal page overflow`);
+  }
+  const settled = frames[frames.length - 1];
+  assert(settled.busy === "false", `${label}: wheel stayed busy after transition`);
+  assert(!settled.ghost && !settled.morph, `${label}: ghost layers were not cleaned up`);
+  assert(settled.active && settled.active.clip === "none", `${label}: active clip was not cleared`);
+  assert(settled.active && (settled.active.transform === "none" || settled.active.transform === "matrix(1, 0, 0, 1, 0, 0)"),
+    `${label}: active transform was not cleared: ${settled.active && settled.active.transform}`);
+  assert(settled.wheelStyleHeight === "", `${label}: wheel height tween style was not cleared`);
+}
+
+async function scenarioWheelPlatformAndTitleMorph() {
+  for (const config of [
+    { label: "desktop", options: { width: 1440, height: 900 } },
+    { label: "mobile", options: { width: 390, height: 844, dpr: 2, mobile: true, ua: PHONE_UA } },
+    { label: "compact landscape", options: { width: 1024, height: 600 } },
+  ]) {
+    const page = await openPage(config.options);
+    try {
+      await assertPlatformWheelStable(page, config.label);
+      assertNoExceptions(page, `${config.label} platform wheel stability`);
+    } finally {
+      await page.close();
+    }
+  }
+
+  const page = await openPage({ width: 1440, height: 900 });
+  try {
+    await typeSearch(page, "Pac-Man");
+    await page.eval(`document.querySelector("#stage")?.focus()`);
+    // Move to the second single-line "Pac-Man" entry (long wrapped title follows it).
+    await page.key("ArrowDown", "ArrowDown", 40);
+    await waitFor(page, `document.querySelector("#sentence-wheel")?.getAttribute("aria-busy") === "false"`);
+    await sleep(80);
+    const singleBefore = await activeTitleState(page);
+    assert(singleBefore.text === "Pac-Man" && singleBefore.lines === 1,
+      `morph fixture: expected a single-line Pac-Man title before scrolling down: ${JSON.stringify(singleBefore)}`);
+
+    const downFrames = await captureWheelMotion(page, "ArrowDown", "ArrowDown", 40);
+    const longAfter = await activeTitleState(page);
+    assert(/Championship Edition/.test(longAfter.text) && longAfter.lines >= 3,
+      `morph single->multi: expected wrapped long title: ${JSON.stringify(longAfter)}`);
+    assertWheelMotionFrames(downFrames, "single-line -> wrapped title", { incomingMorph: true });
+
+    const upFrames = await captureWheelMotion(page, "ArrowUp", "ArrowUp", 38);
+    const singleAfter = await activeTitleState(page);
+    assert(singleAfter.text === "Pac-Man" && singleAfter.lines === 1,
+      `morph multi->single: expected single-line title after scrolling up: ${JSON.stringify(singleAfter)}`);
+    assertWheelMotionFrames(upFrames, "wrapped title -> single-line", { outgoingCollapse: true });
+    const longNeighbor = singleAfter.neighbors.find((neighbor) => /Championship Edition/.test(neighbor.text));
+    assert(longNeighbor, "wrapped title should appear as a single-line ellipsis neighbour row once scrolled away");
+    assert(longNeighbor.textOverflow === "ellipsis" && longNeighbor.whiteSpace === "nowrap",
+      `neighbour rows must stay single-line ellipsis: ${JSON.stringify(longNeighbor)}`);
+    assert(longNeighbor.title.includes("Championship Edition") && /(game|result)/i.test(longNeighbor.ariaLabel),
+      `neighbour row must keep full title/title/aria-label: ${JSON.stringify(longNeighbor)}`);
+
+    assertNoExceptions(page, "wheel platform stability and title morph");
+    console.log("ok - platform wheel stays stable and long titles morph smoothly to/from single-line rows");
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const requireChrome = process.argv.includes("--require-chrome") || process.env.WWMM_QA_REQUIRE_CHROME === "1";
   if (!findChrome()) {
@@ -805,6 +1068,7 @@ async function main() {
       scenarioTVWebOS,
       scenarioSteamDeck,
       scenarioManifestLazyLoading,
+      scenarioWheelPlatformAndTitleMorph,
     ];
     for (const scenario of scenarios) await scenario();
     console.log("browser QA tests passed");
