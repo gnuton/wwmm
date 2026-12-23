@@ -499,6 +499,23 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
 }
 .sentence-token.is-done:active { transform: scale(.98); }
 .sentence-token.is-done:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.sentence-token.is-done.has-platform-logo {
+  gap: .06em;
+  max-width: 100%;
+  padding-left: 0;
+}
+.sentence-token.is-done .platform-logo {
+  height: .84em;
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sentence-token.is-done .sentence-done-sep {
+  font-size: .9em;
+  line-height: 1;
+  margin-left: .02em;
+}
 
 .sentence-token.is-active {
   font-weight: 900;

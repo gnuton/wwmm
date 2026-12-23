@@ -1280,9 +1280,16 @@
 
     // ---- Sentence --------------------------------------------------------
 
-    function appendDoneToken(parent, tokenKind, text, path, ariaLabel) {
-      const labelText = `${text},`;
+    function appendDoneToken(parent, tokenKind, text, path, ariaLabel, fillContent) {
+      const hasFill = typeof fillContent === "function";
+      const labelText = hasFill ? "" : `${text},`;
       const button = makeButton("sentence-token is-done", labelText);
+      if (hasFill) {
+        fillContent(button, text);
+        const sep = makeSpan("sentence-done-sep", ",");
+        setAttributeSafe(sep, "aria-hidden", "true");
+        button.appendChild(sep);
+      }
       setAttributeSafe(button, "data-token", tokenKind);
       setAttributeSafe(button, "aria-label", ariaLabel);
       setAttributeSafe(button, "title", ariaLabel);
@@ -1297,6 +1304,24 @@
       }
       parent.appendChild(button);
       return button;
+    }
+
+    function appendPlatformDoneToken(parent, platformId, displayName, ariaLabel) {
+      const label = displayName || platformId || "Platform";
+      const item = {
+        platformId,
+        key: platformId,
+        label,
+        platformLabel: label,
+      };
+      return appendDoneToken(
+        parent,
+        "platform",
+        label,
+        "/",
+        ariaLabel || `Go back to ${label}`,
+        (button, text) => fillPlatformDisplay(button, item, text),
+      );
     }
 
     function appendActiveToken(parent, className, tokenKind, text, ariaLabel, handler, fillContent) {
@@ -1423,13 +1448,7 @@
       } else if (level === "letter") {
         if (platformId !== "") {
           const displayName = platformName || platformId;
-          appendDoneToken(
-            host,
-            "platform",
-            displayName,
-            "/",
-            `Go back to ${displayName}`,
-          );
+          appendPlatformDoneToken(host, platformId, displayName, `Go back to ${displayName}`);
         }
         if (ctx.letter !== "") {
           const wrap = makeSpan("sentence-letter-reel", "");
@@ -1448,13 +1467,7 @@
       } else if (level === "game") {
         if (platformId !== "") {
           const displayName = platformName || platformId;
-          appendDoneToken(
-            host,
-            "platform",
-            displayName,
-            "/",
-            `Go back to ${displayName}`,
-          );
+          appendPlatformDoneToken(host, platformId, displayName, `Go back to ${displayName}`);
         }
         if (ctx.bucket !== "" && platformId !== "") {
           appendDoneToken(
@@ -1678,12 +1691,38 @@
       return MOTION.wheelNeighborScale;
     }
 
+    function wheelLogoImage(element) {
+      if (!element || typeof element.querySelector !== "function") return null;
+      try {
+        return element.querySelector(".platform-logo");
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function wheelTransitionScale(activeEl, neighborEl) {
+      const activeLogo = elementRectInfo(wheelLogoImage(activeEl));
+      const neighborLogo = elementRectInfo(wheelLogoImage(neighborEl));
+      if (activeLogo && neighborLogo && activeLogo.height > 0 && neighborLogo.height > 0) {
+        return clampNumber(neighborLogo.height / activeLogo.height, 0.10, 0.95);
+      }
+      if (neighborEl && activeEl) {
+        const activeSize = activeEl.style ? parseFloat(activeEl.style.fontSize) : 0;
+        if (activeSize > 0) {
+          const neighborSize = neighborEl.style ? parseFloat(neighborEl.style.fontSize) : 0;
+          if (neighborSize > 0) return clampNumber(neighborSize / activeSize, 0.10, 0.95);
+        }
+      }
+      return wheelNeighborScale();
+    }
+
     function clearWheelElementVisuals(element) {
       if (!element) return;
       clearInlineTransform(element);
       if (element.style) {
         try { element.style.opacity = ""; } catch (error) { /* ignore */ }
         try { element.style.zIndex = ""; } catch (error) { /* ignore */ }
+        try { element.style.transformOrigin = ""; } catch (error) { /* ignore */ }
       }
     }
 
@@ -1730,17 +1769,19 @@
       let activeDx = 0;
       let activeDy = dir > 0 ? -travel : travel;
       if (activeInfo && outgoingInfo) {
-        activeDx = outgoingInfo.cx - activeInfo.cx;
+        activeDx = outgoingInfo.left - activeInfo.left;
         activeDy = outgoingInfo.cy - activeInfo.cy;
       }
       let incomingDx = 0;
       let incomingDy = dir > 0 ? -travel : travel;
       if (activeInfo && incomingInfo) {
-        incomingDx = activeInfo.cx - incomingInfo.cx;
+        incomingDx = activeInfo.left - incomingInfo.left;
         incomingDy = activeInfo.cy - incomingInfo.cy;
       }
-      const activeScale = 1 - (1 - scale) * abs;
-      const incomingScale = 1 + (1 / Math.max(scale, 0.05) - 1) * abs;
+      const activeShrink = active && outgoingEl ? wheelTransitionScale(active, outgoingEl) : scale;
+      const incomingBase = active && incomingEl ? wheelTransitionScale(active, incomingEl) : scale;
+      const activeScale = 1 - (1 - activeShrink) * abs;
+      const incomingScale = 1 + (1 / Math.max(incomingBase, 0.05) - 1) * abs;
       return {
         dir,
         abs,
@@ -1765,15 +1806,18 @@
       if (state.active && state.active.style) {
         try { state.active.style.opacity = state.activeOpacity; } catch (error) { /* ignore */ }
         try { state.active.style.zIndex = "1"; } catch (error) { /* ignore */ }
+        try { state.active.style.transformOrigin = "left center"; } catch (error) { /* ignore */ }
       }
       setInlineTransform(state.incomingEl, state.incomingTransform);
       if (state.incomingEl && state.incomingEl.style) {
         try { state.incomingEl.style.opacity = state.incomingOpacity; } catch (error) { /* ignore */ }
         try { state.incomingEl.style.zIndex = "2"; } catch (error) { /* ignore */ }
+        try { state.incomingEl.style.transformOrigin = "left center"; } catch (error) { /* ignore */ }
       }
       if (state.outgoingEl && state.outgoingEl.style) {
         try { state.outgoingEl.style.opacity = state.outgoingOpacity; } catch (error) { /* ignore */ }
         try { state.outgoingEl.style.zIndex = ""; } catch (error) { /* ignore */ }
+        try { state.outgoingEl.style.transformOrigin = "left center"; } catch (error) { /* ignore */ }
       }
       if (wheelEl) setAttributeSafe(wheelEl, "aria-busy", "true");
     }
@@ -1874,25 +1918,27 @@
 
       const oldActive = before.activeEl;
       const newActive = activeValueElement();
-      const scale = wheelNeighborScale();
       const neighborOpacity = MOTION.wheelNeighborOpacity;
       const travel = MOTION.wheelTravelPx;
       const landingEl = direction > 0 ? nearestWheelPrev() : nearestWheelNext();
+      const oldNeighborEl = direction > 0 ? before.nextEl : before.prevEl;
       const oldActiveRect = before.activeRect;
       const oldNeighborRect = direction > 0 ? before.nextRect : before.prevRect;
       const newActiveRect = elementRectInfo(newActive);
       const landingRect = elementRectInfo(landingEl);
+      const ghostScale = wheelTransitionScale(oldActive, landingEl);
+      const activeBaseScale = wheelTransitionScale(newActive, oldNeighborEl);
 
       let ghostDx = 0;
       let ghostDy = direction > 0 ? -travel : travel;
       if (oldActiveRect && landingRect) {
-        ghostDx = landingRect.cx - oldActiveRect.cx;
+        ghostDx = landingRect.left - oldActiveRect.left;
         ghostDy = landingRect.cy - oldActiveRect.cy;
       }
       let activeStartDx = 0;
       let activeStartDy = direction > 0 ? travel : -travel;
       if (oldNeighborRect && newActiveRect) {
-        activeStartDx = oldNeighborRect.cx - newActiveRect.cx;
+        activeStartDx = oldNeighborRect.left - newActiveRect.left;
         activeStartDy = oldNeighborRect.cy - newActiveRect.cy;
       }
 
@@ -1901,7 +1947,7 @@
         && handoff.expectedKey === ctx.selectedKey
         && Number.isFinite(handoff.progress));
       const handoffT = handoffValid ? Math.abs(clampNumber(handoff.progress, -1, 1)) : 0;
-      const startScale = scale + (1 - scale) * handoffT;
+      const startScale = activeBaseScale + (1 - activeBaseScale) * handoffT;
       const startDx = activeStartDx * (1 - handoffT);
       const startDy = activeStartDy * (1 - handoffT);
       const startOpacity = neighborOpacity + (1 - neighborOpacity) * handoffT;
@@ -1949,7 +1995,7 @@
           oldActive.style.margin = "0";
           oldActive.style.pointerEvents = "none";
           oldActive.style.zIndex = "2";
-          oldActive.style.transformOrigin = "center center";
+          oldActive.style.transformOrigin = "left center";
           if (oldActiveRect) {
             oldActive.style.left = `${oldActiveRect.left}px`;
             oldActive.style.top = `${oldActiveRect.top}px`;
@@ -1966,7 +2012,7 @@
           oldActive,
           [
             { transform: "translate3d(0, 0, 0) scale(1)", opacity: "1" },
-            { transform: `translate3d(${ghostDx.toFixed(2)}px, ${ghostDy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, opacity: String(neighborOpacity) },
+            { transform: `translate3d(${ghostDx.toFixed(2)}px, ${ghostDy.toFixed(2)}px, 0) scale(${ghostScale.toFixed(4)})`, opacity: String(neighborOpacity) },
           ],
           { duration: MOTION.wheelMs, easing: MOTION.easeOut },
         );
@@ -1974,7 +2020,7 @@
 
       if (newActive && ctx.level !== "letter") {
         if (newActive.style) {
-          try { newActive.style.transformOrigin = "center center"; } catch (error) { /* ignore */ }
+          try { newActive.style.transformOrigin = "left center"; } catch (error) { /* ignore */ }
         }
         startAnimation(
           newActive,
