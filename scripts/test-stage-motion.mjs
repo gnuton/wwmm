@@ -551,6 +551,8 @@ function createView(env, options = {}) {
   assert.equal(prev.getAttribute("aria-hidden"), "true");
   assert.equal(next.getAttribute("aria-hidden"), "true");
   assert.equal(viewport.getAttribute("aria-busy"), "false");
+  assert.equal(env.rail.hidden, true, "game level uses the title reel as its single picker");
+  assert.equal(env.rail.querySelectorAll(".rail-item").length, 0, "no duplicate game rail");
   view.destroy();
 }
 
@@ -689,11 +691,23 @@ await (async () => {
   await env.finishAnimations();
   assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "false");
 
-  const railButton = env.rail.querySelector(".rail-item") || env.rail.querySelector("button");
+  const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
+  view.render(snapshot({
+    level: "letter",
+    transition: "init",
+    items: letters,
+    selectedIndex: 0,
+    selectedKey: "A",
+    wheel: { level: "letter", path: "/mame", items: letters, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  calls.length = 0;
+  const railButton = env.rail.querySelector(".rail-item");
+  assert.ok(railButton, "letter rail rendered");
   env.pointer(railButton, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(railButton, "pointermove", 100, 100);
-  assert.equal(env.stage.classList.contains("is-dragging"), false, "rail buttons remain excluded");
+  env.pointer(railButton, "pointermove", 100, 200);
+  env.pointer(railButton, "pointerup", 100, 200);
+  assert.deepEqual(calls, [1], "vertical drag starting on a rail option steps the selection");
   view.destroy();
 })();
 
@@ -739,7 +753,8 @@ await (async () => {
   const railA = env.rail.querySelectorAll(".rail-item").find((b) => b.getAttribute("data-key") === "A");
   const railC = env.rail.querySelectorAll(".rail-item").find((b) => b.getAttribute("data-key") === "C");
   assert.ok(railA.classList.contains("is-selected"));
-  assert.equal(railA.getAttribute("aria-pressed"), "true", "real aria state stays on A");
+  assert.equal(railA.getAttribute("aria-selected"), "true", "real aria state stays on A");
+  assert.equal(railA.getAttribute("role"), "option");
   assert.ok(railC.classList.contains("is-intro-preview"));
   assert.equal(realLetter.textContent, "A", "real sentence token text never changes");
   view.render({ ...snap, transition: "refresh", direction: 0 });
@@ -1375,7 +1390,7 @@ await (async () => {
   env.advance(10);
   env.pointer(button, "pointermove", 100, -100);
   const fullStyle = env.sceneImgB.style.transform;
-  assert.ok(fullStyle.includes("translate3d(-2.000%, 0, 0)"));
+  assert.ok(fullStyle.includes("translate3d(0, -2.000%, 0)"));
   const scaleMatch = /scale\(([0-9.]+)\)/.exec(fullStyle);
   assert.ok(scaleMatch, "fallback has explicit scale");
   assert.ok(Number(scaleMatch[1]) >= 1.04, `fallback full-drag scale ${scaleMatch[1]} covers full translation`);
@@ -1539,14 +1554,67 @@ await (async () => {
     selectedKey: "A",
     wheel: { level: "letter", path: "/mame", items: eightLetters, platformId: "mame", platformLabel: "Arcade / MAME" },
   }));
+  assert.equal(railEnv.rail.getAttribute("role"), "listbox");
+  assert.equal(railEnv.rail.getAttribute("aria-orientation"), "vertical");
   const buttons = railEnv.rail.querySelectorAll(".rail-item");
   assert.equal(buttons.length, 5, "windowed rail shows five options");
   assert.deepEqual(buttons.map((b) => b.getAttribute("data-key")), ["G", "H", "A", "B", "C"]);
-  assert.ok(railEnv.rail.classList.contains("is-windowed"));
   assert.ok(buttons[2].classList.contains("is-selected"));
+  assert.equal(buttons[2].getAttribute("aria-selected"), "true");
+  assert.equal(buttons[2].getAttribute("aria-posinset"), "1");
+  assert.equal(buttons[2].getAttribute("aria-setsize"), "8");
   buttons[4].click();
   assert.deepEqual(selected, ["C"], "tapping a vertical option selects its key");
+
+  const fiveLetters = ["A", "B", "C", "D", "E"].map((key) => letterItem(key));
+  railView.render(snapshot({
+    level: "letter",
+    items: fiveLetters,
+    selectedIndex: 0,
+    selectedKey: "A",
+    wheel: { level: "letter", path: "/mame", items: fiveLetters, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  const fiveButtons = railEnv.rail.querySelectorAll(".rail-item");
+  assert.deepEqual(fiveButtons.map((b) => b.getAttribute("data-key")), ["D", "E", "A", "B", "C"]);
+  assert.ok(fiveButtons[2].classList.contains("is-selected"), "five-item list is centered like longer lists");
+
+  const threeLetters = ["A", "B", "C"].map((key) => letterItem(key));
+  railView.render(snapshot({
+    level: "letter",
+    items: threeLetters,
+    selectedIndex: 0,
+    selectedKey: "A",
+    wheel: { level: "letter", path: "/mame", items: threeLetters, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  assert.equal(railEnv.rail.children.length, 5, "short lists keep the same five-slot height");
+  assert.ok(railEnv.rail.children[0].classList.contains("rail-spacer"));
+  assert.ok(railEnv.rail.children[4].classList.contains("rail-spacer"));
+  const shortButtons = railEnv.rail.querySelectorAll(".rail-item");
+  assert.deepEqual(shortButtons.map((b) => b.getAttribute("data-key")), ["C", "A", "B"]);
+  assert.ok(shortButtons[1].classList.contains("is-selected"), "short list keeps the selected option centered");
   railView.destroy();
+
+  const focusEnv = createEnvironment();
+  const focusView = createView(focusEnv);
+  const focusLetters = [letterItem("A"), letterItem("B"), letterItem("C")];
+  const focusSnap = (selectedIndex) => snapshot({
+    level: "letter",
+    transition: "move",
+    direction: 1,
+    items: focusLetters,
+    selectedIndex,
+    selectedKey: focusLetters[selectedIndex].key,
+    wheel: { level: "letter", path: "/mame", items: focusLetters, platformId: "mame", platformLabel: "Arcade / MAME" },
+  });
+  focusView.render(focusSnap(0));
+  const focusedOption = focusEnv.rail.querySelector(".rail-item.is-selected");
+  focusedOption.focus();
+  assert.equal(focusEnv.document.activeElement, focusedOption);
+  focusView.render(focusSnap(1));
+  const nextOption = focusEnv.rail.querySelector(".rail-item.is-selected");
+  assert.equal(focusEnv.document.activeElement, nextOption, "focus follows the selected option across a rail rebuild");
+  assert.equal(nextOption.getAttribute("data-key"), "B");
+  focusView.destroy();
 })();
 
 console.log("stage-motion tests passed");

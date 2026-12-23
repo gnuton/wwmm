@@ -110,15 +110,22 @@ assert.deepEqual(neighborItems(["a", "b"], 0), { prev: "b", next: "b" });
 assert.deepEqual(neighborItems(["a"], 0), { prev: null, next: null });
 assert.deepEqual(neighborItems([], 0), { prev: null, next: null });
 
-// 5b. Vertical rail window wraps around the selected option and centers it.
+// 5b. Vertical rail window always returns five centered slots, blanking duplicates on short lists.
 {
   const items = ["a", "b", "c", "d", "e", "f", "g", "h"];
   const windowed = railWindowItems(items, 0);
-  assert.deepEqual(windowed.map((cell) => cell.item), ["g", "h", "a", "b", "c"]);
-  assert.deepEqual(windowed.map((cell) => cell.offset), [-2, -1, 0, 1, 2]);
+  assert.deepEqual(windowed.map((cell) => cell && cell.item), ["g", "h", "a", "b", "c"]);
+  assert.deepEqual(windowed.map((cell) => cell && cell.offset), [-2, -1, 0, 1, 2]);
   assert.equal(windowed[2].index, 0, "selected item stays in the center slot");
+  const five = railWindowItems(["a", "b", "c", "d", "e"], 0);
+  assert.deepEqual(five.map((cell) => cell && cell.item), ["d", "e", "a", "b", "c"]);
+  const four = railWindowItems(["a", "b", "c", "d"], 0);
+  assert.deepEqual(four.map((cell) => cell && cell.item), ["c", "d", "a", "b", null]);
   const short = railWindowItems(["a", "b", "c"], 1);
-  assert.deepEqual(short.map((cell) => cell.item), ["a", "b", "c"]);
+  assert.deepEqual(short.map((cell) => cell && cell.item), [null, "a", "b", "c", null]);
+  assert.equal(short[2].index, 1, "short lists keep the selected item centered");
+  const single = railWindowItems(["a"], 0);
+  assert.deepEqual(single.map((cell) => cell && cell.item), [null, null, "a", null, null]);
   assert.deepEqual(railWindowItems([], 0), []);
 }
 
@@ -200,9 +207,9 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.match(stylesSource, /\.monitor-shot\.is-pending\s*\{\s*visibility:\s*hidden;\s*\}/);
   assert.match(stylesSource, /\.stage-rail\s*\{[^}]*flex-direction:\s*column/, "rail is a vertical column");
   assert.match(stylesSource, /\.title-viewport\s*\{[^}]*overflow-y:\s*clip/, "title reel clips vertically");
-  assert.match(stylesSource, /\.title-slot\.is-prev\s*\{\s*transform:\s*translateY\(-100%\)/, "previous title sits above");
-  assert.match(stylesSource, /\.title-slot\.is-next\s*\{\s*transform:\s*translateY\(100%\)/, "next title sits below");
-  assert.doesNotMatch(stylesSource, /\.title-slot\.is-(?:prev|next)\s*\{[^}]*translateX/, "title slots do not slide horizontally");
+  assert.match(stylesSource, /\.title-slot\.is-prev\s*\{\s*top:\s*-100%;\s*\}/, "previous title sits one viewport-height above");
+  assert.match(stylesSource, /\.title-slot\.is-next\s*\{\s*top:\s*100%;\s*\}/, "next title sits one viewport-height below");
+  assert.doesNotMatch(stylesSource, /\.title-slot\.is-(?:prev|next)\s*\{[^}]*(?:translateX|translateY)/, "title slots anchor to the track height instead of their own height");
   assert.match(stageViewSource, /function titleTransformFor\(progress\)\s*\{\s*return `translate3d\(0, /, "title transform is vertical");
 }
 
