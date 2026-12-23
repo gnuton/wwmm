@@ -1290,4 +1290,22 @@ await (async () => {
   view.destroy();
 })();
 
+// 19. Platform breadcrumb in letter/game levels keeps the logo instead of reverting to text.
+{
+  const env = createEnvironment();
+  const view = createView(env);
+  const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
+  view.render(letterSnapshot(letters, 0));
+  const platformDone = env.sentence.querySelectorAll(".sentence-token.is-done")
+    .find((button) => button.getAttribute("data-token") === "platform");
+  assert.ok(platformDone, "platform breadcrumb rendered");
+  const logo = platformDone.querySelector(".platform-logo");
+  assert.ok(logo, "platform breadcrumb uses logo");
+  assert.equal(logo.getAttribute("src"), "assets/logos/mame.svg");
+  assert.equal(platformDone.getAttribute("aria-label"), "Go back to MAME");
+  assert.ok(platformDone.textContent.includes("MAME"), "accessible platform name remains");
+  assert.ok(platformDone.querySelector(".sentence-done-sep"), "comma separator remains");
+  view.destroy();
+}
+
 console.log("stage-motion tests passed");

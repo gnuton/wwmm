@@ -262,6 +262,7 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.match(stylesSource, /\.stage-details\s*\{[^}]*flex-direction:\s*column/, "details stack under the visual on desktop");
   assert.match(stylesSource, /\.stage-details \.stage-meta\s*\{[^}]*margin-top:\s*0/, "meta sits under the picture");
   assert.match(stylesSource, /\.sentence-token\.is-active\s*\{[^}]*animation:\s*none/, "active token CSS animation does not fight wheel motion");
+  assert.match(stylesSource, /\.sentence-token\.is-done \.platform-logo\s*\{/, "platform breadcrumb logo is styled");
   assert.doesNotMatch(stylesSource, /\.wheel-neighbor\s*\{[^}]*transition:[^}]*opacity/, "neighbour opacity is not transitioned during scrub");
   assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*--wheel-indent:\s*0px/, "wheel indent CSS variable exists");
   assert.match(stylesSource, /\.wheel-side\s*\{[^}]*padding-left:\s*var\(--wheel-indent/, "side wheel lists shift by the active indent");
