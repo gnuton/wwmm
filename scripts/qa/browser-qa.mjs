@@ -17,6 +17,8 @@
  * TV (webOS) and Steam Deck flows.
  */
 import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -33,9 +35,9 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-function startServer() {
+function startServer(cwd = ROOT) {
   const proc = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1"], {
-    cwd: ROOT,
+    cwd,
     stdio: ["ignore", "pipe", "pipe"],
   });
   return new Promise((resolve, reject) => {
@@ -95,19 +97,26 @@ async function domClick(page, selector) {
   await page.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (el) el.click(); })()`);
 }
 
-async function openPage({ width = 1280, height = 800, dpr = 1, mobile = false, ua = "" } = {}) {
+async function openPage({ width = 1280, height = 800, dpr = 1, mobile = false, ua = "", base = BASE } = {}) {
   const page = await launch({ width, height, dpr, mobile });
   try {
     await page.send("Network.enable");
     await page.send("Network.setBlockedURLs", { urls: ["*cdn.emulatorjs.org*"] });
     if (ua) await page.send("Emulation.setUserAgentOverride", { userAgent: ua });
-    await page.goto(BASE);
+    await page.goto(base);
     await ready(page);
     return page;
   } catch (err) {
     try { await page.close(); } catch (_) { /* ignore */ }
     throw err;
   }
+}
+
+function requestedUrls(page, pattern) {
+  return page.events
+    .filter((event) => event.method === "Network.requestWillBeSent")
+    .map((event) => event.params && event.params.request && event.params.request.url)
+    .filter((url) => typeof url === "string" && pattern.test(url));
 }
 
 async function typeSearch(page, query) {
@@ -321,7 +330,7 @@ async function scenarioResetRemaps() {
       settings: { scanlines: true },
       cheats: [],
     }))`);
-    await typeSearch(page, "Champion Edition");
+    await typeSearch(page, "Street Fighter II': Champion Edition");
     await openSettings(page);
     await openTestpadSection(page);
     await domClick(page, "#testpad-reset-btn");
@@ -533,6 +542,248 @@ async function scenarioSteamDeck() {
   }
 }
 
+async function scenarioManifestLazyLoading() {
+  const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "wwmm-manifest-qa-"));
+  const excluded = new Set(["catalog.index.json", "catalog.json", "catalog.trace.json", "catalogs", ".git"]);
+  for (const name of fs.readdirSync(ROOT)) {
+    if (excluded.has(name)) continue;
+    try {
+      fs.symlinkSync(path.join(ROOT, name), path.join(fixtureDir, name));
+    } catch (_) { /* ignore symlink failures for optional entries */ }
+  }
+  const fixtureEntries = {
+    mame: [
+      { id: "pacman", title: "Pac-Man", platform: "mame", core: "arcade", year: 1980, manufacturer: "Namco", tags: [] },
+    ],
+    nes: [
+      { id: "contra", title: "Contra", platform: "nes", core: "fceumm", year: 1988, manufacturer: "Konami", tags: [] },
+      { id: "zelda", title: "The Legend of Zelda", platform: "nes", core: "fceumm", year: 1986, manufacturer: "Nintendo", tags: [] },
+    ],
+    snes: [
+      { id: "supermario", title: "Super Mario World", platform: "snes", core: "snes9x", year: 1990, manufacturer: "Nintendo", tags: [] },
+    ],
+  };
+  fs.mkdirSync(path.join(fixtureDir, "catalogs"));
+  for (const [id, entries] of Object.entries(fixtureEntries)) {
+    fs.writeFileSync(
+      path.join(fixtureDir, "catalogs", `${id}.json`),
+      JSON.stringify({ schemaVersion: 2, entries }),
+    );
+  }
+  // c64.json is intentionally absent so loadAll() fails after snes commits.
+  fs.writeFileSync(path.join(fixtureDir, "catalog.index.json"), JSON.stringify({
+    schemaVersion: 3,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    defaultPlatform: "mame",
+    platforms: [
+      { id: "mame", order: 10, count: 1, file: "catalogs/mame.json" },
+      { id: "nes", order: 20, count: 5, file: "catalogs/nes.json" },
+      { id: "snes", order: 30, count: 1, file: "catalogs/snes.json" },
+      { id: "c64", order: 40, count: 1, file: "catalogs/c64.json" },
+    ],
+  }, null, 2));
+
+  const server = await startServer(fixtureDir);
+  const base = `http://127.0.0.1:${server.port}/`;
+  let page = null;
+  try {
+    page = await openPage({ base });
+    await waitFor(page, `(document.querySelector("#result-count")?.textContent || "") === "4 platforms"`);
+    const startup = await page.eval(`(() => ({
+      meta: document.querySelector("#settings-catalog-meta")?.textContent || "",
+      count: document.querySelector("#result-count")?.textContent || "",
+      all: window.Catalog.getAll().length,
+      loaded: ["mame", "nes", "snes", "c64"].map((id) => window.Catalog.isPlatformLoaded(id)),
+      sentence: document.querySelector("#sentence")?.textContent || "",
+    }))()`);
+    assert(startup.meta.includes("8 games · 4 platforms"), "manifest meta wrong: " + startup.meta);
+    assert(startup.all === 1, "startup should load only default platform entries: " + startup.all);
+    assert(JSON.stringify(startup.loaded) === JSON.stringify([true, false, false, false]),
+      "startup loaded state wrong: " + JSON.stringify(startup.loaded));
+    assert(/MAME|Arcade/i.test(startup.sentence), "startup root selection wrong: " + startup.sentence);
+    let chunkRequests = requestedUrls(page, /\/catalogs\//);
+    assert(chunkRequests.length === 1 && /\/catalogs\/mame\.json$/.test(chunkRequests[0]),
+      "startup should fetch only default chunk: " + JSON.stringify(chunkRequests));
+
+    // Hold a gamepad direction across the lazy-load rebuild: it must not double-fire.
+    await page.eval(`(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      window.__testPad = {
+        connected: true,
+        id: "Test Pad (STANDARD GAMEPAD Vendor: 0000 Product: 0000)",
+        mapping: "standard",
+        buttons,
+        axes: [0, 0, 0, 0],
+      };
+      window.__testPads = [window.__testPad];
+      Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__testPads });
+    })()`);
+    await sleep(150);
+    await page.eval(`(() => {
+      window.__testPad.buttons[13].pressed = true;
+      window.__testPad.buttons[13].value = 1;
+    })()`);
+    await waitFor(page, `window.Catalog.isPlatformLoaded("nes")`);
+    await waitFor(page, `(() => (document.querySelector("#sentence")?.textContent || "").includes("Nintendo Entertainment System"))()`);
+    await sleep(300);
+    const heldAfterRebuild = await page.eval(`(() => ({
+      saved: localStorage.getItem("wwwmame.menu.v1") || "",
+      snesLoaded: window.Catalog.isPlatformLoaded("snes"),
+      all: window.Catalog.getAll().length,
+      sentence: document.querySelector("#sentence")?.textContent || "",
+    }))()`);
+    assert(heldAfterRebuild.saved.includes('"key":"nes"'), "rebuild lost NES selection: " + heldAfterRebuild.saved);
+    assert(!heldAfterRebuild.snesLoaded, "held gamepad button double-fired across rebuild");
+    assert(heldAfterRebuild.all === 3, "NES chunk entries missing: " + heldAfterRebuild.all);
+    chunkRequests = requestedUrls(page, /\/catalogs\//);
+    assert(chunkRequests.filter((u) => /\/catalogs\/nes\.json$/.test(u)).length === 1,
+      "nes chunk not fetched exactly once: " + JSON.stringify(chunkRequests));
+    assert(chunkRequests.filter((u) => /\/catalogs\/snes\.json$/.test(u)).length === 0,
+      "snes chunk fetched before search: " + JSON.stringify(chunkRequests));
+
+    // Release, then verify the pad works again and moves back to MAME.
+    await page.eval(`(() => {
+      window.__testPad.buttons[13].pressed = false;
+      window.__testPad.buttons[13].value = 0;
+    })()`);
+    await sleep(150);
+    await page.eval(`(() => {
+      window.__testPad.buttons[12].pressed = true;
+      window.__testPad.buttons[12].value = 1;
+    })()`);
+    await waitFor(page, `(() => (document.querySelector("#sentence")?.textContent || "").includes("MAME"))()`);
+    await page.eval(`(() => {
+      window.__testPad.buttons[12].pressed = false;
+      window.__testPad.buttons[12].value = 0;
+      window.__testPads = [];
+    })()`);
+    await sleep(120);
+
+    // Search triggers loadAll(): snes commits, c64 404s. Rebuild must expose snes.
+    await page.eval(`(() => {
+      const input = document.querySelector("#search-input");
+      input.focus();
+      input.value = "Mario";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await waitFor(page, `window.Catalog.isPlatformLoaded("snes")`);
+    await waitFor(page, `(document.querySelector("#catalog-status")?.textContent || "").includes("Could not load all platforms")`);
+    await waitFor(page, `(document.querySelector("#result-count")?.textContent || "") === "1 result"`);
+    await sleep(500);
+    const partial = await page.eval(`(() => ({
+      status: document.querySelector("#catalog-status")?.textContent || "",
+      input: document.querySelector("#search-input")?.value || "",
+      count: document.querySelector("#result-count")?.textContent || "",
+      meta: document.querySelector("#settings-catalog-meta")?.textContent || "",
+      sentence: document.querySelector("#sentence")?.textContent || "",
+      all: window.Catalog.getAll().length,
+      loaded: ["mame", "nes", "snes", "c64"].map((id) => window.Catalog.isPlatformLoaded(id)),
+    }))()`);
+    assert(partial.input === "Mario", "search query lost after failure rebuild: " + partial.input);
+    assert(partial.count === "1 result", "loaded chunk missing from post-failure search model: " + partial.count);
+    assert(partial.sentence.includes("Super Mario World"), "post-failure search render wrong: " + partial.sentence);
+    assert(partial.status.includes("Could not load all platforms"), "failure status not shown after rebuild: " + partial.status);
+    assert(partial.all === 4, "committed chunks missing after partial loadAll failure: " + partial.all);
+    assert(JSON.stringify(partial.loaded) === JSON.stringify([true, true, true, false]),
+      "partial loaded state wrong: " + JSON.stringify(partial.loaded));
+    assert(partial.meta.includes("8 games · 4 platforms"), "manifest meta changed after lazy loads: " + partial.meta);
+    chunkRequests = requestedUrls(page, /\/catalogs\//);
+    assert(chunkRequests.filter((u) => /\/catalogs\/snes\.json$/.test(u)).length === 1,
+      "snes chunk fetch count wrong: " + JSON.stringify(chunkRequests));
+    assert(chunkRequests.filter((u) => /\/catalogs\/c64\.json$/.test(u)).length === 1,
+      "failed c64 chunk retried in a loop: " + JSON.stringify(chunkRequests));
+
+    // Clearing search returns to the menu; committed platforms must be usable without refetching.
+    await page.eval(`(() => {
+      const input = document.querySelector("#search-input");
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.blur();
+      const stage = document.querySelector("#stage");
+      if (stage) stage.focus();
+    })()`);
+    await waitFor(page, `(document.querySelector("#result-count")?.textContent || "") === "4 platforms"`);
+    await page.key("ArrowDown", "ArrowDown", 40);
+    await waitFor(page, `(() => (document.querySelector("#sentence")?.textContent || "").includes("Nintendo Entertainment System"))()`);
+    await page.key("ArrowDown", "ArrowDown", 40);
+    await waitFor(page, `(() => (document.querySelector("#sentence")?.textContent || "").includes("Super Nintendo Entertainment System"))()`);
+    await page.key("Enter", "Enter", 13);
+    await waitFor(page, `(document.querySelector("#result-count")?.textContent || "") === "1 letter"`);
+    const afterClear = await page.eval(`(() => ({
+      count: document.querySelector("#result-count")?.textContent || "",
+      sentence: document.querySelector("#sentence")?.textContent || "",
+      all: window.Catalog.getAll().length,
+      snesLoaded: window.Catalog.isPlatformLoaded("snes"),
+      status: document.querySelector("#catalog-status")?.textContent || "",
+    }))()`);
+    assert(afterClear.snesLoaded && afterClear.all === 4, "loaded chunks unusable after clearing search: " + JSON.stringify(afterClear));
+    assert(afterClear.count === "1 letter", "snes letter wheel wrong after clearing search: " + afterClear.count);
+    assert(afterClear.status.includes("Could not load all platforms"), "failure status lost after clearing search: " + afterClear.status);
+    chunkRequests = requestedUrls(page, /\/catalogs\//);
+    assert(chunkRequests.filter((u) => /\/catalogs\/nes\.json$/.test(u)).length === 1,
+      "nes chunk refetched after clear search: " + JSON.stringify(chunkRequests));
+    assert(chunkRequests.filter((u) => /\/catalogs\/snes\.json$/.test(u)).length === 1,
+      "snes chunk refetched after clear search: " + JSON.stringify(chunkRequests));
+    assert(chunkRequests.filter((u) => /\/catalogs\/c64\.json$/.test(u)).length === 1,
+      "c64 chunk retried after clearing search: " + JSON.stringify(chunkRequests));
+
+    // Saved favorites on lazy platforms must survive reload: seed a NES favorite,
+    // clear menu state, reload, and verify startup loads only MAME + NES and shows
+    // the Favorites root entry without fetching snes/c64.
+    await page.eval(`new Promise((resolve, reject) => {
+      const req = indexedDB.open("wwwmame.favorites.v1", 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("favorites")) db.createObjectStore("favorites", { keyPath: "gameKey" });
+        if (!db.objectStoreNames.contains("roms")) db.createObjectStore("roms");
+      };
+      req.onerror = () => reject(req.error || new Error("indexedDB open failed"));
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction("favorites", "readwrite");
+        tx.objectStore("favorites").put({
+          gameKey: "nes:contra",
+          title: "Contra",
+          romFileName: "contra.nes",
+          size: 1,
+          type: "application/octet-stream",
+          savedAt: Date.now(),
+        });
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onerror = () => reject(tx.error || new Error("favorite seed failed"));
+      };
+    })`);
+    await page.eval(`localStorage.clear()`);
+    const chunkRequestsBeforeReload = requestedUrls(page, /\/catalogs\//).length;
+    await page.goto(base + "?favorite-reload=1");
+    await waitFor(page, `window.Catalog && Catalog.state.loaded && Catalog.isPlatformLoaded("nes") && Catalog.getAll().length === 3`, 12000);
+    await waitFor(page, `(document.querySelector("#result-count")?.textContent || "").length > 0`, 12000);
+    await sleep(300);
+    const favoriteReload = await page.eval(`(() => ({
+      loaded: ["mame", "nes", "snes", "c64"].map((id) => window.Catalog.isPlatformLoaded(id)),
+      contra: !!window.Catalog.getByKey("nes:contra"),
+      all: window.Catalog.getAll().length,
+      stage: (document.querySelector("#stage")?.innerText || "").replace(/\\s+/g, " "),
+      count: document.querySelector("#result-count")?.textContent || "",
+    }))()`);
+    assert(JSON.stringify(favoriteReload.loaded) === JSON.stringify([true, true, false, false]),
+      "startup should load only default + favorite platform chunks: " + JSON.stringify(favoriteReload.loaded));
+    assert(favoriteReload.contra && favoriteReload.all === 3, "favorite NES game missing after reload: " + JSON.stringify(favoriteReload));
+    assert(/Favorites/i.test(favoriteReload.stage), "Favorites entry missing after reload: " + favoriteReload.stage.slice(0, 200));
+    const reloadChunkRequests = requestedUrls(page, /\/catalogs\//).slice(chunkRequestsBeforeReload);
+    assert(reloadChunkRequests.some((u) => /\/catalogs\/mame\.json$/.test(u)), "default chunk not fetched on favorites reload");
+    assert(reloadChunkRequests.some((u) => /\/catalogs\/nes\.json$/.test(u)), "favorite platform chunk not fetched on reload");
+    assert(!reloadChunkRequests.some((u) => /\/catalogs\/(snes|c64)\.json$/.test(u)),
+      "unrelated platform chunks fetched on favorites reload: " + JSON.stringify(reloadChunkRequests));
+    assertNoExceptions(page, "manifest lazy loading");
+    console.log("ok - manifest lazy loading, held gamepad latch and partial loadAll failure recovery");
+  } finally {
+    try { if (page) await page.close(); } catch (_) { /* ignore */ }
+    try { server.proc.kill("SIGKILL"); } catch (_) { /* ignore */ }
+    try { fs.rmSync(fixtureDir, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+  }
+}
+
 async function main() {
   const requireChrome = process.argv.includes("--require-chrome") || process.env.WWMM_QA_REQUIRE_CHROME === "1";
   if (!findChrome()) {
@@ -553,6 +804,7 @@ async function main() {
       scenarioPhoneTouch,
       scenarioTVWebOS,
       scenarioSteamDeck,
+      scenarioManifestLazyLoading,
     ];
     for (const scenario of scenarios) await scenario();
     console.log("browser QA tests passed");

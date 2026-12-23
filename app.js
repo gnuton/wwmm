@@ -29,7 +29,15 @@
   let model = null;
   let stageView = null;
   let menuInput = null;
+  let menuStore = null;
   let registry = null;
+  const pendingPlatformLoads = new Set();
+  const failedPlatformLoads = new Set();
+  let allPlatformsLoading = null;
+  let mountedEntryCount = 0;
+  let mountedLoadedPlatforms = new Set();
+  let mountingMenuRuntime = false;
+  let gamepadLatchRaf = null;
   let pendingPickerGame = null;
   let pendingFavoriteGame = null;
   let launchAttemptToken = 0;
@@ -826,6 +834,7 @@
       });
       searchInput.addEventListener("input", () => {
         if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
+        failedPlatformLoads.clear();
         if (controller) controller.setSearch(searchInput.value);
       });
     }
@@ -1979,18 +1988,429 @@
     }
   }
 
-  function updateCatalogMeta(entries) {
-    const metaEl = $("#settings-catalog-meta");
-    if (!metaEl) return;
-    const count = Array.isArray(entries) ? entries.length : 0;
-    let platformCount = 0;
+  function getCatalogManifest() {
+    return typeof Catalog !== "undefined" && Catalog && typeof Catalog.getManifest === "function"
+      ? Catalog.getManifest()
+      : null;
+  }
+
+  function catalogPlatformLabel(platformId) {
     try {
-      if (registry && typeof registry.list === "function") {
-        const list = registry.list();
-        platformCount = Array.isArray(list) ? list.length : 0;
+      if (registry && typeof registry.get === "function") {
+        const platform = registry.get(platformId);
+        if (platform) {
+          if (typeof platform.label === "string" && platform.label.trim() !== "") return platform.label.trim();
+          if (typeof platform.shortLabel === "string" && platform.shortLabel.trim() !== "") return platform.shortLabel.trim();
+        }
       }
     } catch (_) { /* ignore */ }
+    return platformId;
+  }
+
+  function manifestPlatformId(summary) {
+    return summary && typeof summary === "object" && typeof summary.id === "string"
+      ? summary.id.trim()
+      : "";
+  }
+
+  function manifestPlatformHasFile(summary) {
+    return !!(summary && typeof summary === "object"
+      && manifestPlatformId(summary) !== ""
+      && typeof summary.file === "string" && summary.file.trim() !== "");
+  }
+
+  function loadedManifestPlatformIds() {
+    const ids = new Set();
+    const manifest = getCatalogManifest();
+    if (!manifest || !Array.isArray(manifest.platforms)) return ids;
+    if (typeof Catalog.isPlatformLoaded !== "function") return ids;
+    for (const summary of manifest.platforms) {
+      if (!manifestPlatformHasFile(summary)) continue;
+      const id = manifestPlatformId(summary);
+      if (Catalog.isPlatformLoaded(id)) ids.add(id);
+    }
+    return ids;
+  }
+
+  function unloadedManifestPlatformIds() {
+    const ids = [];
+    const manifest = getCatalogManifest();
+    if (!manifest || !Array.isArray(manifest.platforms)) return ids;
+    if (typeof Catalog.isPlatformLoaded !== "function") return ids;
+    const seen = new Set();
+    for (const summary of manifest.platforms) {
+      if (!manifestPlatformHasFile(summary)) continue;
+      const id = manifestPlatformId(summary);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      if (!Catalog.isPlatformLoaded(id)) ids.push(id);
+    }
+    return ids;
+  }
+
+  function allPlatformsLoaded() {
+    const manifest = getCatalogManifest();
+    if (!manifest || !Array.isArray(manifest.platforms)) return true;
+    return unloadedManifestPlatformIds().length === 0;
+  }
+
+  function catalogHasUnmountedChanges() {
+    const entries = Catalog.getAll();
+    if (entries.length !== mountedEntryCount) return true;
+    const loaded = loadedManifestPlatformIds();
+    if (loaded.size !== mountedLoadedPlatforms.size) return true;
+    for (const id of loaded) {
+      if (!mountedLoadedPlatforms.has(id)) return true;
+    }
+    for (const id of mountedLoadedPlatforms) {
+      if (!loaded.has(id)) return true;
+    }
+    return false;
+  }
+
+  function hasPendingCatalogLoads() {
+    return pendingPlatformLoads.size > 0 || !!allPlatformsLoading;
+  }
+
+  function hasActiveGamepadInput() {
+    try {
+      if (!navigator || typeof navigator.getGamepads !== "function") return false;
+      const pads = navigator.getGamepads() || [];
+      const api = window.MenuInput;
+      for (const pad of pads) {
+        if (!pad || pad.connected === false) continue;
+        if (api && typeof api.resolveGamepadState === "function") {
+          const deadzone = api.DEFAULTS && typeof api.DEFAULTS.deadzone === "number"
+            ? api.DEFAULTS.deadzone
+            : 0.55;
+          const state = api.resolveGamepadState(pad, { deadzone });
+          if (state.moveDir || state.hopDir || state.activate || state.back || state.search) {
+            return true;
+          }
+        } else {
+          const buttons = pad.buttons || [];
+          if (Array.from(buttons).some((button) => (
+            button && (typeof button === "number"
+              ? button > 0.5
+              : (button.pressed || Number(button.value) > 0.5))
+          ))) {
+            return true;
+          }
+          const axes = pad.axes || [];
+          if (Array.from(axes).some((axis) => Math.abs(Number(axis) || 0) > 0.55)) return true;
+        }
+      }
+    } catch (_) { /* ignore */ }
+    return false;
+  }
+
+  function stopGamepadLatchMonitor() {
+    if (gamepadLatchRaf === null) return;
+    try {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(gamepadLatchRaf);
+    } catch (_) { /* ignore */ }
+    gamepadLatchRaf = null;
+  }
+
+  function startGamepadLatchMonitor(latchState) {
+    stopGamepadLatchMonitor();
+    if (typeof requestAnimationFrame !== "function") {
+      latchState.latched = false;
+      return;
+    }
+    const tick = () => {
+      gamepadLatchRaf = null;
+      if (!latchState.latched) return;
+      if (!hasActiveGamepadInput()) {
+        latchState.latched = false;
+        return;
+      }
+      gamepadLatchRaf = requestAnimationFrame(tick);
+    };
+    gamepadLatchRaf = requestAnimationFrame(tick);
+  }
+
+  function createLatchedInputController(realController, latchState) {
+    const gated = new Set(["move", "moveBy", "selectKey", "hop", "activate", "back"]);
+    const wrapper = {};
+    for (const name of [
+      "move", "moveBy", "selectKey", "hop", "activate", "commitSelectedGame",
+      "back", "setSearch", "goTo", "getSnapshot", "consumeStartEffect", "getModel",
+      "persist", "refresh",
+    ]) {
+      if (typeof realController[name] !== "function") continue;
+      wrapper[name] = (...args) => {
+        if (latchState.latched && gated.has(name)) {
+          if (name === "back") return "locked";
+          return false;
+        }
+        return realController[name](...args);
+      };
+    }
+    return wrapper;
+  }
+
+  function handleMenuChange(snapshot, options) {
+    const opts = options && typeof options === "object" ? options : {};
+    currentSnapshot = snapshot;
+    if (opts.render !== false && !mountingMenuRuntime) renderMenu(snapshot);
+    if (opts.ensure !== false && !mountingMenuRuntime) ensureCatalogsForSnapshot(snapshot);
+  }
+
+  function mountMenuRuntime({ initial = false, skipEnsure = false } = {}) {
+    if (!registry) return;
+    stopGamepadLatchMonitor();
+    if (menuInput && typeof menuInput.destroy === "function") menuInput.destroy();
+    menuInput = null;
+    mountingMenuRuntime = true;
+    try {
+      const query = searchInput && typeof searchInput.value === "string" ? searchInput.value : "";
+      const previousSnapshot = currentSnapshot;
+      const previousSearchKey = previousSnapshot
+        && (previousSnapshot.isSearch || previousSnapshot.searching)
+        && typeof previousSnapshot.selectedKey === "string"
+        ? previousSnapshot.selectedKey
+        : "";
+      const entries = Catalog.getAll();
+      model = MenuModel.buildMenu({
+        entries,
+        registry,
+        favorites: Array.from(favoriteKeys),
+        catalogIndex: typeof Catalog.getManifest === "function" ? Catalog.getManifest() : null,
+      });
+      mountedEntryCount = entries.length;
+      mountedLoadedPlatforms = loadedManifestPlatformIds();
+      controller = MenuController.createMenuController({
+        model,
+        store: menuStore,
+        startSinglePlatform: true,
+        onChange: (snapshot) => handleMenuChange(snapshot),
+        onLaunch: (game) => tryAutoPlay(game),
+        onSearchChange: (value) => {
+          if (searchInput && searchInput.value !== value) searchInput.value = value;
+        },
+      });
+      currentSnapshot = controller.getSnapshot();
+      if (query !== "" && typeof controller.setSearch === "function") {
+        controller.setSearch(query);
+      }
+      if (query !== "" && previousSearchKey) {
+        const snapshotNow = controller.getSnapshot();
+        const items = snapshotNow && Array.isArray(snapshotNow.items) ? snapshotNow.items : [];
+        if ((snapshotNow.isSearch || snapshotNow.searching)
+            && items.some((item) => item && item.key === previousSearchKey)) {
+          controller.selectKey(previousSearchKey);
+        }
+      }
+      renderMenu(currentSnapshot);
+      let inputController = controller;
+      if (!initial && hasActiveGamepadInput()) {
+        const latchState = { latched: true };
+        inputController = createLatchedInputController(controller, latchState);
+        startGamepadLatchMonitor(latchState);
+      }
+      menuInput = MenuInput.createMenuInput({
+        controller: inputController,
+        searchInput,
+        focusTarget: () => {
+          if (stageView && typeof stageView.focus === "function") stageView.focus();
+        },
+        isBlocked: isMenuBlocked,
+        beforeInput: () => {
+          if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
+        },
+      });
+      if (!initial && typeof menuInput.refresh === "function") {
+        menuInput.refresh();
+      }
+      updateCatalogMeta();
+      if (initial) {
+        const startEffect = typeof controller.consumeStartEffect === "function"
+          ? controller.consumeStartEffect()
+          : (currentSnapshot && currentSnapshot.startEffect);
+        if (startEffect === "letter-intro"
+            && stageView
+            && typeof stageView.startLetterIntro === "function") {
+          stageView.startLetterIntro(currentSnapshot);
+        }
+      }
+    } finally {
+      mountingMenuRuntime = false;
+    }
+    if (!skipEnsure) handleMenuChange(currentSnapshot, { render: false });
+  }
+
+  function requestPlatformLoad(platformId) {
+    if (!platformId || platformId === "favorites") return;
+    const isLoaded = typeof Catalog.isPlatformLoaded === "function" && Catalog.isPlatformLoaded(platformId);
+    if (isLoaded) {
+      failedPlatformLoads.delete(platformId);
+      if (!mountedLoadedPlatforms.has(platformId) || catalogHasUnmountedChanges()) {
+        mountMenuRuntime();
+      }
+      return;
+    }
+    if (typeof Catalog.needsPlatformLoad !== "function" || !Catalog.needsPlatformLoad(platformId)) return;
+    if (pendingPlatformLoads.has(platformId)) return;
+    failedPlatformLoads.delete(platformId);
+    pendingPlatformLoads.add(platformId);
+    const label = catalogPlatformLabel(platformId);
+    if (!allPlatformsLoading) setStatus(`Loading ${label}…`);
+    Promise.resolve()
+      .then(() => Catalog.loadPlatform(platformId))
+      .then(() => {
+        pendingPlatformLoads.delete(platformId);
+        failedPlatformLoads.delete(platformId);
+        const loaded = typeof Catalog.isPlatformLoaded === "function"
+          ? Catalog.isPlatformLoaded(platformId)
+          : true;
+        if (loaded) mountMenuRuntime();
+        if (allPlatformsLoading) return;
+        if (pendingPlatformLoads.size === 0 && failedPlatformLoads.size === 0) {
+          setStatus("");
+        } else if (pendingPlatformLoads.size > 0) {
+          const nextId = pendingPlatformLoads.values().next().value;
+          setStatus(`Loading ${catalogPlatformLabel(nextId)}…`);
+        }
+      })
+      .catch((error) => {
+        pendingPlatformLoads.delete(platformId);
+        failedPlatformLoads.add(platformId);
+        const message = error && error.message ? error.message : String(error);
+        setStatus(`Could not load ${label}: ${message}`);
+        console.error(`Could not load ${label}`, error);
+      });
+  }
+
+  function ensureAllPlatforms() {
+    const manifest = getCatalogManifest();
+    if (!manifest || typeof Catalog.loadAll !== "function") return null;
+    if (allPlatformsLoaded()) {
+      failedPlatformLoads.clear();
+      return null;
+    }
+    if (allPlatformsLoading) return allPlatformsLoading;
+    if (failedPlatformLoads.size > 0) return null;
+    setStatus("Loading all platforms…");
+    const pendingBefore = unloadedManifestPlatformIds();
+    let failed = false;
+    const promise = Promise.resolve()
+      .then(() => Catalog.loadAll())
+      .then(() => {
+        failedPlatformLoads.clear();
+        if (catalogHasUnmountedChanges()) mountMenuRuntime();
+      })
+      .catch((error) => {
+        failed = true;
+        const message = error && error.message ? error.message : String(error);
+        const stillMissing = pendingBefore.filter((id) => (
+          typeof Catalog.isPlatformLoaded !== "function" || !Catalog.isPlatformLoaded(id)
+        ));
+        if (stillMissing.length > 0) failedPlatformLoads.add(stillMissing[0]);
+        setStatus(`Could not load all platforms: ${message}`);
+        console.error("Could not load all platforms", error);
+        if (catalogHasUnmountedChanges()) {
+          mountMenuRuntime({ skipEnsure: true });
+        }
+      })
+      .finally(() => {
+        if (allPlatformsLoading === promise) allPlatformsLoading = null;
+        if (!failed && pendingPlatformLoads.size === 0) setStatus("");
+      });
+    allPlatformsLoading = promise;
+    return promise;
+  }
+
+  function ensureCatalogsForSnapshot(snapshot) {
+    if (mountingMenuRuntime) return;
+    const manifest = getCatalogManifest();
+    if (!snapshot || !manifest) return;
+    const inputQuery = searchInput && typeof searchInput.value === "string"
+      ? searchInput.value.trim()
+      : "";
+    const snapshotQuery = typeof snapshot.query === "string" ? snapshot.query.trim() : "";
+    if (snapshot.isSearch
+        || snapshot.searching
+        || snapshot.level === "search"
+        || (snapshot.wheel && snapshot.wheel.level === "search")
+        || inputQuery !== ""
+        || snapshotQuery !== "") {
+      ensureAllPlatforms();
+      return;
+    }
+    let platformId = "";
+    if (snapshot.selectedItem && typeof snapshot.selectedItem.platformId === "string") {
+      platformId = snapshot.selectedItem.platformId;
+    } else if (snapshot.wheel && typeof snapshot.wheel.platformId === "string") {
+      platformId = snapshot.wheel.platformId;
+    }
+    if (!platformId || platformId === "favorites") return;
+    requestPlatformLoad(platformId);
+  }
+
+  function normalizedManifestPlatformCounts(manifest) {
+    const counts = new Map();
+    let list = null;
+    if (Array.isArray(manifest)) {
+      list = manifest;
+    } else if (manifest && typeof manifest === "object" && Array.isArray(manifest.platforms)) {
+      list = manifest.platforms;
+    }
+    if (!list) return counts;
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const id = typeof item.id === "string" ? item.id.trim() : "";
+      if (!id) continue;
+      const rawCount = item.count;
+      const count = typeof rawCount === "number" && Number.isFinite(rawCount) && rawCount >= 0
+        ? Math.floor(rawCount)
+        : 0;
+      counts.set(id, count);
+    }
+    return counts;
+  }
+
+  function updateCatalogMeta() {
+    const metaEl = $("#settings-catalog-meta");
+    if (!metaEl) return;
+    const manifest = getCatalogManifest();
+    let count = 0;
+    let platformCount = 0;
+    if (manifest) {
+      const counts = normalizedManifestPlatformCounts(manifest);
+      platformCount = counts.size;
+      for (const value of counts.values()) count += value;
+    } else {
+      count = typeof Catalog.getAll === "function" ? Catalog.getAll().length : 0;
+      try {
+        if (registry && typeof registry.list === "function") {
+          const list = registry.list();
+          platformCount = Array.isArray(list) ? list.length : 0;
+        }
+      } catch (_) { /* ignore */ }
+    }
     metaEl.textContent = `${count.toLocaleString()} ${count === 1 ? "game" : "games"} · ${platformCount.toLocaleString()} ${platformCount === 1 ? "platform" : "platforms"} · catalog loaded`;
+  }
+
+  async function loadFavoritePlatformCatalogs() {
+    const manifest = typeof Catalog.getManifest === "function" ? Catalog.getManifest() : null;
+    if (!manifest || !Array.isArray(manifest.platforms)) return [];
+    const platformIds = new Set();
+    for (const key of favoriteKeys) {
+      if (typeof key !== "string") continue;
+      const sep = key.indexOf(":");
+      if (sep > 0) platformIds.add(key.slice(0, sep));
+    }
+    const failures = [];
+    await Promise.all(Array.from(platformIds).filter((id) => Catalog.needsPlatformLoad(id)).map(async (id) => {
+      try {
+        await Catalog.loadPlatform(id);
+      } catch (error) {
+        failures.push(id);
+        console.warn(`Could not load catalog for favorite platform "${id}"`, error);
+      }
+    }));
+    return failures;
   }
 
   async function init() {
@@ -2005,46 +2425,17 @@
       await Catalog.load();
       registry = window.PlatformRegistry.getCurrent();
       if (!registry) throw new Error("Platform registry is unavailable");
-      const entries = typeof Catalog.getAll === "function" ? Catalog.getAll() : [];
-      model = MenuModel.buildMenu({ entries, registry, favorites: Array.from(favoriteKeys) });
-      const store = MenuStore.createStore(MenuStore.getDefaultStorage());
+      const favoriteLoadFailures = await loadFavoritePlatformCatalogs();
+      menuStore = MenuStore.createStore(MenuStore.getDefaultStorage());
       stageView = createStageView();
-      controller = MenuController.createMenuController({
-        model,
-        store,
-        startSinglePlatform: true,
-        onChange: (snapshot) => {
-          currentSnapshot = snapshot;
-          renderMenu(snapshot);
-        },
-        onLaunch: (game) => tryAutoPlay(game),
-        onSearchChange: (value) => {
-          if (searchInput && searchInput.value !== value) searchInput.value = value;
-        },
-      });
-      currentSnapshot = controller.getSnapshot();
-      renderMenu(currentSnapshot);
-      const startEffect = typeof controller.consumeStartEffect === "function"
-        ? controller.consumeStartEffect()
-        : (currentSnapshot && currentSnapshot.startEffect);
-      if (startEffect === "letter-intro"
-          && stageView
-          && typeof stageView.startLetterIntro === "function") {
-        stageView.startLetterIntro(currentSnapshot);
+      mountMenuRuntime({ initial: true });
+      if (!hasPendingCatalogLoads()) {
+        if (favoriteLoadFailures.length > 0) {
+          setStatus(`Could not load saved favorites for: ${favoriteLoadFailures.join(", ")}`);
+        } else {
+          setStatus("");
+        }
       }
-      menuInput = MenuInput.createMenuInput({
-        controller,
-        searchInput,
-        focusTarget: () => {
-          if (stageView && typeof stageView.focus === "function") stageView.focus();
-        },
-        isBlocked: isMenuBlocked,
-        beforeInput: () => {
-          if (stageView && typeof stageView.finishIntro === "function") stageView.finishIntro();
-        },
-      });
-      updateCatalogMeta(entries);
-      setStatus("");
     } catch (e) {
       setStatus(`Catalog load failed: ${e.message || e}`);
       console.error(e);

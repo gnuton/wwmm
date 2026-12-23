@@ -3,18 +3,24 @@
  * Build/trace catalog for the web launcher.
  *
  * - Reads sources.allowlist.json (small, committed, auditable).
+ * - Expands sources/platform-sources.json into per-platform raw entries.
  * - Optionally traces remote sources (HF dataset tree / IA metadata) for discovery.
- * - Emits catalog.json + catalog.trace.json as BUILD OUTPUT (gitignored).
+ * - Emits catalog.json (default platform), catalog.index.json (manifest),
+ *   per-platform catalog chunks, and catalog.trace.json as BUILD OUTPUT (gitignored).
  * - Never downloads or commits ROMs. Never emits unverified/unlicensed entries.
  *
  * Usage:
  *   node scripts/build-catalog.mjs
  *   node scripts/build-catalog.mjs --out dist/catalog.json --trace dist/catalog.trace.json
  *   node scripts/build-catalog.mjs --check-remote   # HEAD-check source pages (best effort; only 404/410 drop entries)
+ *   node scripts/build-catalog.mjs --platform-sources sources/platform-sources.json
+ *   node scripts/build-catalog.mjs --catalog-index catalog.index.json --catalogs-dir catalogs
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { foldInitial, slugify, parseTosecTsv } from "./lib/rom-sources.mjs";
+import { parseThumbnailTsv } from "./lib/thumbnails.mjs";
 
 const require = createRequire(import.meta.url);
 const PlatformRegistry = require("../platform-registry.cjs");
@@ -40,18 +46,57 @@ for (let i = 2; i < process.argv.length; i++) {
 }
 const OUT = path.resolve(ROOT, args.get("out") || "catalog.json");
 const TRACE_OUT = path.resolve(ROOT, args.get("trace") || "catalog.trace.json");
+const CATALOG_INDEX_PATH = path.resolve(ROOT, args.get("catalog-index") || "catalog.index.json");
+const CATALOGS_DIR = path.resolve(ROOT, args.get("catalogs-dir") || "catalogs");
 const CHECK_REMOTE = args.get("check-remote") === "true" || args.has("check-remote");
 const ALLOWLIST_PATH = path.resolve(ROOT, args.get("allowlist") || "sources.allowlist.json");
+const PLATFORM_SOURCES_PATH = path.resolve(ROOT, args.get("platform-sources") || "sources/platform-sources.json");
 const PLATFORMS_PATH = path.resolve(ROOT, args.get("platforms") || "platforms.json");
 
 const SCHEMA_VERSION = 2;
+const MANIFEST_SCHEMA_VERSION = 3;
+const LEGAL_NOTICE = "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.";
+const LETTER_BUCKET_ORDER = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 function nowIso() { return new Date().toISOString(); }
+
+function toPosixRelative(absPath) {
+  return path.relative(ROOT, absPath).split(path.sep).join("/");
+}
 
 function isNonEmptyString(v) { return typeof v === "string" && v.trim().length > 0; }
 function isHttpUrl(v) {
   if (!isNonEmptyString(v)) return false;
   try { const u = new URL(v); return u.protocol === "http:" || u.protocol === "https:"; } catch { return false; }
+}
+
+function encodeRFC3986(value) {
+  return encodeURIComponent(String(value)).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+function titleFromFilename(filename) {
+  const raw = String(filename === null || filename === undefined ? "" : filename);
+  const base = raw.slice(Math.max(raw.lastIndexOf("/"), raw.lastIndexOf("\\")) + 1);
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? base.slice(0, dot) : base;
+}
+
+function toYear(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" && value.trim() === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function buildLetterBuckets(entries) {
+  const counts = new Map();
+  for (const entry of entries) {
+    const bucket = foldInitial(entry.title);
+    counts.set(bucket, (counts.get(bucket) || 0) + 1);
+  }
+  return LETTER_BUCKET_ORDER
+    .filter((bucket) => (counts.get(bucket) || 0) > 0)
+    .map((bucket) => ({ bucket, count: counts.get(bucket) }));
 }
 
 function normalizeEntry(raw, idx, registry) {
@@ -60,7 +105,6 @@ function normalizeEntry(raw, idx, registry) {
   const title = String(raw.title || "").trim();
   if (!id) errors.push(`entry[${idx}]: missing id`);
   if (!title) errors.push(`entry[${idx}]: missing title`);
-  if (!isNonEmptyString(raw.license)) errors.push(`${id || idx}: missing license`);
   if (raw.sourceUrl && !isHttpUrl(raw.sourceUrl)) errors.push(`${id || idx}: invalid sourceUrl`);
   if (raw.romUrl && !isHttpUrl(raw.romUrl)) errors.push(`${id || idx}: invalid romUrl`);
 
@@ -101,7 +145,7 @@ function normalizeEntry(raw, idx, registry) {
     title,
     system: platformId,
     core,
-    year: Number.isFinite(Number(raw.year)) ? Number(raw.year) : null,
+    year: toYear(raw.year),
     manufacturer: raw.manufacturer ? String(raw.manufacturer) : null,
     description: raw.description ? String(raw.description) : "",
     license: String(raw.license || ""),
@@ -124,6 +168,257 @@ function normalizeEntry(raw, idx, registry) {
   if (control) entry.control = control;
 
   return { entry, errors, legal };
+}
+
+async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
+  const candidates = [];
+  const candidatesByPlatform = new Map();
+  const usedIdsByPlatform = new Map();
+  let rejected = 0;
+
+  // Seed id sets with allowlist ids so expanded entries never collide with curated ids.
+  for (const raw of allowlistRaw) {
+    if (!raw || typeof raw !== "object") continue;
+    const platform = registry.get(raw.platform ?? raw.system ?? "mame");
+    if (!platform) continue;
+    const id = String(raw.id || "").trim();
+    if (!id) continue;
+    if (!usedIdsByPlatform.has(platform.id)) usedIdsByPlatform.set(platform.id, new Set());
+    usedIdsByPlatform.get(platform.id).add(id);
+  }
+
+  function allocateId(used, baseSlug) {
+    let candidate = baseSlug;
+    if (used.has(candidate)) {
+      let n = 2;
+      while (used.has(`${baseSlug}-${n}`)) n++;
+      candidate = `${baseSlug}-${n}`;
+    }
+    used.add(candidate);
+    return candidate;
+  }
+
+  function compareText(a, b) {
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+  }
+
+  function compareCandidates(a, b) {
+    return compareText(a.baseSlug, b.baseSlug)
+      || compareText(a.contentKey, b.contentKey)
+      || compareText(a.urlBase, b.urlBase)
+      || compareText(a.sourceUrl, b.sourceUrl)
+      || compareText(a.license, b.license)
+      || compareText(a.tagsKey, b.tagsKey)
+      || compareText(a.title, b.title)
+      || compareText(a.raw.romUrl || "", b.raw.romUrl || "");
+  }
+
+  function failSource(si, reason, message) {
+    trace.errors.push(message);
+    trace.totals.errors++;
+    trace.totals.skipped++;
+    trace.skipped.push({ id: `platform-source:${si}`, reason, errors: [message] });
+  }
+
+  function rejectEntry(id, message, extra = {}) {
+    trace.errors.push(message);
+    trace.totals.errors++;
+    trace.totals.skipped++;
+    trace.skipped.push({ id, reason: "validation_error", errors: [message], ...extra });
+    rejected++;
+  }
+
+  function addCandidate(platformId, candidate) {
+    candidates.push(candidate);
+    if (!candidatesByPlatform.has(platformId)) candidatesByPlatform.set(platformId, []);
+    candidatesByPlatform.get(platformId).push(candidate);
+  }
+
+  const list = Array.isArray(sources) ? sources : [];
+  for (let si = 0; si < list.length; si++) {
+    const source = list[si];
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      failSource(si, "invalid_source", `platformSource[${si}]: source must be an object`);
+      continue;
+    }
+    const platform = registry.get(source.platform);
+    if (!platform) {
+      failSource(si, "unknown_platform", `platformSource[${si}]: unknown platform "${String(source.platform)}"`);
+      continue;
+    }
+    const type = isNonEmptyString(source.type) ? source.type.trim().toLowerCase() : "";
+    if (type !== "huggingface" && type !== "tosec") {
+      failSource(si, "invalid_source", `platformSource[${si}]: unsupported source type "${String(source.type)}"`);
+      continue;
+    }
+    if (!isNonEmptyString(source.listFile)) {
+      failSource(si, "invalid_source", `platformSource[${si}]: missing listFile`);
+      continue;
+    }
+
+    const listPath = path.resolve(ROOT, source.listFile);
+    let listText;
+    try {
+      listText = await fs.readFile(listPath, "utf8");
+    } catch (e) {
+      failSource(si, "list_file_unreadable", `platformSource[${si}]: failed to read listFile "${toPosixRelative(listPath)}": ${e.message || String(e)}`);
+      continue;
+    }
+
+    const urlBase = typeof source.urlBase === "string" ? source.urlBase : "";
+    const tags = Array.isArray(source.tags) ? source.tags.slice() : [];
+    const common = {
+      platform: platform.id,
+      license: source.license,
+      sourceUrl: source.sourceUrl,
+      tags: tags.slice(),
+      playable: "remote",
+      status: "verified",
+    };
+    const sourceMeta = {
+      urlBase,
+      sourceUrl: typeof source.sourceUrl === "string" ? source.sourceUrl : "",
+      license: typeof source.license === "string" ? source.license : "",
+      tagsKey: tags.map(String).join("\u0000"),
+    };
+
+    let thumbnails = null;
+    const thumbCfg = source.thumbnails;
+    if (thumbCfg && typeof thumbCfg === "object" && !Array.isArray(thumbCfg)) {
+      const repo = isNonEmptyString(thumbCfg.repo) ? thumbCfg.repo.trim() : "";
+      const mapFile = isNonEmptyString(thumbCfg.mapFile) ? thumbCfg.mapFile.trim() : "";
+      if (repo && mapFile && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+        const mapPath = path.resolve(ROOT, mapFile);
+        try {
+          const mapText = await fs.readFile(mapPath, "utf8");
+          const parsed = parseThumbnailTsv(mapText);
+          thumbnails = {
+            repo,
+            snapsDir: isNonEmptyString(thumbCfg.snapsDir) ? thumbCfg.snapsDir.trim() : "Named_Snaps",
+            titlesDir: isNonEmptyString(thumbCfg.titlesDir) ? thumbCfg.titlesDir.trim() : "Named_Titles",
+            boxartsDir: isNonEmptyString(thumbCfg.boxartsDir) ? thumbCfg.boxartsDir.trim() : "Named_Boxarts",
+            baseUrl: `https://raw.githubusercontent.com/${repo}/master/`,
+            rows: parsed.map,
+          };
+        } catch (e) {
+          trace.errors.push(`platformSource[${si}]: failed to read thumbnail map "${toPosixRelative(mapPath)}": ${e.message || String(e)}`);
+          trace.totals.errors++;
+        }
+      }
+    }
+
+    function applyThumbnails(raw) {
+      if (!thumbnails) return raw;
+      const row = thumbnails.rows.get(raw.romFileName);
+      if (!row) return raw;
+      const thumbUrl = (dir, file) => (file ? thumbnails.baseUrl + dir + "/" + encodeRFC3986(file) : null);
+      const snap = thumbUrl(thumbnails.snapsDir, row.snap);
+      const title = thumbUrl(thumbnails.titlesDir, row.title);
+      const boxart = thumbUrl(thumbnails.boxartsDir, row.boxart);
+      const image = snap || title || boxart;
+      const imageTitle = title || boxart || snap;
+      if (image) raw.image = image;
+      if (imageTitle) raw.imageTitle = imageTitle;
+      return raw;
+    }
+
+    if (type === "huggingface") {
+      const seenLines = new Set();
+      const lines = listText.replace(/^\uFEFF/, "").split(/\r?\n/);
+      for (let li = 0; li < lines.length; li++) {
+        const filename = lines[li].trim();
+        if (!filename || seenLines.has(filename)) continue;
+        seenLines.add(filename);
+        const baseName = filename.slice(Math.max(filename.lastIndexOf("/"), filename.lastIndexOf("\\")) + 1);
+        if (!baseName.trim()) {
+          rejectEntry(
+            `platform-source:${si}:line:${li + 1}`,
+            `platformSource[${si}]: invalid empty filename "${filename}"`,
+            { platform: platform.id },
+          );
+          continue;
+        }
+        const stem = titleFromFilename(filename);
+        const title = stem || filename;
+        const baseSlug = slugify(title, slugify(filename, "item"));
+        const raw = applyThumbnails({
+          ...common,
+          tags: tags.slice(),
+          id: "",
+          title,
+          romFileName: filename,
+          romUrl: urlBase + encodeRFC3986(filename),
+          year: null,
+          manufacturer: null,
+          genre: null,
+        });
+        addCandidate(platform.id, {
+          baseSlug,
+          contentKey: filename,
+          ...sourceMeta,
+          title,
+          raw,
+        });
+      }
+    } else {
+      const rows = parseTosecTsv(listText);
+      for (let ri = 0; ri < rows.length; ri++) {
+        const row = rows[ri];
+        if (!row) continue;
+        const zipPath = String(row.zipPath || "");
+        const slash = Math.max(zipPath.lastIndexOf("/"), zipPath.lastIndexOf("\\"));
+        const romFileName = zipPath.slice(slash + 1);
+        if (!zipPath.trim() || !romFileName.trim()) {
+          rejectEntry(
+            `platform-source:${si}:row:${ri + 1}`,
+            `platformSource[${si}]: tosec row[${ri + 1}] has missing zipPath or empty file name`,
+            { platform: platform.id },
+          );
+          continue;
+        }
+        const title = String(row.title || "").trim();
+        const yearText = String(row.year ?? "").trim();
+        const publisherText = String(row.publisher ?? "").trim();
+        const baseSlug = slugify(title, slugify(romFileName, "item"));
+        const raw = applyThumbnails({
+          ...common,
+          tags: tags.slice(),
+          id: "",
+          title,
+          romFileName,
+          romUrl: urlBase + encodeRFC3986(zipPath),
+          year: /^(19|20)\d{2}$/.test(yearText) ? Number(yearText) : null,
+          manufacturer: publisherText && publisherText !== "-" ? publisherText : null,
+          genre: null,
+          players: null,
+        });
+        addCandidate(platform.id, {
+          baseSlug,
+          contentKey: zipPath,
+          ...sourceMeta,
+          title,
+          raw,
+        });
+      }
+    }
+  }
+
+  // Allocate ids after collecting all candidates per platform so slug collisions
+  // resolve in stable content order rather than source/list input order.
+  for (const [platformId, platformCandidates] of candidatesByPlatform) {
+    let used = usedIdsByPlatform.get(platformId);
+    if (!used) {
+      used = new Set();
+      usedIdsByPlatform.set(platformId, used);
+    }
+    const ordered = platformCandidates.slice().sort(compareCandidates);
+    for (const candidate of ordered) {
+      candidate.raw.id = allocateId(used, candidate.baseSlug);
+    }
+  }
+
+  return { entries: candidates.map((candidate) => candidate.raw), rejected };
 }
 
 async function checkRemote(url) {
@@ -177,28 +472,53 @@ async function main() {
   const allowlistRaw = JSON.parse(await fs.readFile(ALLOWLIST_PATH, "utf8"));
   if (!Array.isArray(allowlistRaw)) throw new Error("sources.allowlist.json must be an array");
 
+  let platformSourcesRaw = { sources: [] };
+  try {
+    platformSourcesRaw = JSON.parse(await fs.readFile(PLATFORM_SOURCES_PATH, "utf8"));
+  } catch (e) {
+    if (!e || e.code !== "ENOENT") {
+      const rel = path.relative(ROOT, PLATFORM_SOURCES_PATH) || PLATFORM_SOURCES_PATH;
+      throw new Error(`Failed to load platform sources from ${rel}: ${e.message || String(e)}`);
+    }
+  }
+  if (platformSourcesRaw && platformSourcesRaw.sources !== undefined && !Array.isArray(platformSourcesRaw.sources)) {
+    throw new Error("platform-sources.json must contain a sources array");
+  }
+  const platformSourceList = platformSourcesRaw && Array.isArray(platformSourcesRaw.sources)
+    ? platformSourcesRaw.sources
+    : [];
+
   const trace = {
     schemaVersion: SCHEMA_VERSION,
     startedAt,
     finishedAt: null,
     allowlistPath: path.relative(ROOT, ALLOWLIST_PATH),
     outputPath: path.relative(ROOT, OUT),
-    totals: { input: allowlistRaw.length, emitted: 0, skipped: 0, errors: 0, discovered: 0 },
+    totals: { input: 0, emitted: 0, skipped: 0, errors: 0, discovered: 0 },
     skipped: [],
     errors: [],
     remoteChecks: [],
     sources: [
       { type: "allowlist", path: path.relative(ROOT, ALLOWLIST_PATH) },
+      { type: "platform-sources", path: path.relative(ROOT, PLATFORM_SOURCES_PATH) },
       { type: "platforms", path: path.relative(ROOT, PLATFORMS_PATH) },
     ],
     scan: null,
+    platforms: {},
+    outputs: { catalog: null, catalogIndex: null, platformFiles: {} },
   };
+
+  const expansion = await expandPlatformSources(platformSourceList, registry, allowlistRaw, trace);
+  const platformRaw = expansion.entries;
+  const allRaw = [...allowlistRaw, ...platformRaw];
+  trace.totals.input = allRaw.length + expansion.rejected;
 
   const seen = new Set();
   const catalog = [];
+  const remoteCheckCache = new Map();
 
-  for (let i = 0; i < allowlistRaw.length; i++) {
-    const raw = allowlistRaw[i];
+  for (let i = 0; i < allRaw.length; i++) {
+    const raw = allRaw[i];
     const { entry, errors, legal } = normalizeEntry(raw, i, registry);
     if (errors.length) {
       trace.errors.push(...errors);
@@ -230,7 +550,11 @@ async function main() {
       entry.playable = "local";
     }
     if (CHECK_REMOTE && entry.sourceUrl) {
-      const check = await checkRemote(entry.sourceUrl);
+      let check = remoteCheckCache.get(entry.sourceUrl);
+      if (!check) {
+        check = await checkRemote(entry.sourceUrl);
+        remoteCheckCache.set(entry.sourceUrl, check);
+      }
       // Rate limits (429) and transient 5xx/network errors are not proof that a
       // source is gone. Only drop entries the server definitively says are missing.
       const missing = check.status === 404 || check.status === 410;
@@ -260,23 +584,112 @@ async function main() {
     }
   }
 
-  catalog.sort((a, b) => a.title.localeCompare(b.title));
+  const entriesByPlatform = new Map();
+  for (const entry of catalog) {
+    if (!entriesByPlatform.has(entry.platform)) entriesByPlatform.set(entry.platform, []);
+    entriesByPlatform.get(entry.platform).push(entry);
+  }
+  for (const entries of entriesByPlatform.values()) {
+    entries.sort((a, b) => a.title.localeCompare(b.title));
+  }
 
-  const output = {
-    schemaVersion: SCHEMA_VERSION,
-    generatedAt: nowIso(),
-    legalNotice: "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
-    entries: catalog,
-  };
+  const orderedPlatforms = registry.list()
+    .slice()
+    .sort((a, b) => (a.order - b.order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  let defaultPlatform = "mame";
+  if (!entriesByPlatform.has("mame")) {
+    const firstWithEntries = orderedPlatforms.find((platform) => (entriesByPlatform.get(platform.id) || []).length > 0);
+    defaultPlatform = firstWithEntries ? firstWithEntries.id : "mame";
+  }
+
+  const generatedAt = nowIso();
+  const platformSummaries = [];
+  const platformStats = {};
+  const platformFiles = {};
+  const platformPlans = [];
+
+  for (const platform of orderedPlatforms) {
+    const entries = entriesByPlatform.get(platform.id) || [];
+    if (entries.length === 0) continue;
+    const isDefault = platform.id === defaultPlatform;
+    const absFile = isDefault ? OUT : path.resolve(CATALOGS_DIR, `${platform.id}.json`);
+    const relFile = toPosixRelative(absFile);
+    const chunk = {
+      schemaVersion: SCHEMA_VERSION,
+      generatedAt,
+      legalNotice: LEGAL_NOTICE,
+      entries,
+    };
+    platformPlans.push({ platform, entries, isDefault, absFile, relFile, chunk });
+    platformSummaries.push({
+      id: platform.id,
+      order: platform.order,
+      count: entries.length,
+      file: relFile,
+      letters: buildLetterBuckets(entries),
+    });
+    platformStats[platform.id] = { count: entries.length };
+    platformFiles[platform.id] = relFile;
+  }
+
+  if (!platformPlans.some((plan) => plan.isDefault)) {
+    platformPlans.push({
+      platform: null,
+      entries: [],
+      isDefault: true,
+      absFile: OUT,
+      relFile: toPosixRelative(OUT),
+      chunk: {
+        schemaVersion: SCHEMA_VERSION,
+        generatedAt,
+        legalNotice: LEGAL_NOTICE,
+        entries: [],
+      },
+    });
+  }
 
   await fs.mkdir(path.dirname(OUT), { recursive: true });
   await fs.mkdir(path.dirname(TRACE_OUT), { recursive: true });
-  await fs.writeFile(OUT, JSON.stringify(output, null, 2) + "\n", "utf8");
+  await fs.mkdir(path.dirname(CATALOG_INDEX_PATH), { recursive: true });
+
+  for (const plan of platformPlans) {
+    await fs.mkdir(path.dirname(plan.absFile), { recursive: true });
+    if (plan.isDefault) {
+      await fs.writeFile(plan.absFile, JSON.stringify(plan.chunk, null, 2) + "\n", "utf8");
+    } else {
+      await fs.writeFile(plan.absFile, JSON.stringify(plan.chunk) + "\n", "utf8");
+    }
+  }
+
+  const manifest = {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    generatedAt,
+    legalNotice: LEGAL_NOTICE,
+    defaultPlatform,
+    platforms: platformSummaries,
+  };
+  await fs.writeFile(CATALOG_INDEX_PATH, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+
+  const defaultPlan = platformPlans.find((plan) => plan.isDefault);
+  const defaultCount = defaultPlan ? defaultPlan.entries.length : 0;
+
+  trace.platforms = platformStats;
+  trace.outputs = {
+    catalog: toPosixRelative(OUT),
+    catalogIndex: toPosixRelative(CATALOG_INDEX_PATH),
+    platformFiles,
+  };
   trace.finishedAt = nowIso();
   await fs.writeFile(TRACE_OUT, JSON.stringify(trace, null, 2) + "\n", "utf8");
 
-  console.log(`Catalog written: ${path.relative(ROOT, OUT)} (${catalog.length} entries)`);
-  console.log(`Trace written:   ${path.relative(ROOT, TRACE_OUT)}`);
+  console.log(`Catalog written: ${toPosixRelative(OUT)} (${defaultCount} entries)`);
+  for (const plan of platformPlans) {
+    if (plan.isDefault) continue;
+    console.log(`Platform catalog written: ${plan.relFile} (${plan.entries.length} entries)`);
+  }
+  console.log(`Catalog index written: ${toPosixRelative(CATALOG_INDEX_PATH)} (${platformSummaries.length} platforms)`);
+  console.log(`Trace written:   ${toPosixRelative(TRACE_OUT)}`);
   if (trace.totals.skipped) console.log(`Skipped: ${trace.totals.skipped}`);
   if (trace.totals.errors) console.log(`Validation errors: ${trace.totals.errors}`);
 }

@@ -10,6 +10,10 @@
   const LOCK_MOUSE_OPTION = "lockMouse";
   const $ = (s) => document.querySelector(s);
 
+  function isArcadeGame(game) {
+    return !!(game && (game.core === "arcade" || game.core === "fbneo" || game.platform === "mame"));
+  }
+
   function getStorage() {
     try { return window.localStorage; } catch (_) { return null; }
   }
@@ -259,6 +263,7 @@
   }
 
   function getMappingClassForGame(game) {
+    if (!isArcadeGame(game)) return "fbneo-generic";
     try {
       if (window.GameControls && typeof window.GameControls.getModel === "function") {
         const model = window.GameControls.getModel(game, "gamepad");
@@ -283,7 +288,16 @@
     return "gamepad";
   }
 
-  function updateCoinHint(config) {
+  function updateCoinHint(config, game) {
+    if (!isArcadeGame(game)) {
+      if (el.coinHint) {
+        el.coinHint.hidden = true;
+        el.coinHint.classList.add("is-hidden");
+      }
+      const hint = document.getElementById("coin-hint-text");
+      if (hint) hint.innerHTML = "";
+      return;
+    }
     const hintText = document.getElementById("coin-hint-text");
     if (!hintText) return;
     const dev = getDeviceApi();
@@ -302,6 +316,7 @@
   }
 
   function resolveTouchPreset(game, mappingClass) {
+    if (!isArcadeGame(game)) return null;
     const dev = getDeviceApi();
     const info = dev ? dev.detectBrowser() : null;
     if (!info || !(info.hasTouch || info.isTouchPrimary)) return null;
@@ -338,7 +353,8 @@
     const dev = getDeviceApi();
     let deviceInfo = {};
     try { deviceInfo = dev && typeof dev.detectBrowser === "function" ? dev.detectBrowser() : {}; } catch (_) { deviceInfo = {}; }
-    const entry = window.GameControls && typeof window.GameControls.getEntry === "function"
+    const arcade = isArcadeGame(game);
+    const entry = arcade && window.GameControls && typeof window.GameControls.getEntry === "function"
       ? window.GameControls.getEntry(game && game.id)
       : null;
     const mappingClass = getMappingClassForGame(game);
@@ -406,7 +422,7 @@
       else padLabels = dev.getCoinStartLabels(Object.assign({}, info, { isTouchPrimary: false }));
     }
     return {
-      trackballHint: trackball && trackball.enabled
+      trackballHint: isArcadeGame(game) && trackball && trackball.enabled
         ? "Mouse trackball is enabled for this game: click the game screen to capture the mouse, press Esc to release."
         : "",
       touch: configTouch,
@@ -454,8 +470,14 @@
   function renderControlsCard(mode, loadingText) {
     if (!el.controlsOverlay || !el.controlsCard || !window.GameControls) return null;
     disposeCardInput();
-    const game = activeGame || (pendingLaunch && pendingLaunch.game) || {};
-    const presetName = getReferencePresetForGame(game);
+    const active = activeGame || (pendingLaunch && pendingLaunch.game) || {};
+    // Non-arcade ids can collide with MAME ids (e.g. NES "contra" vs arcade
+    // "contra"); namespace them so GameControls.getModel cannot resolve a MAME
+    // entry, falling back to the generic model instead.
+    const game = isArcadeGame(active)
+      ? active
+      : Object.assign({}, active, { id: `${active.platform || active.system || "game"}:${active.id}` });
+    const presetName = getReferencePresetForGame(active);
     const model = window.GameControls.getModel(game, presetName, activeLaunchConfig ? { launchConfig: activeLaunchConfig } : undefined);
     activeControlsModel = model;
     const trackball = { enabled: !!(activeLaunchConfig && activeLaunchConfig.trackball && activeLaunchConfig.trackball.enabled) };
@@ -640,22 +662,34 @@
 
     const mappingClass = config.mappingClass || "fbneo-generic";
     const presetName = config.presetName || "gamepad";
+    const arcade = isArcadeGame(game);
     const trackball = config.trackball && typeof config.trackball === "object" ? config.trackball : { enabled: false };
-    const trackballEnabled = !!trackball.enabled;
+    // Trackball/FBNeo device options are arcade-only.
+    const trackballEnabled = arcade && !!trackball.enabled;
     const touch = config.touch && typeof config.touch === "object" ? config.touch : { enabled: false };
     const touchEnabled = !!touch.enabled && touch.settings != null;
     const touchPresetId = touchEnabled && touch.presetId ? String(touch.presetId) : null;
-    const cdnName = trackball.cdn || config.cdn || (trackballEnabled ? "nightly" : "stable");
+    const cdnName = arcade ? ((trackball.cdn) || config.cdn || (trackballEnabled ? "nightly" : "stable")) : "stable";
     const ejsCdn = cdnName === "nightly" ? EJS_CDN_NIGHTLY : EJS_CDN;
     const defaultOptions = Object.assign({}, config.defaultOptions || {});
+    if (!arcade) {
+      for (const key of Object.keys(defaultOptions)) {
+        if (key === LOCK_MOUSE_OPTION || /^controller-port-device-p\d+$/.test(key)) delete defaultOptions[key];
+      }
+    }
     if (trackballEnabled) {
       const optionKey = trackball.optionKey || MOUSE_TRACKBALL_OPTION;
       const deviceId = trackball.deviceId || MOUSE_TRACKBALL_DEVICE_ID;
       defaultOptions[optionKey] = deviceId;
       if (trackball.lockMouse !== false) defaultOptions[LOCK_MOUSE_OPTION] = "enabled";
     }
-    activeLaunchConfig = config;
-    updateCoinHint(config);
+    const effectiveConfig = arcade
+      ? config
+      : Object.assign({}, config, {
+          trackball: Object.assign({}, trackball, { enabled: false, lockMouse: false, cdn: "stable" }),
+        });
+    activeLaunchConfig = effectiveConfig;
+    updateCoinHint(effectiveConfig, game);
     showControlsCard("loading", "Loading emulator and ROM…");
 
     window.EJS_player = "#game";
@@ -694,8 +728,15 @@
       pendingLaunch = null;
       setHudMenuOpen(false);
       el.hud.hidden = false;
-      el.coinHint.hidden = false;
-      coinTimer = window.setTimeout(() => el.coinHint.classList.add("is-hidden"), 25000);
+      if (isArcadeGame(game)) {
+        el.coinHint.hidden = false;
+        coinTimer = window.setTimeout(() => el.coinHint.classList.add("is-hidden"), 25000);
+      } else {
+        if (el.coinHint) {
+          el.coinHint.hidden = true;
+          el.coinHint.classList.add("is-hidden");
+        }
+      }
       // Stable EmulatorJS only auto-shows the virtual pad after a real touch
       // on its start button; with startOnLoaded we force it visible here.
       if (window.EJS_wwwmameTouchPreset) {

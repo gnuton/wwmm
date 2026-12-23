@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "startedAt": "2026-12-20T11:17:43.588Z",
-  "finishedAt": "2026-12-20T11:17:43.634Z",
+  "startedAt": "2026-12-23T12:57:29.387Z",
+  "finishedAt": "2026-12-23T12:57:29.801Z",
   "allowlistPath": "sources.allowlist.json",
   "outputPath": "catalog.json",
   "totals": {
-    "input": 1646,
-    "emitted": 1646,
+    "input": 15994,
+    "emitted": 15994,
     "skipped": 0,
     "errors": 0,
     "discovered": 0
@@ -20,9 +20,41 @@
       "path": "sources.allowlist.json"
     },
     {
+      "type": "platform-sources",
+      "path": "sources/platform-sources.json"
+    },
+    {
       "type": "platforms",
       "path": "platforms.json"
     }
   ],
-  "scan": null
+  "scan": null,
+  "platforms": {
+    "mame": {
+      "count": 1646
+    },
+    "nes": {
+      "count": 2462
+    },
+    "snes": {
+      "count": 3487
+    },
+    "sega-md": {
+      "count": 1498
+    },
+    "c64": {
+      "count": 6901
+    }
+  },
+  "outputs": {
+    "catalog": "catalog.json",
+    "catalogIndex": "catalog.index.json",
+    "platformFiles": {
+      "mame": "catalog.json",
+      "nes": "catalogs/nes.json",
+      "snes": "catalogs/snes.json",
+      "sega-md": "catalogs/sega-md.json",
+      "c64": "catalogs/c64.json"
+    }
+  }
 }

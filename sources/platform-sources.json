@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "platform": "nes",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "nes",
+      "listFile": "sources/roms/hf-nes.txt",
+      "extensions": [".nes", ".zip"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/nes/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/nes",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["nes"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Nintendo_-_Nintendo_Entertainment_System",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/nes.tsv"
+      }
+    },
+    {
+      "platform": "snes",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "snes",
+      "listFile": "sources/roms/hf-snes.txt",
+      "extensions": [".sfc", ".smc", ".zip"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/snes/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/snes",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["snes"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/snes.tsv"
+      }
+    },
+    {
+      "platform": "sega-md",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "megadrive",
+      "listFile": "sources/roms/hf-megadrive.txt",
+      "extensions": [".md", ".gen", ".bin", ".zip"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/megadrive/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/megadrive",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["sega-md"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Sega_-_Mega_Drive_-_Genesis",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/sega-md.tsv"
+      }
+    },
+    {
+      "platform": "c64",
+      "type": "tosec",
+      "dir": "",
+      "listFile": "sources/roms/tosec-c64.tsv",
+      "extensions": [".d64", ".t64", ".tap", ".crt", ".prg", ".zip"],
+      "urlBase": "https://archive.org/download/Commodore_C64_TOSEC_2012_04_23/Commodore_C64_TOSEC_2012_04_23.zip/",
+      "sourceUrl": "https://archive.org/details/Commodore_C64_TOSEC_2012_04_23",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["c64", "tosec"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Commodore_-_64",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/c64.tsv"
+      }
+    }
+  ]
+}
