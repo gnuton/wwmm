@@ -49,6 +49,9 @@ A static single-page **multi-platform web launcher** built around EmulatorJS, wi
 - `scripts/test-player-nonarcade.mjs` - Node tests for non-arcade EmulatorJS core/ROM URL resolution and player behavior (`test:player-nonarcade`)
 - `scripts/qa/browser-qa.mjs`, `scripts/qa/cdp.mjs` - optional headless-Chrome browser QA suite (desktop, phone touch, TV remote, Steam Deck, trackball setup, Controller test; run with `npm run test:browser`)
 - `.github/workflows/catalog.yml` - catalog rebuild Action (push triggers + manual dispatch)
+- `.github/workflows/preview.yml` - PR preview Action: runs `npm test`, publishes the PR site to `preview/pr-<number>/` on the `gh-pages` branch, comments the preview URL on the PR, and removes it when the PR closes
+- `.github/workflows/pages.yml` - production Pages publish Action: syncs the main site to the `gh-pages` root (keeping `preview/` directories)
+- `gh-pages` branch - GitHub Pages source: production site at the root, per-PR previews under `preview/pr-<number>/`
 - `sw.js`, `manifest.webmanifest` - PWA/service-worker assets
 
 ## Build the catalog
@@ -116,6 +119,15 @@ Workflow: `.github/workflows/catalog.yml` ("Scan & update catalog").
 - Runs automatically on pushes touching `sources.allowlist.json`, `sources/platform-sources.json`, `sources/roms/**`, `platforms.json`, `platform-registry.cjs`, `scripts/build-catalog.mjs`, `scripts/lib/**`, `scripts/harvest-*.mjs`, or the workflow file (automatic rebuilds skip remote HEAD checks to avoid rate limits).
 - Can also be triggered manually from GitHub Actions (`workflow_dispatch`) with inputs `check_remote` and `scan_hf`.
 - Builds the default catalog, per-platform chunks, and manifest; uploads artifact files `catalog.json`, `catalog.trace.json`, `catalog.index.json`, and `catalogs/*.json`; and commits updated `catalog.json`/`catalog.trace.json` plus `catalog.index.json`/`catalogs/` back to the repo if changed.
+
+## PR previews and Pages deployment
+
+GitHub Pages is served from the `gh-pages` branch (production at the root, previews under `preview/pr-<number>/`). `.nojekyll` disables Jekyll processing.
+
+- **PR previews** (`.github/workflows/preview.yml`, "Deploy PR preview"): on `pull_request` opened/synchronize/reopened, the workflow runs `npm test`, builds the static site, pushes it to `preview/pr-<number>/` on `gh-pages`, and posts/updates a preview comment on the PR with the URL `https://gnuton.github.io/wwmm/preview/pr-<number>/`. On `pull_request` closed, the preview directory and comment are removed. Previews are only published for PRs from branches in this repository (fork PRs still run tests but cannot write to `gh-pages`).
+- **Production** (`.github/workflows/pages.yml`, "Deploy to GitHub Pages"): on pushes to `main`, completed "Scan & update catalog" runs for `main`, or manual dispatch, the main site is synced to the `gh-pages` root while preserving `preview/` directories.
+- Both workflows share the `gh-pages-publish` concurrency group and retry on push races; the `gh-pages` branch is the single source of truth for deployed files.
+- All site assets use relative paths, so previews work under the `/wwmm/preview/pr-<number>/` subpath. Previews share the same origin as production (`gnuton.github.io`), so browser storage/service workers are isolated by path scope/keys rather than a separate origin.
 
 ## Run locally
 

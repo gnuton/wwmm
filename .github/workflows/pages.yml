@@ -11,35 +11,67 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
+  contents: write
 
 jobs:
   deploy:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: "gh-pages-publish"
+      cancel-in-progress: false
     steps:
-      - name: Checkout
+      - name: Checkout main site source
         uses: actions/checkout@v4
         with:
           ref: main
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Checkout gh-pages
+        uses: actions/checkout@v4
         with:
-          path: "."
+          ref: gh-pages
+          path: gh-pages-site
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish production site to gh-pages root
+        working-directory: gh-pages-site
+        env:
+          SOURCE_DIR: ${{ github.workspace }}
+        run: |
+          # Sync only runtime site files to the gh-pages root while keeping
+          # preview/pr-* directories managed by the preview workflow.
+          rsync -a --delete \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '.gitignore' \
+            --exclude 'scripts' \
+            --exclude 'sources' \
+            --exclude 'sources.allowlist.json' \
+            --exclude 'README.md' \
+            --exclude 'package.json' \
+            --exclude 'package-lock.json' \
+            --exclude 'catalog.trace.json' \
+            --exclude 'gh-pages-site' \
+            --exclude 'preview' \
+            "${SOURCE_DIR}/" ./
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Production site unchanged."
+            exit 0
+          fi
+          git commit -m "deploy(pages): publish main"
+          published=0
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash origin gh-pages || true
+            if git push origin HEAD:gh-pages; then
+              published=1
+              break
+            fi
+            sleep $((attempt * 3))
+          done
+          if [ "$published" != "1" ]; then
+            echo "Failed to push production site to gh-pages" >&2
+            exit 1
+          fi

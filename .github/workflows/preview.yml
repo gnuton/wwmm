@@ -1,0 +1,169 @@
+name: Deploy PR preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  test:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run tests
+        run: npm test
+
+  preview:
+    needs: test
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: "gh-pages-publish"
+      cancel-in-progress: false
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PREVIEW_PATH: preview/pr-${{ github.event.pull_request.number }}
+      SITE_URL: https://gnuton.github.io/wwmm/preview/pr-${{ github.event.pull_request.number }}/
+    steps:
+      - name: Checkout PR code
+        uses: actions/checkout@v4
+
+      - name: Build static site
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          rsync -a \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '.gitignore' \
+            --exclude 'scripts' \
+            --exclude 'sources' \
+            --exclude 'sources.allowlist.json' \
+            --exclude 'README.md' \
+            --exclude 'package.json' \
+            --exclude 'package-lock.json' \
+            --exclude 'catalog.trace.json' \
+            --exclude '_site' \
+            ./ _site/
+          touch _site/.nojekyll
+          echo "Site files:"
+          find _site -maxdepth 2 -type f | sort | sed 's#^#  #' | head -60
+
+      - name: Checkout gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages-site
+
+      - name: Publish preview
+        working-directory: gh-pages-site
+        env:
+          SITE_DIR: ${{ github.workspace }}/_site
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "$PREVIEW_PATH"
+          rsync -a --delete "$SITE_DIR/" "$PREVIEW_PATH/"
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Preview content unchanged."
+          else
+            git commit -m "deploy(preview): PR #${PR_NUMBER} (${COMMIT_SHA:0:7})"
+          fi
+          published=0
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash origin gh-pages || true
+            if git push origin HEAD:gh-pages; then
+              published=1
+              break
+            fi
+            sleep $((attempt * 3))
+          done
+          if [ "$published" != "1" ]; then
+            echo "Failed to push preview to gh-pages" >&2
+            exit 1
+          fi
+
+      - name: Publish preview link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "Preview URL: ${SITE_URL}"
+          {
+            echo "### PR preview"
+            echo ""
+            echo "- URL: ${SITE_URL}"
+            echo "- Commit: \`${COMMIT_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          BODY=$(printf '<!-- wwwmame-preview -->\n### Preview ready\n\n%s\n\nCommit: `%s`' "$SITE_URL" "${COMMIT_SHA:0:7}")
+          COMMENT_ID=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- wwwmame-preview -->"))) | .id' | head -n 1)
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" -f body="$BODY" > /dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$BODY" > /dev/null
+          fi
+
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: "gh-pages-publish"
+      cancel-in-progress: false
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PREVIEW_PATH: preview/pr-${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+
+      - name: Remove preview
+        run: |
+          if [ ! -d "$PREVIEW_PATH" ]; then
+            echo "No preview directory for PR #${PR_NUMBER}."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git rm -r "$PREVIEW_PATH"
+            git commit -m "chore(preview): remove PR #${PR_NUMBER} preview"
+            published=0
+            for attempt in 1 2 3; do
+              git pull --rebase --autostash origin gh-pages || true
+              if git push origin HEAD:gh-pages; then
+                published=1
+                break
+              fi
+              sleep $((attempt * 3))
+            done
+            if [ "$published" != "1" ]; then
+              echo "Failed to remove preview from gh-pages" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Remove preview comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          COMMENT_ID=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- wwwmame-preview -->"))) | .id' | head -n 1)
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" > /dev/null || true
+          fi
