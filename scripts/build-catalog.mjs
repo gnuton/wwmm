@@ -20,6 +20,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { foldInitial, slugify, parseTosecTsv } from "./lib/rom-sources.mjs";
+import { parseThumbnailTsv } from "./lib/thumbnails.mjs";
 
 const require = createRequire(import.meta.url);
 const PlatformRegistry = require("../platform-registry.cjs");
@@ -282,6 +283,46 @@ async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
       tagsKey: tags.map(String).join("\u0000"),
     };
 
+    let thumbnails = null;
+    const thumbCfg = source.thumbnails;
+    if (thumbCfg && typeof thumbCfg === "object" && !Array.isArray(thumbCfg)) {
+      const repo = isNonEmptyString(thumbCfg.repo) ? thumbCfg.repo.trim() : "";
+      const mapFile = isNonEmptyString(thumbCfg.mapFile) ? thumbCfg.mapFile.trim() : "";
+      if (repo && mapFile && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+        const mapPath = path.resolve(ROOT, mapFile);
+        try {
+          const mapText = await fs.readFile(mapPath, "utf8");
+          const parsed = parseThumbnailTsv(mapText);
+          thumbnails = {
+            repo,
+            snapsDir: isNonEmptyString(thumbCfg.snapsDir) ? thumbCfg.snapsDir.trim() : "Named_Snaps",
+            titlesDir: isNonEmptyString(thumbCfg.titlesDir) ? thumbCfg.titlesDir.trim() : "Named_Titles",
+            boxartsDir: isNonEmptyString(thumbCfg.boxartsDir) ? thumbCfg.boxartsDir.trim() : "Named_Boxarts",
+            baseUrl: `https://raw.githubusercontent.com/${repo}/master/`,
+            rows: parsed.map,
+          };
+        } catch (e) {
+          trace.errors.push(`platformSource[${si}]: failed to read thumbnail map "${toPosixRelative(mapPath)}": ${e.message || String(e)}`);
+          trace.totals.errors++;
+        }
+      }
+    }
+
+    function applyThumbnails(raw) {
+      if (!thumbnails) return raw;
+      const row = thumbnails.rows.get(raw.romFileName);
+      if (!row) return raw;
+      const thumbUrl = (dir, file) => (file ? thumbnails.baseUrl + dir + "/" + encodeRFC3986(file) : null);
+      const snap = thumbUrl(thumbnails.snapsDir, row.snap);
+      const title = thumbUrl(thumbnails.titlesDir, row.title);
+      const boxart = thumbUrl(thumbnails.boxartsDir, row.boxart);
+      const image = snap || title || boxart;
+      const imageTitle = title || boxart || snap;
+      if (image) raw.image = image;
+      if (imageTitle) raw.imageTitle = imageTitle;
+      return raw;
+    }
+
     if (type === "huggingface") {
       const seenLines = new Set();
       const lines = listText.replace(/^\uFEFF/, "").split(/\r?\n/);
@@ -301,22 +342,23 @@ async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
         const stem = titleFromFilename(filename);
         const title = stem || filename;
         const baseSlug = slugify(title, slugify(filename, "item"));
+        const raw = applyThumbnails({
+          ...common,
+          tags: tags.slice(),
+          id: "",
+          title,
+          romFileName: filename,
+          romUrl: urlBase + encodeRFC3986(filename),
+          year: null,
+          manufacturer: null,
+          genre: null,
+        });
         addCandidate(platform.id, {
           baseSlug,
           contentKey: filename,
           ...sourceMeta,
           title,
-          raw: {
-            ...common,
-            tags: tags.slice(),
-            id: "",
-            title,
-            romFileName: filename,
-            romUrl: urlBase + encodeRFC3986(filename),
-            year: null,
-            manufacturer: null,
-            genre: null,
-          },
+          raw,
         });
       }
     } else {
@@ -339,23 +381,24 @@ async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
         const yearText = String(row.year ?? "").trim();
         const publisherText = String(row.publisher ?? "").trim();
         const baseSlug = slugify(title, slugify(romFileName, "item"));
+        const raw = applyThumbnails({
+          ...common,
+          tags: tags.slice(),
+          id: "",
+          title,
+          romFileName,
+          romUrl: urlBase + encodeRFC3986(zipPath),
+          year: /^(19|20)\d{2}$/.test(yearText) ? Number(yearText) : null,
+          manufacturer: publisherText && publisherText !== "-" ? publisherText : null,
+          genre: null,
+          players: null,
+        });
         addCandidate(platform.id, {
           baseSlug,
           contentKey: zipPath,
           ...sourceMeta,
           title,
-          raw: {
-            ...common,
-            tags: tags.slice(),
-            id: "",
-            title,
-            romFileName,
-            romUrl: urlBase + encodeRFC3986(zipPath),
-            year: /^(19|20)\d{2}$/.test(yearText) ? Number(yearText) : null,
-            manufacturer: publisherText && publisherText !== "-" ? publisherText : null,
-            genre: null,
-            players: null,
-          },
+          raw,
         });
       }
     }

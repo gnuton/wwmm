@@ -16,6 +16,7 @@ on:
       - "sources.allowlist.json"
       - "sources/platform-sources.json"
       - "sources/roms/**"
+      - "sources/thumbnails/**"
       - "platforms.json"
       - "platform-registry.cjs"
       - "scripts/build-catalog.mjs"

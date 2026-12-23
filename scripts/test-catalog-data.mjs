@@ -73,6 +73,7 @@ assert.ok(Array.isArray(allowlistRaw), "sources.allowlist.json must be an array"
 const platformSourcesByPlatform = new Map();
 const allowedRomHostsByPlatform = new Map();
 const allowedSourceHostsByPlatform = new Map();
+const thumbConfigsByPlatform = new Map();
 const expectedPlatformIds = new Set();
 
 for (const source of platformSourceList) {
@@ -83,6 +84,10 @@ for (const source of platformSourceList) {
   platformSourcesByPlatform.get(platform.id).push(source);
   addHttpsHost(allowedRomHostsByPlatform, platform.id, source.urlBase);
   addHttpsHost(allowedSourceHostsByPlatform, platform.id, source.sourceUrl);
+  if (source.thumbnails && typeof source.thumbnails === "object" && typeof source.thumbnails.repo === "string" && source.thumbnails.repo.trim() !== "") {
+    if (!thumbConfigsByPlatform.has(platform.id)) thumbConfigsByPlatform.set(platform.id, []);
+    thumbConfigsByPlatform.get(platform.id).push(source.thumbnails);
+  }
   if (platformSourceHasEntries(source)) expectedPlatformIds.add(platform.id);
 }
 
@@ -158,10 +163,19 @@ for (const summary of manifest.platforms) {
 
   const sourceConfigs = platformSourcesByPlatform.get(platform.id) || [];
   const tosecSources = sourceConfigs.filter((source) => String(source.type || "").trim().toLowerCase() === "tosec");
+  const thumbConfigs = thumbConfigsByPlatform.get(platform.id) || [];
+  const allowedImagePrefixes = thumbConfigs
+    .filter((thumb) => typeof thumb.repo === "string" && thumb.repo.trim() !== "")
+    .map((thumb) => {
+      const base = `https://raw.githubusercontent.com/${thumb.repo.trim()}/master/`;
+      const dirs = [thumb.snapsDir || "Named_Snaps", thumb.titlesDir || "Named_Titles", thumb.boxartsDir || "Named_Boxarts"];
+      return { base, dirs };
+    });
   const allowedRomHosts = allowedRomHostsByPlatform.get(platform.id) || new Set();
   const allowedSourceHosts = allowedSourceHostsByPlatform.get(platform.id) || new Set();
   const seenIds = new Set();
   const bucketCounts = new Map();
+  let imageCoverage = 0;
 
   for (const entry of chunk.entries) {
     const label = `${summary.id}:${entry && entry.id ? entry.id : "(missing id)"}`;
@@ -246,6 +260,33 @@ for (const summary of manifest.platforms) {
       );
     }
 
+    if (entry.image || entry.imageTitle) imageCoverage += 1;
+    for (const field of ["image", "imageTitle"]) {
+      const value = entry[field];
+      if (value === null || value === undefined) continue;
+      assert.equal(typeof value, "string", `entry ${label} ${field} must be a string`);
+      assert.match(value, /^https:\/\//, `entry ${label} ${field} must be https`);
+      assert.equal(/[#\s]/.test(value), false, `entry ${label} ${field} must not contain raw "#" or whitespace`);
+      if (allowedImagePrefixes.length > 0) {
+        assert.ok(value.toLowerCase().endsWith(".png"), `entry ${label} ${field} must point to a .png image`);
+        const prefix = allowedImagePrefixes.find((candidate) => value.startsWith(candidate.base));
+        assert.ok(prefix, `entry ${label} ${field} must point into a configured libretro-thumbnails repo`);
+        const rest = value.slice(prefix.base.length);
+        const slash = rest.indexOf("/");
+        assert.ok(slash > 0, `entry ${label} ${field} must include a thumbnail folder`);
+        const folder = rest.slice(0, slash);
+        const encodedName = rest.slice(slash + 1);
+        assert.ok(prefix.dirs.includes(folder), `entry ${label} ${field} thumbnail folder "${folder}" must be configured`);
+        const decodedName = decodeURIComponent(encodedName);
+        assert.ok(decodedName.includes(".png"), `entry ${label} ${field} decoded filename must end in .png`);
+        assert.equal(
+          encodeRFC3986(decodedName),
+          encodedName,
+          `entry ${label} ${field} thumbnail filename must re-encode consistently`,
+        );
+      }
+    }
+
     const bucket = foldInitial(entry.title);
     bucketCounts.set(bucket, (bucketCounts.get(bucket) || 0) + 1);
   }
@@ -257,6 +298,13 @@ for (const summary of manifest.platforms) {
   assert.deepEqual(summary.letters, expectedLetters, `manifest platform "${summary.id}" letters must match recomputed buckets`);
   const letterSum = summary.letters.reduce((sum, item) => sum + item.count, 0);
   assert.equal(letterSum, summary.count, `manifest platform "${summary.id}" letter counts must sum to count`);
+
+  if (thumbConfigs.length > 0) {
+    assert.ok(
+      imageCoverage > 0 && imageCoverage / summary.count >= 0.5,
+      `platform "${summary.id}" must have thumbnail artwork for a meaningful share of entries (${imageCoverage}/${summary.count})`,
+    );
+  }
 
   entriesByPlatform.set(platform.id, chunk.entries);
   totalEntries += summary.count;

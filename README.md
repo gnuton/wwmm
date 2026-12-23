@@ -37,15 +37,16 @@ A static single-page **multi-platform web launcher** built around EmulatorJS, wi
 - `input-setup-core.cjs` - pre-game player count/input-method setup data, availability validation, persistence, legacy migration, and launch config builder (no DOM dependencies)
 - `scripts/test-input-setup-core.mjs`, `scripts/test-input-setup-ui.mjs` - Node tests for setup logic, reconciliation, persistence, view model/rendering, and static no-scroll/legacy-path guarantees
 - `sources.allowlist.json` - small, auditable legal allowlist/config used by build script
-- `sources/platform-sources.json` - committed source config for non-MAME platforms (Hugging Face filename lists and TOSEC TSV)
+- `sources/platform-sources.json` - committed source config for non-MAME platforms (Hugging Face filename lists, TOSEC TSV, and libretro-thumbnails artwork repo/map config)
 - `sources/roms/` - committed metadata-only filename/TSV lists (`hf-nes.txt`, `hf-snes.txt`, `hf-megadrive.txt`, `tosec-c64.tsv`)
-- `scripts/lib/rom-sources.mjs` - pure helpers for HF/TOSEC list parsing, filename/year parsing, slugification, and letter buckets
-- `scripts/harvest-hf.mjs`, `scripts/harvest-tosec.mjs` - metadata-only harvest scripts that regenerate `sources/roms/*` lists (no ROM downloads)
+- `sources/thumbnails/` - committed per-platform thumbnail maps (`nes.tsv`, `snes.tsv`, `sega-md.tsv`, `c64.tsv`) linking `romFileName` to libretro-thumbnails snapshot/title/boxart filenames
+- `scripts/lib/rom-sources.mjs`, `scripts/lib/thumbnails.mjs` - pure helpers for HF/TOSEC list parsing, slugification, letter buckets, and thumbnail name normalization/matching
+- `scripts/harvest-hf.mjs`, `scripts/harvest-tosec.mjs`, `scripts/harvest-thumbnails.mjs` - metadata-only harvest scripts that regenerate `sources/roms/*` lists and `sources/thumbnails/*` maps (no ROM or image downloads)
 - `scripts/build-catalog.mjs` - validates platforms/allowlist/platform sources, optionally traces HF metadata, emits `catalog.json` (default platform), `catalogs/*.json` chunks, `catalog.index.json` manifest, and `catalog.trace.json`
 - `catalog.json`, `catalogs/*.json`, `catalog.index.json`, and `catalog.trace.json` - generated catalog metadata/chunks/manifest (publishable; no ROMs)
 - `data/game-controls.json`, `data/game-controls-overrides.json` - MAME control metadata and curated overrides
 - `scripts/test-*.mjs` - Node test suites for controls, device detection, touch controls, platform registry, ROM-source parsing, catalog build/loader/data integrity, menu model/store/controller/input, non-arcade player resolution, and the sentence stage view (run with `npm test`)
-- `scripts/test-rom-sources.mjs`, `scripts/test-catalog-data.mjs` - Node tests for harvest/parsing helpers and committed manifest/chunk/URL/letter data integrity (`test:rom-sources`, `test:catalog-data`)
+- `scripts/test-rom-sources.mjs`, `scripts/test-catalog-data.mjs`, `scripts/test-thumbnails.mjs` - Node tests for harvest/parsing/matching helpers and committed manifest/chunk/URL/letter/artwork data integrity (`test:rom-sources`, `test:catalog-data`, `test:thumbnails`)
 - `scripts/test-player-nonarcade.mjs` - Node tests for non-arcade EmulatorJS core/ROM URL resolution and player behavior (`test:player-nonarcade`)
 - `scripts/qa/browser-qa.mjs`, `scripts/qa/cdp.mjs` - optional headless-Chrome browser QA suite (desktop, phone touch, TV remote, Steam Deck, trackball setup, Controller test; run with `npm run test:browser`)
 - `.github/workflows/catalog.yml` - catalog rebuild Action (push triggers + manual dispatch)
@@ -67,7 +68,7 @@ npm run build:catalog
 #   catalog.trace.json
 ```
 
-`catalog.json` contains the default platform (MAME) and is loaded at startup along with `catalog.index.json`; every other platform is written to a compact `catalogs/<platform>.json` chunk (schema version 2) listed by the manifest with its `count`, `file`, and `letters` bucket counts. Manifest `count` values drive platform placeholders/counts before a chunk loads; `letters` data is present for indexing/future use. Source lists in `sources/roms/` are committed so catalog builds are offline and reproducible.
+`catalog.json` contains the default platform (MAME) and is loaded at startup along with `catalog.index.json`; every other platform is written to a compact `catalogs/<platform>.json` chunk (schema version 2) listed by the manifest with its `count`, `file`, and `letters` bucket counts. Manifest `count` values drive platform placeholders/counts before a chunk loads; `letters` data is present for indexing/future use. Source lists in `sources/roms/` and thumbnail maps in `sources/thumbnails/` are committed so catalog builds are offline and reproducible. When a thumbnail map matches an entry, the builder fills `image` (snapshot, falling back to title/boxart) and `imageTitle` (title screen, falling back to boxart/snapshot) with `raw.githubusercontent.com/libretro-thumbnails/...` URLs; unmatched entries keep the stage hero fallback.
 
 Optional remote source check (HEAD-checks each unique `sourceUrl` once; 404/410 drop an entry, while 429/5xx/network errors keep it):
 
@@ -101,6 +102,13 @@ node scripts/harvest-tosec.mjs --out sources/roms/tosec-c64.tsv
 
 For `--html <listing.html>`, capture the listing from the archive.org zip-view URL with `?limit=10` (without that query parameter archive.org returns only 323 rows); `--html` reads that saved file. Omitting `--html` lets the script fetch the same `?limit=10` URL directly.
 
+Thumbnail maps are regenerated from the configured libretro-thumbnails repositories using GitHub tree listings (falling back to a blob-less sparse git clone for large repos such as Commodore 64). No image files are downloaded; only image filenames are matched and stored:
+
+```bash
+node scripts/harvest-thumbnails.mjs                # all platforms with thumbnails config
+node scripts/harvest-thumbnails.mjs --platform nes # one platform
+```
+
 The build script:
 
 1. Reads `platforms.json` (override with `--platforms <path>`) and validates it through `platform-registry.cjs`. Invalid or unreadable platform registries fail the build.
@@ -116,7 +124,7 @@ The build script:
 
 Workflow: `.github/workflows/catalog.yml` ("Scan & update catalog").
 
-- Runs automatically on pushes touching `sources.allowlist.json`, `sources/platform-sources.json`, `sources/roms/**`, `platforms.json`, `platform-registry.cjs`, `scripts/build-catalog.mjs`, `scripts/lib/**`, `scripts/harvest-*.mjs`, or the workflow file (automatic rebuilds skip remote HEAD checks to avoid rate limits).
+- Runs automatically on pushes touching `sources.allowlist.json`, `sources/platform-sources.json`, `sources/roms/**`, `sources/thumbnails/**`, `platforms.json`, `platform-registry.cjs`, `scripts/build-catalog.mjs`, `scripts/lib/**`, `scripts/harvest-*.mjs`, or the workflow file (automatic rebuilds skip remote HEAD checks to avoid rate limits).
 - Can also be triggered manually from GitHub Actions (`workflow_dispatch`) with inputs `check_remote` and `scan_hf`.
 - Builds the default catalog, per-platform chunks, and manifest; uploads artifact files `catalog.json`, `catalog.trace.json`, `catalog.index.json`, and `catalogs/*.json`; and commits updated `catalog.json`/`catalog.trace.json` plus `catalog.index.json`/`catalogs/` back to the repo if changed.
 
@@ -401,8 +409,9 @@ Platform fields:
 2. Add catalog source data:
    - Either add `sources.allowlist.json` entries with `platform` (or legacy `system`) and `core`, keeping the legal/status fields intact, or
    - add a platform config entry to `sources/platform-sources.json` with required `platform` (canonical platform ID), `type` (`huggingface` or `tosec`), `listFile`, `urlBase`, `sourceUrl`, `license`, and `tags`, plus optional harvest metadata such as `dataset`, `dir`, and `extensions`; commit the metadata-only list under `sources/roms/` generated by `scripts/harvest-hf.mjs` or `scripts/harvest-tosec.mjs`.
+   - optionally add `thumbnails` config (`repo` like `libretro-thumbnails/<repo>`, `snapsDir`, `titlesDir`, `boxartsDir`, `mapFile`) and generate the map under `sources/thumbnails/` with `node scripts/harvest-thumbnails.mjs --platform <id>` so catalog entries receive `image`/`imageTitle` artwork URLs.
    IDs must be unique per platform, and `romFileName` extensions must match the platform's `romExtensions`.
-3. Run `npm run build:catalog` and `npm test` (includes `test:rom-sources`, `test:catalog-data`, and `test:player-nonarcade`). The builder validates the registry, platform, core, extensions, and duplicate `gameKey`, and emits the default chunk, per-platform chunks, manifest, and trace; tests cover catalog/registry/menu/data-integrity behavior.
+3. Run `npm run build:catalog` and `npm test` (includes `test:rom-sources`, `test:thumbnails`, `test:catalog-data`, and `test:player-nonarcade`). The builder validates the registry, platform, core, extensions, and duplicate `gameKey`, and emits the default chunk, per-platform chunks, manifest, and trace; tests cover catalog/registry/menu/data-integrity behavior.
 4. Supply legally obtained local ROMs under the configured `localDirs` (e.g. `roms/nes/`) or configure an approved remote `romUrl`; source lists never bundle ROMs.
 5. No menu/navigation code changes are needed: platforms, letters, games, search, paths, persistence, ROM lookup, and core resolution are all driven by registry + catalog data. Test fixtures in `scripts/test-catalog-build.mjs`, `scripts/test-menu-model.mjs`, `scripts/test-menu-controller.mjs`, `scripts/test-platform-registry.mjs`, and `scripts/test-player-nonarcade.mjs` prove this with MAME/NES/SNES/Genesis/C64 fixtures. If extra grouping levels (e.g. family → system), new data schemes, or platform-specific controls/BIOS are needed, that is separate work.
 
@@ -420,7 +429,7 @@ Platform fields:
 
 - **Typography**: [Anybody](https://fonts.google.com/specimen/Anybody), [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono), self-hosted Latin variable WOFF2 subsets, licensed under the SIL Open Font License 1.1. License texts are in `assets/fonts/OFL-Anybody.txt`, `assets/fonts/OFL-InstrumentSans.txt` and `assets/fonts/OFL-JetBrainsMono.txt`.
 - **Landing photograph**: [Moo Lens on Pexels](https://www.pexels.com/photo/36484265/), used under the Pexels license.
-- **Game artwork**: metadata image URLs point at the [Arcade Database](https://adb.arcadeitalia.net/) (`image` in-game and `imageTitle` title screen); artwork remains the property of its respective owners.
+- **Game artwork**: MAME metadata image URLs point at the [Arcade Database](https://adb.arcadeitalia.net/) (`image` in-game and `imageTitle` title screen). NES, SNES, Sega Mega Drive/Genesis and Commodore 64 artwork URLs point at [libretro-thumbnails](https://github.com/libretro-thumbnails) repositories (`Named_Snaps`, `Named_Titles`, `Named_Boxarts`) via `raw.githubusercontent.com`; matching is best-effort by title/region/year/publisher and entries without a confident match fall back to the stage hero image. All artwork remains the property of its respective owners.
 - **Icons/control diagrams**: local SVG assets in `assets/` and project inline SVG.
 
 ## License

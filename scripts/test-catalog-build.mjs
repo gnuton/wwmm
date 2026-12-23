@@ -441,6 +441,24 @@ try {
       path.join(ws, "sources", "roms", "c64.tsv"),
       "\uFEFFzipPath\ttitle\tyear\tpublisher\r\n" + tosecRows.map((row) => row.join("\t")).join("\r\n") + "\r\n",
     );
+    await mkdir(path.join(ws, "sources", "thumbnails"), { recursive: true });
+    await writeFile(
+      path.join(ws, "sources", "thumbnails", "nes.tsv"),
+      [
+        "romFileName\tsnap\ttitle\tboxart",
+        "10-Yard Fight (JP) (Rev-1).nes\t10-Yard Fight (Japan).png\t10-Yard Fight (Japan).png\t",
+        "1942 (JP).nes\t1942 (Japan).png\t\t",
+        "Some Game & Co.nes\t\t\tSome Game & Co Box.png",
+      ].join("\n") + "\n",
+    );
+    await writeFile(
+      path.join(ws, "sources", "thumbnails", "c64.tsv"),
+      [
+        "romFileName\tsnap\ttitle\tboxart",
+        "$100,000 Pyramid, The (1988)(Box Office)[cr ATC].zip\t$100,000 Pyramid, The (1988)(Box Office)[cr ATC].png\t100,000 Pyramid, The (USA, Europe).png\t",
+        "10... Knockout! (1985)(Amersoft).zip\t\t10... Knockout!.png\t",
+      ].join("\n") + "\n",
+    );
     await writeFile(path.join(ws, "sources", "platform-sources.json"), JSON.stringify({
       schemaVersion: 1,
       sources: [
@@ -455,6 +473,13 @@ try {
           sourceUrl: "https://example.test/hf/nes",
           license: "Fixture NES license",
           tags: ["nes"],
+          thumbnails: {
+            repo: "libretro-thumbnails/Fixture_Set",
+            snapsDir: "Named_Snaps",
+            titlesDir: "Named_Titles",
+            boxartsDir: "Named_Boxarts",
+            mapFile: "sources/thumbnails/nes.tsv",
+          },
         },
         {
           platform: "c64",
@@ -466,6 +491,13 @@ try {
           sourceUrl: "https://example.test/archive/details",
           license: "Fixture C64 license",
           tags: ["c64", "tosec"],
+          thumbnails: {
+            repo: "libretro-thumbnails/Fixture_Set",
+            snapsDir: "Named_Snaps",
+            titlesDir: "Named_Titles",
+            boxartsDir: "Named_Boxarts",
+            mapFile: "sources/thumbnails/c64.tsv",
+          },
         },
       ],
     }, null, 2));
@@ -552,12 +584,26 @@ try {
     assert.equal(tenYard.year, null);
     assert.equal(tenYard.manufacturer, null);
     assert.equal(tenYard.genre, null);
+    const thumbBase = "https://raw.githubusercontent.com/libretro-thumbnails/Fixture_Set/master/";
+    assert.equal(
+      tenYard.image,
+      `${thumbBase}Named_Snaps/${encodeRFC3986("10-Yard Fight (Japan)")}.png`,
+    );
+    assert.equal(
+      tenYard.imageTitle,
+      `${thumbBase}Named_Titles/${encodeRFC3986("10-Yard Fight (Japan)")}.png`,
+    );
 
     const someGame = nesEntries.find((entry) => entry.title === "Some Game & Co");
     assert.ok(someGame, "HF entry with ampersand");
     assert.equal(someGame.id, "some-game-co");
     assert.equal(someGame.romFileName, "Some Game & Co.nes");
     assert.equal(someGame.romUrl, `${nesBase}Some%20Game%20%26%20Co.nes`);
+    assert.equal(
+      someGame.image,
+      `${thumbBase}Named_Boxarts/${encodeRFC3986("Some Game & Co Box")}.png`,
+    );
+    assert.equal(someGame.imageTitle, someGame.image, "boxart falls back for both image fields");
 
     const fooBang = nesEntries.find((entry) => entry.title === "Foo!");
     const fooQuestion = nesEntries.find((entry) => entry.title === "Foo?");
@@ -573,6 +619,13 @@ try {
     assert.equal(game1942.id, "1942-jp");
     assert.equal(game1942.romFileName, "1942 (JP).nes");
     assert.equal(game1942.romUrl, `${nesBase}1942%20%28JP%29.nes`);
+    assert.equal(
+      game1942.image,
+      `${thumbBase}Named_Snaps/${encodeRFC3986("1942 (Japan)")}.png`,
+    );
+    assert.equal(game1942.imageTitle, game1942.image, "snap falls back for imageTitle when title/boxart missing");
+    assert.equal(fooBang.image, null);
+    assert.equal(fooBang.imageTitle, null);
 
     const c64Entries = chunksById.get("c64").entries;
     assert.equal(c64Entries.length, 5);
@@ -604,12 +657,25 @@ try {
         + "Commodore%20C64%20%5BTOSEC%5D%2FGames%2FCommodore%20C64%20-%20Games%20-%20%5BD64%5D%2F%24100%2C000%20Pyramid%2C%20The%20%281988%29%28Box%20Office%29%5Bcr%20ATC%5D.zip",
     );
     assert.ok(pyramid.romUrl.includes("%2F"), "TOSEC romUrl encodes / as %2F");
+    assert.equal(
+      pyramid.image,
+      `${thumbBase}Named_Snaps/${encodeRFC3986("$100,000 Pyramid, The (1988)(Box Office)[cr ATC]")}.png`,
+    );
+    assert.equal(
+      pyramid.imageTitle,
+      `${thumbBase}Named_Titles/${encodeRFC3986("100,000 Pyramid, The (USA, Europe)")}.png`,
+    );
 
     const knockout = c64Entries.find((entry) => entry.title === "10... Knockout!");
     assert.ok(knockout);
     assert.equal(knockout.id, "10-knockout");
     assert.equal(knockout.year, 1985);
     assert.equal(knockout.manufacturer, "Amersoft");
+    assert.equal(
+      knockout.image,
+      `${thumbBase}Named_Titles/${encodeRFC3986("10... Knockout!")}.png`,
+    );
+    assert.equal(knockout.imageTitle, knockout.image);
 
     const meterDash = c64Entries.find((entry) => entry.title === "100 Meter Dash");
     assert.ok(meterDash);
