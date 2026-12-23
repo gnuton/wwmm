@@ -313,14 +313,31 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   border-radius: 22px;
 }
 .stage-copy { min-width: 0; max-width: 100%; }
+.stage-aside {
+  min-width: 0;
+  width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(12px, 2vh, 22px);
+}
+.stage-details {
+  display: flex; flex-direction: column; align-items: stretch;
+  width: min(100%, clamp(230px, 32vw, 460px));
+  max-width: 100%;
+}
+.stage-details .stage-meta { margin-top: 0; max-width: none; }
+.stage-details .stage-actions { margin-top: clamp(12px, 2.2vh, 22px); }
+.stage-details .action-note { max-width: none; }
 .stage.is-dragging,
 .stage.is-dragging * {
   user-select: none;
   -webkit-user-select: none;
 }
 .stage.is-dragging { cursor: grabbing; }
+.stage.is-dragging .sentence-token,
+.stage.is-dragging .wheel-neighbor { transition: none !important; }
 .stage-visual {
   min-width: 0; position: relative;
+  width: min(100%, clamp(230px, 32vw, 460px));
   display: grid; place-items: center;
   pointer-events: none;
 }
@@ -376,7 +393,7 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   opacity: .5;
   cursor: pointer; text-align: left;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  transition: opacity .16s ease, color .16s ease;
+  transition: color .16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .wheel-neighbor.is-distance-1 { font-size: clamp(.78rem, calc(.300em), 1.55rem); opacity: .5; }
@@ -425,7 +442,7 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   text-transform: uppercase; letter-spacing: inherit; line-height: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color .18s ease, opacity .18s ease, transform .18s ease, text-decoration-color .18s ease;
+  transition: color .18s ease, text-decoration-color .18s ease;
 }
 .sentence-token.is-done {
   display: inline-flex; align-items: center;
@@ -455,7 +472,7 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 8px 40px oklch(0.5 0.12 var(--accent-h, 38) / .22));
-  animation: token-enter 320ms cubic-bezier(.2, .75, .2, 1) both;
+  animation: none;
 }
 .sentence-token.is-active:hover { filter: brightness(1.06) drop-shadow(0 8px 40px oklch(0.5 0.12 var(--accent-h, 38) / .26)); }
 .sentence-token.is-active:focus-visible {
@@ -641,7 +658,7 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
 
 .game-monitor {
   margin: 0;
-  width: min(100%, clamp(230px, 29vw, 460px));
+  width: 100%;
   display: flex; flex-direction: column; gap: 14px;
   transform: perspective(1400px) rotateY(-3deg) rotateX(1.2deg);
   transition: opacity .35s ease, transform .5s cubic-bezier(.2, .75, .2, 1);
@@ -1668,6 +1685,7 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
       linear-gradient(180deg, oklch(0.05 0.012 260 / .58) 0%, oklch(0.05 0.012 260 / .34) 46%, oklch(0.05 0.012 260 / .62) 100%);
   }
   .stage-copy { display: contents; }
+  .stage-aside, .stage-details { display: contents; }
   #sentence-wheel { order: 1; }
   #stage-meta { order: 2; }
   #stage-visual { order: 3; }
@@ -1683,7 +1701,9 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 
   .stage-meta { margin-top: 8px; font-size: 12px; letter-spacing: .08em; line-height: 1.55; max-width: 100%; }
 
-  .stage-visual:has(> :not([hidden])) { margin-top: 18px; justify-items: start; }
+  .stage-visual:has(> :not([hidden])) { margin-top: 14px; justify-items: start; }
+  .stage-visual { width: 100%; }
+  .stage-details .stage-actions { margin-top: 10px; }
   .game-monitor { width: min(64vw, 260px); gap: 10px; transform: none; }
   .monitor-caption { font-size: 12px; letter-spacing: .1em; }
   .stage-glyph { font-size: clamp(6.5rem, 40vw, 13rem); text-align: left; -webkit-text-stroke-color: oklch(0.96 0.018 85 / .36); }
@@ -1820,12 +1840,24 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 
   .stage {
     display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, .78fr);
-    align-items: center; gap: clamp(14px, 3vw, 40px);
+    grid-template-rows: auto auto;
+    align-items: center; gap: 0 clamp(14px, 3vw, 40px);
     padding: 6px clamp(20px, 4vw, 48px);
     overflow: visible; touch-action: none;
   }
-  .stage-copy { display: block; }
+  .stage-copy { display: block; grid-column: 1; grid-row: 1; align-self: end; }
+  .stage-aside { display: contents; }
+  .stage-details {
+    display: flex; grid-column: 1; grid-row: 2;
+    width: 100%; align-self: start;
+  }
+  #stage-visual {
+    grid-column: 2; grid-row: 1 / span 2; align-self: center;
+    width: min(100%, clamp(170px, 26vw, 320px));
+  }
   #sentence-wheel, #stage-meta, #stage-actions, #stage-visual { order: initial; }
+  .stage-details .stage-meta { margin-top: 4px; font-size: 10px; letter-spacing: .08em; line-height: 1.5; }
+  .stage-details .stage-actions { margin-top: 12px; gap: 8px 14px; }
   .stage::before {
     background:
       radial-gradient(70% 90% at 22% 50%, oklch(0.05 0.012 260 / .62) 0%, oklch(0.05 0.012 260 / .32) 48%, transparent 74%),
