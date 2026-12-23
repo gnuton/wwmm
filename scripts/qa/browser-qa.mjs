@@ -556,11 +556,11 @@ async function scenarioManifestLazyLoading() {
       { id: "pacman", title: "Pac-Man", platform: "mame", core: "arcade", year: 1980, manufacturer: "Namco", tags: [] },
     ],
     nes: [
-      { id: "contra", title: "Contra", platform: "nes", core: "nes", year: 1988, manufacturer: "Konami", tags: [] },
-      { id: "zelda", title: "The Legend of Zelda", platform: "nes", core: "nes", year: 1986, manufacturer: "Nintendo", tags: [] },
+      { id: "contra", title: "Contra", platform: "nes", core: "fceumm", year: 1988, manufacturer: "Konami", tags: [] },
+      { id: "zelda", title: "The Legend of Zelda", platform: "nes", core: "fceumm", year: 1986, manufacturer: "Nintendo", tags: [] },
     ],
     snes: [
-      { id: "supermario", title: "Super Mario World", platform: "snes", core: "snes", year: 1990, manufacturer: "Nintendo", tags: [] },
+      { id: "supermario", title: "Super Mario World", platform: "snes", core: "snes9x", year: 1990, manufacturer: "Nintendo", tags: [] },
     ],
   };
   fs.mkdirSync(path.join(fixtureDir, "catalogs"));
@@ -726,6 +726,55 @@ async function scenarioManifestLazyLoading() {
       "snes chunk refetched after clear search: " + JSON.stringify(chunkRequests));
     assert(chunkRequests.filter((u) => /\/catalogs\/c64\.json$/.test(u)).length === 1,
       "c64 chunk retried after clearing search: " + JSON.stringify(chunkRequests));
+
+    // Saved favorites on lazy platforms must survive reload: seed a NES favorite,
+    // clear menu state, reload, and verify startup loads only MAME + NES and shows
+    // the Favorites root entry without fetching snes/c64.
+    await page.eval(`new Promise((resolve, reject) => {
+      const req = indexedDB.open("wwwmame.favorites.v1", 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("favorites")) db.createObjectStore("favorites", { keyPath: "gameKey" });
+        if (!db.objectStoreNames.contains("roms")) db.createObjectStore("roms");
+      };
+      req.onerror = () => reject(req.error || new Error("indexedDB open failed"));
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction("favorites", "readwrite");
+        tx.objectStore("favorites").put({
+          gameKey: "nes:contra",
+          title: "Contra",
+          romFileName: "contra.nes",
+          size: 1,
+          type: "application/octet-stream",
+          savedAt: Date.now(),
+        });
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onerror = () => reject(tx.error || new Error("favorite seed failed"));
+      };
+    })`);
+    await page.eval(`localStorage.clear()`);
+    const chunkRequestsBeforeReload = requestedUrls(page, /\/catalogs\//).length;
+    await page.goto(base + "?favorite-reload=1");
+    await waitFor(page, `window.Catalog && Catalog.state.loaded && Catalog.isPlatformLoaded("nes") && Catalog.getAll().length === 3`, 12000);
+    await waitFor(page, `(document.querySelector("#result-count")?.textContent || "").length > 0`, 12000);
+    await sleep(300);
+    const favoriteReload = await page.eval(`(() => ({
+      loaded: ["mame", "nes", "snes", "c64"].map((id) => window.Catalog.isPlatformLoaded(id)),
+      contra: !!window.Catalog.getByKey("nes:contra"),
+      all: window.Catalog.getAll().length,
+      stage: (document.querySelector("#stage")?.innerText || "").replace(/\\s+/g, " "),
+      count: document.querySelector("#result-count")?.textContent || "",
+    }))()`);
+    assert(JSON.stringify(favoriteReload.loaded) === JSON.stringify([true, true, false, false]),
+      "startup should load only default + favorite platform chunks: " + JSON.stringify(favoriteReload.loaded));
+    assert(favoriteReload.contra && favoriteReload.all === 3, "favorite NES game missing after reload: " + JSON.stringify(favoriteReload));
+    assert(/Favorites/i.test(favoriteReload.stage), "Favorites entry missing after reload: " + favoriteReload.stage.slice(0, 200));
+    const reloadChunkRequests = requestedUrls(page, /\/catalogs\//).slice(chunkRequestsBeforeReload);
+    assert(reloadChunkRequests.some((u) => /\/catalogs\/mame\.json$/.test(u)), "default chunk not fetched on favorites reload");
+    assert(reloadChunkRequests.some((u) => /\/catalogs\/nes\.json$/.test(u)), "favorite platform chunk not fetched on reload");
+    assert(!reloadChunkRequests.some((u) => /\/catalogs\/(snes|c64)\.json$/.test(u)),
+      "unrelated platform chunks fetched on favorites reload: " + JSON.stringify(reloadChunkRequests));
     assertNoExceptions(page, "manifest lazy loading");
     console.log("ok - manifest lazy loading, held gamepad latch and partial loadAll failure recovery");
   } finally {

@@ -19,8 +19,8 @@
       "order": 20,
       "aliases": ["famicom"],
       "romExtensions": [".nes", ".zip"],
-      "defaultCore": "nes",
-      "allowedCores": ["nes", "fceumm", "nestopia"],
+      "defaultCore": "fceumm",
+      "allowedCores": ["fceumm", "nestopia"],
       "localDirs": ["roms/nes"]
     },
     {
@@ -30,8 +30,8 @@
       "order": 30,
       "aliases": ["super-nintendo", "sfc"],
       "romExtensions": [".sfc", ".smc", ".zip"],
-      "defaultCore": "snes",
-      "allowedCores": ["snes", "snes9x", "bsnes"],
+      "defaultCore": "snes9x",
+      "allowedCores": ["snes9x"],
       "localDirs": ["roms/snes"]
     },
     {
@@ -41,8 +41,8 @@
       "order": 40,
       "aliases": ["megadrive", "genesis", "sega-genesis"],
       "romExtensions": [".md", ".gen", ".bin", ".zip"],
-      "defaultCore": "segaMD",
-      "allowedCores": ["segaMD", "genesis_plus_gx", "genesis_plus_gx_wide"],
+      "defaultCore": "genesis_plus_gx",
+      "allowedCores": ["genesis_plus_gx"],
       "localDirs": ["roms/sega-md"]
     },
     {
@@ -52,8 +52,8 @@
       "order": 50,
       "aliases": ["commodore-64"],
       "romExtensions": [".d64", ".t64", ".tap", ".crt", ".prg", ".zip"],
-      "defaultCore": "c64",
-      "allowedCores": ["c64", "vice_x64sc", "vice_x64"],
+      "defaultCore": "vice_x64sc",
+      "allowedCores": ["vice_x64sc", "vice_x64"],
       "localDirs": ["roms/c64"]
     }
   ]

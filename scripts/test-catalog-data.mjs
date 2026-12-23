@@ -61,7 +61,32 @@ function platformSourceHasEntries(source) {
 
 const LETTER_ORDER = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
+// EmulatorJS stable CDN entries verified for the catalog: core names whose
+// `-wasm.data` bundles exist (plus the existing MAME `arcade` system key).
+const VERIFIED_EJS_CORES = new Set([
+  "arcade",
+  "fbneo",
+  "fceumm",
+  "nestopia",
+  "snes9x",
+  "genesis_plus_gx",
+  "vice_x64sc",
+  "vice_x64",
+]);
+
 const registry = PlatformRegistry.create(readJson("platforms.json"));
+for (const platform of registry.list()) {
+  assert.ok(
+    VERIFIED_EJS_CORES.has(platform.defaultCore),
+    `platform "${platform.id}" defaultCore "${platform.defaultCore}" must be a verified EmulatorJS core`,
+  );
+  for (const core of platform.allowedCores) {
+    assert.ok(
+      VERIFIED_EJS_CORES.has(core),
+      `platform "${platform.id}" allowedCore "${core}" must be a verified EmulatorJS core`,
+    );
+  }
+}
 const manifest = readJson("catalog.index.json");
 const platformSourcesRaw = readJson("sources/platform-sources.json");
 const platformSourceList = Array.isArray(platformSourcesRaw && platformSourcesRaw.sources)
