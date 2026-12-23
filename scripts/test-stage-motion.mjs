@@ -630,7 +630,45 @@ function createView(env, options = {}) {
   assert.equal(nearestPrev(platformEnv).textContent, "Commodore 64", "circular nearest previous platform");
   assert.equal(nearestNext(platformEnv).textContent, "NES");
   assert.equal(nearestPrev(platformEnv).getAttribute("aria-label"), "Previous platform: Commodore 64 (5 of 5)");
+  const activePlatform = platformEnv.sentence.querySelector("[data-active-value]");
+  assert.ok(activePlatform.querySelector(".platform-logo"), "active platform renders a logo image");
+  assert.equal(activePlatform.querySelector(".platform-logo").getAttribute("src"), "assets/logos/mame.svg");
+  assert.equal(activePlatform.querySelector(".sr-only").textContent, "MAME", "active platform logo keeps accessible name text");
+  assert.equal(activePlatform.textContent, "MAME", "active platform textContent still includes name");
+  assert.equal(activePlatform.getAttribute("aria-label"), "Browse MAME games");
+  assert.deepEqual(
+    [prevButtons(platformEnv)[0], prevButtons(platformEnv)[1], nextButtons(platformEnv)[0], nextButtons(platformEnv)[1]]
+      .map((b) => b.querySelector(".platform-logo") && b.querySelector(".platform-logo").getAttribute("src")),
+    ["assets/logos/sega-md.svg", "assets/logos/c64.svg", "assets/logos/nes.svg", "assets/logos/snes.svg"],
+    "platform wheel rows map aliases/ids to logo files",
+  );
+  assert.ok(prevButtons(platformEnv)[0].querySelector(".sr-only"), "platform wheel logo keeps sr-only name");
+  assert.equal(prevButtons(platformEnv).length, 2);
+  assert.ok(prevButtons(platformEnv).every((b) => !b.querySelector(".wheel-neighbor-label")), "logo rows do not add visible text labels");
   platformView.destroy();
+
+  const fallbackEnv = createEnvironment();
+  const fallbackView = createView(fallbackEnv);
+  const fallbackPlatforms = [
+    platformItem("favorites", "Favorites"),
+    platformItem("mystery", "Mystery System"),
+  ];
+  fallbackView.render(snapshot({
+    level: "platform",
+    items: fallbackPlatforms,
+    selectedIndex: 0,
+    selectedKey: "favorites",
+    wheel: { level: "platform", path: "/", items: fallbackPlatforms },
+  }));
+  const fallbackActive = fallbackEnv.sentence.querySelector("[data-active-value]");
+  assert.equal(fallbackActive.querySelector(".platform-logo"), null, "favorites active token uses text/star fallback");
+  assert.ok(fallbackActive.querySelector(".platform-fallback-star"), "favorites fallback includes a star");
+  assert.ok(fallbackActive.textContent.includes("Favorites"), "favorites fallback keeps visible name");
+  const fallbackNext = nearestNext(fallbackEnv);
+  assert.equal(fallbackNext.querySelector(".platform-logo"), null, "unknown platform uses text fallback");
+  assert.equal(fallbackNext.textContent, "Mystery System");
+  assert.ok(fallbackNext.querySelector(".wheel-neighbor-label"), "text fallback is ellipsis-wrapped");
+  fallbackView.destroy();
 
   const emptyEnv = createEnvironment();
   const emptyView = createView(emptyEnv);
@@ -1155,7 +1193,101 @@ await (async () => {
   assert.ok(prev[prev.length - 1].classList.contains("is-distance-1"), "nearest previous is last");
   assert.ok(next[0].classList.contains("is-distance-1"), "nearest next is first");
   assert.ok(next[next.length - 1].classList.contains("is-distance-9"), "farthest next is last");
+  assert.ok(prev[0].querySelector(".wheel-neighbor-label"), "letter rows keep text in ellipsis wrapper");
   view.destroy();
 }
+
+// 19. Dynamic wheel indent follows active value x, updates on resize, and cleans up.
+{
+  const env = createEnvironment();
+  const resizeListeners = [];
+  env.win.addEventListener = (type, handler) => {
+    if (type === "resize") resizeListeners.push(handler);
+  };
+  env.win.removeEventListener = (type, handler) => {
+    if (type !== "resize") return;
+    const index = resizeListeners.indexOf(handler);
+    if (index >= 0) resizeListeners.splice(index, 1);
+  };
+  const view = createView(env);
+  const platforms = [platformItem("mame", "MAME"), platformItem("nes", "NES"), platformItem("snes", "SNES")];
+  view.render(snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex: 0,
+    selectedKey: "mame",
+    wheel: { level: "platform", path: "/", items: platforms },
+  }));
+  assert.equal(env.wheel.style["--wheel-indent"], "0px", "missing layout rects fall back to zero indent");
+  assert.equal(resizeListeners.length, 1, "resize listener registered");
+  const active = env.sentence.querySelector("[data-active-value]");
+  active.getBoundingClientRect = () => ({ left: 250, top: 110, width: 120, height: 40, right: 370, bottom: 150 });
+  env.wheel.getBoundingClientRect = () => ({ left: 70, top: 60, width: 500, height: 220, right: 570, bottom: 280 });
+  resizeListeners[0]();
+  assert.equal(env.wheel.style["--wheel-indent"], "180px", "resize aligns wheel rows to active value left edge");
+
+  const originalCreateElement = env.document.createElement;
+  env.document.createElement = (tag) => {
+    const node = originalCreateElement(tag);
+    if (tag === "button") {
+      node.getBoundingClientRect = () => ({ left: 205, top: 100, width: 110, height: 40, right: 315, bottom: 140 });
+    }
+    return node;
+  };
+  view.render(snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex: 1,
+    selectedKey: "nes",
+    wheel: { level: "platform", path: "/", items: platforms },
+  }));
+  assert.equal(env.wheel.style["--wheel-indent"], "135px", "render re-measures and sets indent");
+  env.document.createElement = originalCreateElement;
+  const nextActive = env.sentence.querySelector("[data-active-value]");
+  nextActive.getBoundingClientRect = () => ({ left: 20, top: 110, width: 120, height: 40, right: 140, bottom: 150 });
+  env.wheel.getBoundingClientRect = () => ({ left: 70, top: 60, width: 500, height: 220, right: 570, bottom: 280 });
+  resizeListeners[0]();
+  assert.equal(env.wheel.style["--wheel-indent"], "0px", "indent clamps non-negative when active left is left of wheel");
+  view.destroy();
+  assert.equal(resizeListeners.length, 0, "resize listener removed on destroy");
+}
+
+// 20. Platform wheel moves still animate logo tokens/ghosts cleanly.
+await (async () => {
+  const env = createEnvironment();
+  const view = createView(env);
+  const platforms = [
+    platformItem("mame", "MAME", "Arcade / MAME"),
+    platformItem("nes", "NES"),
+    platformItem("snes", "SNES"),
+  ];
+  const platformSnapshot = (selectedIndex, selectedKey, extra = {}) => snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex,
+    selectedKey,
+    wheel: { level: "platform", path: "/", items: platforms },
+    ...extra,
+  });
+  view.render(platformSnapshot(0, "mame"));
+  env.animations.length = 0;
+  view.render(platformSnapshot(1, "nes", { transition: "move", direction: 1 }));
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing platform logo token becomes a ghost");
+  assert.ok(ghostAnim.target.querySelector(".platform-logo"), "ghost retains its logo image");
+  assert.equal(ghostAnim.target.querySelector(".platform-logo").getAttribute("src"), "assets/logos/mame.svg");
+  assert.ok(ghostAnim.frames[1].transform.includes("scale(0.3600)"));
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("sentence-token") && a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming platform logo token animates");
+  assert.equal(activeAnim.target.querySelector(".platform-logo").getAttribute("src"), "assets/logos/nes.svg");
+  assert.equal(activeAnim.target.textContent, "NES");
+  const tracks = env.animations.filter((a) => a.target.classList.contains("wheel-side-track"));
+  assert.equal(tracks.length, 2, "platform wheel side tracks still slide");
+  await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0, "logo ghost removed after motion");
+  assert.equal(env.sentence.querySelector("[data-active-value]").querySelector(".platform-logo").getAttribute("src"), "assets/logos/nes.svg");
+  assert.equal(env.wheel.style["--wheel-indent"], "0px");
+  view.destroy();
+})();
 
 console.log("stage-motion tests passed");

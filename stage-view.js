@@ -88,6 +88,31 @@
     "tg16", "n64", "nds", "psp", "psx", "ps1", "ps2",
   ]);
 
+  // Platform ids/aliases mapped to local logo artwork under assets/logos/.
+  const PLATFORM_LOGO_FILES = Object.freeze({
+    mame: "mame.svg",
+    arcade: "mame.svg",
+    nes: "nes.svg",
+    famicom: "nes.svg",
+    "nintendo-entertainment-system": "nes.svg",
+    snes: "snes.svg",
+    sfc: "snes.svg",
+    "super-famicom": "snes.svg",
+    "super-nintendo": "snes.svg",
+    "super-nintendo-entertainment-system": "snes.svg",
+    "sega-md": "sega-md.svg",
+    "sega-mega-drive": "sega-md.svg",
+    "sega-mega-drive-genesis": "sega-md.svg",
+    genesis: "sega-md.svg",
+    megadrive: "sega-md.svg",
+    "mega-drive": "sega-md.svg",
+    "sega-genesis": "sega-md.svg",
+    c64: "c64.svg",
+    "commodore-64": "c64.svg",
+    commodore64: "c64.svg",
+    "commodore-64-logo": "c64.svg",
+  });
+
   function cleanText(value) {
     if (value === null || value === undefined) return "";
     if (typeof value === "number" && !Number.isFinite(value)) return "";
@@ -162,6 +187,73 @@
 
     if (id !== "") return id;
     return "Platform";
+  }
+
+  function platformLogoKeyCandidates(raw) {
+    const text = cleanText(raw);
+    if (text === "") return [];
+    const sources = [text];
+    if (text.indexOf("/") >= 0 || text.indexOf(",") >= 0) {
+      for (const piece of text.split(/[\/,]/)) {
+        const segment = cleanText(piece);
+        if (segment !== "") sources.push(segment);
+      }
+    }
+    const noParens = text.replace(/\([^)]*\)/g, " ");
+    if (noParens !== text) sources.push(noParens);
+    const out = [];
+    for (const source of sources) {
+      const normalized = String(source)
+        .toLowerCase()
+        .replace(/&/g, " and ")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      if (normalized !== "" && out.indexOf(normalized) < 0) out.push(normalized);
+    }
+    return out;
+  }
+
+  /** Local logo path for a known platform id/alias/item, or null for fallback. */
+  function platformLogoUrl(value) {
+    const candidates = [];
+    const add = (raw) => {
+      for (const candidate of platformLogoKeyCandidates(raw)) {
+        if (candidates.indexOf(candidate) < 0) candidates.push(candidate);
+      }
+    };
+    if (typeof value === "string") {
+      add(value);
+    } else if (value && typeof value === "object") {
+      add(value.platformId);
+      add(value.key);
+      add(value.id);
+      add(value.system);
+      add(value.platformLabel);
+      add(value.label);
+      add(value.shortLabel);
+    }
+    for (const candidate of candidates) {
+      if (hasOwn(PLATFORM_LOGO_FILES, candidate)) {
+        return `assets/logos/${PLATFORM_LOGO_FILES[candidate]}`;
+      }
+    }
+    return null;
+  }
+
+  function isFavoritesPlatform(value) {
+    if (typeof value === "string") {
+      const text = cleanText(value).toLowerCase();
+      return text === "favorites" || text === "__favorites__" || text === "star";
+    }
+    if (!value || typeof value !== "object") return false;
+    const ids = [value.platformId, value.key, value.id, value.system, value.targetPath];
+    for (const raw of ids) {
+      const text = cleanText(raw).toLowerCase();
+      if (text === "favorites" || text === "__favorites__" || text === "/favorites" || text === "star") {
+        return true;
+      }
+    }
+    return cleanText(value.label).toLowerCase() === "favorites";
   }
 
   /** Deterministic hue (integer 0..359) for a game key/id/title. */
@@ -809,6 +901,7 @@
       : (typeof clearTimeout === "function" ? clearTimeout : null);
 
     let destroyed = false;
+    let resizeListenerAttached = false;
 
     // ---- Scene crossfade state -------------------------------------------
     let activeSceneLayer = null;
@@ -910,6 +1003,79 @@
       setAttributeSafe(button, "type", "button");
       button.textContent = text;
       return button;
+    }
+
+    function handlePlatformLogoLoad() {
+      if (destroyed) return;
+      alignWheelIndent();
+    }
+
+    function createPlatformLogo(item, className) {
+      const src = platformLogoUrl(item);
+      if (!src) return null;
+      const img = createElement("img");
+      img.className = `platform-logo${className ? ` ${className}` : ""}`;
+      setAttributeSafe(img, "alt", "");
+      setAttributeSafe(img, "aria-hidden", "true");
+      setAttributeSafe(img, "draggable", "false");
+      try { img.alt = ""; } catch (error) { /* ignore */ }
+      try { img.decoding = "async"; } catch (error) { /* ignore */ }
+      try { img.draggable = false; } catch (error) { /* ignore */ }
+      try {
+        if (typeof img.addEventListener === "function") img.addEventListener("load", handlePlatformLogoLoad);
+      } catch (error) { /* ignore */ }
+      setAttributeSafe(img, "src", src);
+      try { img.src = src; } catch (error) { /* ignore */ }
+      return img;
+    }
+
+    function appendPlatformFallback(container, item, label) {
+      if (!container) return;
+      addClass(container, "has-platform-fallback");
+      const name = cleanText(label) || "Platform";
+      if (isFavoritesPlatform(item)) {
+        const star = makeSpan("platform-fallback-star", "★");
+        setAttributeSafe(star, "aria-hidden", "true");
+        container.appendChild(star);
+        container.appendChild(makeSpan("platform-fallback-label", name));
+      } else {
+        container.appendChild(makeSpan("platform-fallback-label", name));
+      }
+    }
+
+    function fillPlatformDisplay(container, item, label) {
+      if (!container) return;
+      clearElement(container);
+      const name = cleanText(label) || platformDisplayLabel(item) || "Platform";
+      const logo = createPlatformLogo(item);
+      if (logo) {
+        addClass(container, "has-platform-logo");
+        container.appendChild(logo);
+        container.appendChild(makeSpan("sr-only", name));
+        return;
+      }
+      appendPlatformFallback(container, item, name);
+    }
+
+    function appendNeighborLabel(button, item, label, platformLevel) {
+      if (!button) return;
+      const name = cleanText(label);
+      if (platformLevel) {
+        const logo = createPlatformLogo(item);
+        if (logo) {
+          addClass(button, "has-platform-logo");
+          button.appendChild(logo);
+          button.appendChild(makeSpan("sr-only", name));
+          return;
+        }
+        addClass(button, "has-platform-fallback");
+        if (isFavoritesPlatform(item)) {
+          const star = makeSpan("platform-fallback-star", "★");
+          setAttributeSafe(star, "aria-hidden", "true");
+          button.appendChild(star);
+        }
+      }
+      button.appendChild(makeSpan("wheel-neighbor-label", name));
     }
 
     function motionAllowed() {
@@ -1133,8 +1299,9 @@
       return button;
     }
 
-    function appendActiveToken(parent, className, tokenKind, text, ariaLabel, handler) {
-      const button = makeButton(className, text);
+    function appendActiveToken(parent, className, tokenKind, text, ariaLabel, handler, fillContent) {
+      const button = makeButton(className, typeof fillContent === "function" ? "" : text);
+      if (typeof fillContent === "function") fillContent(button, text);
       setAttributeSafe(button, "data-token", tokenKind);
       setAttributeSafe(button, "data-active-value", "true");
       setAttributeSafe(button, "aria-label", ariaLabel);
@@ -1184,6 +1351,36 @@
       return elementContainsNode(activeEl, focused);
     }
 
+    function wheelIndentPx() {
+      if (!wheelEl) return 0;
+      const active = activeValueElement();
+      if (!active) return 0;
+      const activeInfo = elementRectInfo(active);
+      const wheelInfo = elementRectInfo(wheelEl);
+      if (!activeInfo || !wheelInfo) return 0;
+      const raw = activeInfo.left - wheelInfo.left;
+      if (!Number.isFinite(raw)) return 0;
+      const clamped = Math.max(0, Math.min(raw, wheelInfo.width));
+      return Math.round(clamped * 1000) / 1000;
+    }
+
+    function alignWheelIndent() {
+      if (!wheelEl) return 0;
+      const indent = wheelIndentPx();
+      setStyleVar(wheelEl, "--wheel-indent", `${indent}px`);
+      return indent;
+    }
+
+    function handleViewportResize() {
+      if (destroyed) return;
+      alignWheelIndent();
+    }
+
+    function handleFontsReady() {
+      if (destroyed) return;
+      alignWheelIndent();
+    }
+
     function focusActiveValueButton(button) {
       if (!button || typeof button.focus !== "function") return;
       try {
@@ -1220,6 +1417,7 @@
             name,
             `Browse ${name} games`,
             onActivate,
+            (button, label) => fillPlatformDisplay(button, ctx.selectedItem, label),
           );
         }
       } else if (level === "letter") {
@@ -1331,6 +1529,8 @@
           out.push({
             key,
             label,
+            item,
+            platformLevel: ctx.level === "platform",
             index: entry.index,
             offset: entry.offset,
             distance: entry.distance,
@@ -1423,7 +1623,7 @@
         setAttributeSafe(button, "data-index", String(entry.index));
         setAttributeSafe(button, "aria-label", entry.ariaLabel);
         setAttributeSafe(button, "title", entry.label);
-        button.textContent = entry.label;
+        appendNeighborLabel(button, entry.item, entry.label, !!entry.platformLevel);
         if (typeof button.addEventListener === "function") {
           button.addEventListener("click", (event) => handleWheelNeighborSelect(entry.key, direction, event));
         }
@@ -4241,6 +4441,7 @@
       buildMeta(ctx);
       if (actionsEl) setHidden(actionsEl, !selectedIsGame);
       buildWheel(ctx);
+      alignWheelIndent();
       buildHint(ctx);
       buildGlyph(ctx);
       buildMonitor(ctx, direction, handoff);
@@ -4332,6 +4533,10 @@
       }
       removeClass(stage, "is-dragging");
       wheelAccum = 0;
+      if (resizeListenerAttached && win && typeof win.removeEventListener === "function") {
+        try { win.removeEventListener("resize", handleViewportResize, false); } catch (error) { /* ignore */ }
+        resizeListenerAttached = false;
+      }
       for (const listener of stageListeners) {
         try {
           stage.removeEventListener(listener.type, listener.handler, listener.options);
@@ -4372,6 +4577,20 @@
       registerStageListener("touchcancel", handleTouchCancel, { passive: true });
     }
 
+    if (win && typeof win.addEventListener === "function") {
+      try {
+        win.addEventListener("resize", handleViewportResize, false);
+        resizeListenerAttached = true;
+      } catch (error) {
+        resizeListenerAttached = false;
+      }
+    }
+    try {
+      if (doc && doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === "function") {
+        doc.fonts.ready.then(handleFontsReady, () => {});
+      }
+    } catch (error) { /* ignore */ }
+
     return {
       render,
       focus: focusStage,
@@ -4388,6 +4607,7 @@
     resolveSwipeRelease,
     MOTION,
     platformDisplayLabel,
+    platformLogoUrl,
     hueForKey,
     platformHue,
     gameMeta,

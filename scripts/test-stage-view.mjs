@@ -24,6 +24,7 @@ function loadStageView() {
     "letterIntroSequence",
     "resolveSwipeRelease",
     "platformDisplayLabel",
+    "platformLogoUrl",
     "hueForKey",
     "platformHue",
     "gameMeta",
@@ -45,6 +46,7 @@ const {
   resolveSwipeRelease,
   MOTION,
   platformDisplayLabel,
+  platformLogoUrl,
   hueForKey,
   platformHue,
   gameMeta,
@@ -64,6 +66,37 @@ assert.equal(platformDisplayLabel({ key: "mame", label: "Arcade / MAME" }), "MAM
 assert.equal(platformDisplayLabel({ platformId: "nes", label: "Nintendo Entertainment System" }), "NES");
 assert.equal(platformDisplayLabel({ shortLabel: "Game Boy" }), "Game Boy");
 assert.equal(platformDisplayLabel(null), "Platform");
+
+// 1b. Platform logo mapping (ids/aliases/labels) and local SVG assets.
+assert.equal(platformLogoUrl("mame"), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl("arcade"), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl("Arcade / MAME"), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl({ platformId: "mame", label: "Arcade / MAME" }), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl("nes"), "assets/logos/nes.svg");
+assert.equal(platformLogoUrl("famicom"), "assets/logos/nes.svg");
+assert.equal(platformLogoUrl({ platformId: "nes", label: "Nintendo Entertainment System" }), "assets/logos/nes.svg");
+assert.equal(platformLogoUrl("snes"), "assets/logos/snes.svg");
+assert.equal(platformLogoUrl("sfc"), "assets/logos/snes.svg");
+assert.equal(platformLogoUrl({ key: "snes" }), "assets/logos/snes.svg");
+assert.equal(platformLogoUrl("sega-md"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("genesis"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("megadrive"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl({ platformId: "genesis", label: "Genesis" }), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("Sega Mega Drive / Genesis"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("c64"), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl("commodore-64"), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl({ label: "Commodore 64" }), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl({ platformId: "favorites", key: "__favorites__", label: "Favorites" }), null);
+assert.equal(platformLogoUrl({ key: "unknown", label: "Unknown System" }), null);
+assert.equal(platformLogoUrl(""), null);
+assert.equal(platformLogoUrl(null), null);
+for (const file of ["mame.svg", "nes.svg", "snes.svg", "sega-md.svg", "c64.svg"]) {
+  const source = readFileSync(new URL(`../assets/logos/${file}`, import.meta.url), "utf8");
+  assert.ok(source.length > 500, `${file} logo is non-empty`);
+  assert.match(source, /<svg\b/i, `${file} is an SVG image`);
+  assert.doesNotMatch(source, /<script\b|<foreignObject\b|javascript:/i, `${file} has no scripts`);
+  assert.doesNotMatch(source, /(?:xlink:)?href\s*=\s*["']https?:|url\(\s*["']?https?:/i, `${file} has no external dependencies`);
+}
 
 // 2. Deterministic game hue in 0..359.
 assert.equal(hueForKey("mame:batman"), hueForKey("mame:batman"));
@@ -230,6 +263,15 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.match(stylesSource, /\.stage-details \.stage-meta\s*\{[^}]*margin-top:\s*0/, "meta sits under the picture");
   assert.match(stylesSource, /\.sentence-token\.is-active\s*\{[^}]*animation:\s*none/, "active token CSS animation does not fight wheel motion");
   assert.doesNotMatch(stylesSource, /\.wheel-neighbor\s*\{[^}]*transition:[^}]*opacity/, "neighbour opacity is not transitioned during scrub");
+  assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*--wheel-indent:\s*0px/, "wheel indent CSS variable exists");
+  assert.match(stylesSource, /\.wheel-side\s*\{[^}]*padding-left:\s*var\(--wheel-indent/, "side wheel lists shift by the active indent");
+  assert.match(stylesSource, /\.wheel-neighbor-label\s*\{[^}]*text-overflow:\s*ellipsis/, "neighbour labels wrap in an ellipsis container");
+  assert.match(stylesSource, /\.sentence-token\.is-platform \.platform-logo\s*\{/, "active platform logo sizing exists");
+  assert.match(stylesSource, /\.wheel-neighbor \.platform-logo\s*\{/, "neighbour platform logo sizing exists");
+  assert.match(stylesSource, /\.sentence-token\.is-platform\.has-platform-logo\.is-active[\s\S]*?background:\s*none/, "active logo opts out of text gradient clipping");
+  assert.match(stageViewSource, /platformLogoUrl/, "stage view maps platform ids to local logos");
+  assert.match(stageViewSource, /--wheel-indent/, "stage view sets the dynamic wheel indent variable");
+  assert.match(stageViewSource, /addEventListener\("resize", handleViewportResize/, "wheel indent updates on window resize");
 }
 
 console.log("stage-view tests passed");

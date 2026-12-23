@@ -32,6 +32,7 @@ A static single-page **multi-platform web launcher** built around EmulatorJS, wi
 - `touch-controls.cjs` - per-game EmulatorJS virtual gamepad (touch) layouts
 - `assets/fonts/` - self-hosted **Anybody Variable**, **Instrument Sans Variable** (UI/body), and **JetBrains Mono Variable** Latin subsets with their SIL Open Font License files
 - `assets/arcade-hero.webp`, `assets/arcade-hero-960.webp` - landing-stage arcade photograph (Moo Lens on Pexels; see credits below)
+- `assets/logos/` - transparent platform logo SVGs for MAME, NES, SNES, Sega Mega Drive/Genesis, and Commodore 64, sourced from Wikimedia Commons (see credits below); the NES wordmark colors were adjusted for the dark stage; all platform names and logos are trademarks of their respective owners
 - `scripts/test-stage-view.mjs` - unit tests for sentence/platform/meta helpers and artwork selection
 - `controls.cjs`, `game-controls-core.cjs`, `game-controls.js` - per-player EJS control layout generation, mapping classes, touch layouts, and MAME how-to-play metadata/card
 - `input-setup-core.cjs` - pre-game player count/input-method setup data, availability validation, persistence, legacy migration, and launch config builder (no DOM dependencies)
@@ -431,6 +432,7 @@ Platform fields:
 - **Landing photograph**: [Moo Lens on Pexels](https://www.pexels.com/photo/36484265/), used under the Pexels license.
 - **Game artwork**: MAME metadata image URLs point at the [Arcade Database](https://adb.arcadeitalia.net/) (`image` in-game and `imageTitle` title screen). NES, SNES, Sega Mega Drive/Genesis and Commodore 64 artwork URLs point at [libretro-thumbnails](https://github.com/libretro-thumbnails) repositories (`Named_Snaps`, `Named_Titles`, `Named_Boxarts`) via `raw.githubusercontent.com`; matching is best-effort by title/region/year/publisher and entries without a confident match fall back to the stage hero image. All artwork remains the property of its respective owners.
 - **Icons/control diagrams**: local SVG assets in `assets/` and project inline SVG.
+- **Platform logos**: `assets/logos/mame.svg` from [MAMELogo.svg on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MAMELogo.svg); `assets/logos/nes.svg` from [NES logo.svg](https://commons.wikimedia.org/wiki/File:NES_logo.svg) (dark-background recolor); `assets/logos/snes.svg` from [SNES logo.svg](https://commons.wikimedia.org/wiki/File:SNES_logo.svg); `assets/logos/sega-md.svg` from [Sega genesis logo.svg](https://commons.wikimedia.org/wiki/File:Sega_genesis_logo.svg); `assets/logos/c64.svg` from [Commodore 64 logo-05.svg](https://commons.wikimedia.org/wiki/File:Commodore_64_logo-05.svg). These marks remain trademarks of their respective owners and are used here for platform identification only.
 
 ## License
 
