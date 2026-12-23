@@ -43,6 +43,7 @@
 
   const TITLE_SHORT_MAX = 16;
   const TITLE_MEDIUM_MAX = 32;
+  const WHEEL_MAX_SIDE = 10;
 
   const INTERACTIVE_SELECTOR = "button, a, input, label, select, textarea, [contenteditable='true'], [role='button']";
   const WHEEL_IGNORE_SELECTOR = "input, textarea, select, [contenteditable='true'], [data-wheel-ignore], dialog, [role='dialog'], [aria-modal='true'], .settings, #settings, #settings-view, #settings-panel, .modal";
@@ -349,6 +350,28 @@
       prev: prev === undefined ? null : prev,
       next: next === undefined ? null : next,
     };
+  }
+
+  function wheelNeighborEntries(items, selectedIndex, capacity) {
+    if (!Array.isArray(items) || items.length < 2) return { prev: [], next: [] };
+    const length = items.length;
+    const numeric = Number.isFinite(selectedIndex) ? Math.trunc(selectedIndex) : 0;
+    const normalized = ((numeric % length) + length) % length;
+    const cap = Math.max(1, Math.min(WHEEL_MAX_SIDE, Number.isFinite(capacity) ? Math.trunc(capacity) : 1));
+    const otherCount = length - 1;
+    const prevCap = Math.min(cap, Math.floor(otherCount / 2));
+    const nextCap = Math.min(cap, otherCount - prevCap);
+    const prev = [];
+    for (let distance = prevCap; distance >= 1; distance -= 1) {
+      const index = ((normalized - distance) % length + length) % length;
+      prev.push({ item: items[index], index, offset: -distance, distance });
+    }
+    const next = [];
+    for (let distance = 1; distance <= nextCap; distance += 1) {
+      const index = (normalized + distance) % length;
+      next.push({ item: items[index], index, offset: distance, distance });
+    }
+    return { prev, next };
   }
 
   function gameBackgroundUrl(game) {
@@ -757,8 +780,8 @@
 
     const sentenceEl = resolveElement("sentence", ["sentence", "sentenceEl"], ["sentence", "sentenceEl"]);
     const wheelEl = resolveElement("sentence-wheel", ["wheel", "wheelEl", "sentenceWheel"], ["sentence-wheel", "wheel", "wheelEl", "sentenceWheel"]);
-    const wheelPrevEl = resolveElement("wheel-prev", ["wheelPrev", "wheelPrevEl"], ["wheel-prev", "wheelPrev", "wheelPrevEl"]);
-    const wheelNextEl = resolveElement("wheel-next", ["wheelNext", "wheelNextEl"], ["wheel-next", "wheelNext", "wheelNextEl"]);
+    const wheelBeforeEl = resolveElement("wheel-prev-list", ["wheelBefore", "wheelBeforeEl", "wheelPrevList"], ["wheel-prev-list", "wheelBefore", "wheelBeforeEl", "wheelPrevList"]);
+    const wheelAfterEl = resolveElement("wheel-next-list", ["wheelAfter", "wheelAfterEl", "wheelNextList"], ["wheel-next-list", "wheelAfter", "wheelAfterEl", "wheelNextList"]);
     const metaEl = resolveElement("stage-meta", ["meta", "metaEl"], ["meta", "metaEl", "stageMeta"]);
     const actionsEl = resolveElement("stage-actions", ["actions", "actionsEl"], ["actions", "actionsEl", "stageActions"]);
     const glyphEl = resolveElement("stage-glyph", ["glyph", "glyphEl"], ["glyph", "glyphEl", "stageGlyph"]);
@@ -821,8 +844,6 @@
     let scrubPreview = null;
     let scrubSnapMotion = null;
     let wheelMotion = null;
-    let wheelPrevKey = "";
-    let wheelNextKey = "";
     let scrubApplying = false;
     let letterIntroState = null;
     let letterRollState = null;
@@ -1295,85 +1316,134 @@
       return gameTitleFor(item, gameFromItem(item)) || itemLabelString(item) || itemKeyString(item);
     }
 
-    function wheelPairFor(ctx) {
-      if (!ctx || !ctx.selectedItem) return { prev: null, next: null };
-      const items = Array.isArray(ctx.items) ? ctx.items : [];
-      if (items.length < 2 || ctx.selectedIndex < 0) return { prev: null, next: null };
-      const pair = neighborItems(items, ctx.selectedIndex);
-      if (pair.prev && pair.next && itemKeyString(pair.prev) === itemKeyString(pair.next)) {
-        return { prev: null, next: pair.next };
+    function wheelLabelEntries(ctx, items, selectedIndex, capacity) {
+      const entries = wheelNeighborEntries(items, selectedIndex, capacity);
+      function enrich(list, side) {
+        const out = [];
+        for (const entry of list) {
+          const item = entry.item;
+          const label = wheelLabelFor(ctx, item);
+          const key = itemKeyString(item);
+          if (!label || !key) continue;
+          const position = entry.index >= 0 ? ` (${entry.index + 1} of ${items.length})` : "";
+          const noun = wheelNeighborNoun(ctx.level);
+          const directionWord = side < 0 ? "Previous" : "Next";
+          out.push({
+            key,
+            label,
+            index: entry.index,
+            offset: entry.offset,
+            distance: entry.distance,
+            ariaLabel: `${directionWord} ${noun}: ${label}${position}`,
+          });
+        }
+        return out;
       }
-      return pair;
-    }
-
-    function wheelNeighborInfo(ctx, item, direction) {
-      if (!item) return null;
-      const label = wheelLabelFor(ctx, item);
-      const key = itemKeyString(item);
-      if (!label || !key) return null;
-      const items = Array.isArray(ctx.items) ? ctx.items : [];
-      const index = items.indexOf(item);
-      const position = index >= 0 ? ` (${index + 1} of ${items.length})` : "";
-      const noun = wheelNeighborNoun(ctx.level);
       return {
-        key,
-        label,
-        ariaLabel: `${direction < 0 ? "Previous" : "Next"} ${noun}: ${label}${position}`,
+        prev: enrich(entries.prev, -1),
+        next: enrich(entries.next, 1),
       };
     }
 
-    function setWheelNeighbor(element, info) {
-      if (!element) return;
-      if (!info) {
-        element.textContent = "";
-        setHidden(element, true);
-        setAttributeSafe(element, "aria-hidden", "true");
-        setAttributeSafe(element, "disabled", "");
-        removeAttributeSafe(element, "data-key");
-        removeAttributeSafe(element, "aria-label");
-        removeAttributeSafe(element, "title");
+    function wheelSideButtons(container) {
+      if (!container) return [];
+      let nodes = [];
+      try {
+        if (typeof container.querySelectorAll === "function") {
+          nodes = Array.from(container.querySelectorAll(".wheel-neighbor"));
+        }
+      } catch (error) { nodes = []; }
+      return nodes.filter((node) => node && !node.hidden);
+    }
+
+    function nearestWheelPrev() {
+      const buttons = wheelSideButtons(wheelBeforeEl);
+      return buttons.length > 0 ? buttons[buttons.length - 1] : null;
+    }
+
+    function nearestWheelNext() {
+      const buttons = wheelSideButtons(wheelAfterEl);
+      return buttons.length > 0 ? buttons[0] : null;
+    }
+
+    function nearestWheelNeighbor(direction) {
+      return direction >= 0 ? nearestWheelNext() : nearestWheelPrev();
+    }
+
+    function allWheelNeighborButtons() {
+      return wheelSideButtons(wheelBeforeEl).concat(wheelSideButtons(wheelAfterEl));
+    }
+
+    function wheelScrubTargets() {
+      return {
+        active: activeValueElement(),
+        prev: nearestWheelPrev(),
+        next: nearestWheelNext(),
+      };
+    }
+
+    function wheelLayoutCapacity() {
+      const viewportWidth = (win && Number(win.innerWidth)) || (stage && Number(stage.clientWidth)) || 1280;
+      const viewportHeight = (win && Number(win.innerHeight)) || (stage && Number(stage.clientHeight)) || 800;
+      if (viewportWidth < 900 || viewportHeight < 560) return 1;
+      const rowHeight = 30;
+      const stageHeight = (stage && (Number(stage.clientHeight) || measureHeight(stage))) || viewportHeight;
+      const activeHeight = measureHeight(sentenceEl) || 90;
+      const metaHeight = measureHeight(metaEl) || 22;
+      const actionsHeight = actionsEl && !actionsEl.hidden ? (measureHeight(actionsEl) || 80) : 0;
+      const available = stageHeight - 72 - activeHeight - metaHeight - actionsHeight - 24;
+      const fit = Math.floor(available / (rowHeight * 2));
+      if (fit < 1) return 1;
+      return Math.min(WHEEL_MAX_SIDE, fit);
+    }
+
+    function handleWheelNeighborSelect(key, direction, event) {
+      if (destroyed) return;
+      finishLetterIntro();
+      stopEvent(event);
+      if (typeof key === "string" && key !== "" && onSelect) onSelect(key, direction === 1 || direction === -1 ? direction : 0);
+      focusStage();
+    }
+
+    function buildWheelSide(container, entries, ctx, direction) {
+      if (!container) return;
+      clearElement(container);
+      if (!entries || entries.length === 0) {
+        setHidden(container, true);
         return;
       }
-      setHidden(element, false);
-      removeAttributeSafe(element, "aria-hidden");
-      removeAttributeSafe(element, "disabled");
-      try { element.disabled = false; } catch (error) { /* ignore */ }
-      element.textContent = info.label;
-      setAttributeSafe(element, "data-key", info.key);
-      setAttributeSafe(element, "aria-label", info.ariaLabel);
-      setAttributeSafe(element, "title", info.label);
+      const track = createElement("div");
+      track.className = "wheel-side-track";
+      entries.forEach((entry) => {
+        const button = createElement("button");
+        button.className = `wheel-neighbor wheel-side-item is-distance-${Math.min(10, Math.max(1, entry.distance))}`;
+        button.type = "button";
+        setAttributeSafe(button, "type", "button");
+        setAttributeSafe(button, "data-key", entry.key);
+        setAttributeSafe(button, "data-index", String(entry.index));
+        setAttributeSafe(button, "aria-label", entry.ariaLabel);
+        setAttributeSafe(button, "title", entry.label);
+        button.textContent = entry.label;
+        if (typeof button.addEventListener === "function") {
+          button.addEventListener("click", (event) => handleWheelNeighborSelect(entry.key, direction, event));
+        }
+        track.appendChild(button);
+      });
+      container.appendChild(track);
+      setHidden(container, false);
     }
 
     function buildWheel(ctx) {
       if (!wheelEl) return;
       setAttributeSafe(wheelEl, "role", "group");
       setAttributeSafe(wheelEl, "aria-label", wheelAriaLabel(ctx.level));
-      const pair = wheelPairFor(ctx);
-      const prevInfo = wheelNeighborInfo(ctx, pair.prev, -1);
-      const nextInfo = wheelNeighborInfo(ctx, pair.next, 1);
-      wheelPrevKey = prevInfo ? prevInfo.key : "";
-      wheelNextKey = nextInfo ? nextInfo.key : "";
-      setWheelNeighbor(wheelPrevEl, prevInfo);
-      setWheelNeighbor(wheelNextEl, nextInfo);
-      setData(wheelEl, "hasNeighbors", prevInfo || nextInfo ? "true" : "false");
-    }
-
-    function handleWheelNeighborClick(direction, event) {
-      if (destroyed) return;
-      finishLetterIntro();
-      stopEvent(event);
-      const key = direction < 0 ? wheelPrevKey : wheelNextKey;
-      if (key && onSelect) onSelect(key, direction);
-      focusStage();
-    }
-
-    function wireWheelNeighbors() {
-      if (wheelPrevEl && typeof wheelPrevEl.addEventListener === "function") {
-        wheelPrevEl.addEventListener("click", (event) => handleWheelNeighborClick(-1, event));
-      }
-      if (wheelNextEl && typeof wheelNextEl.addEventListener === "function") {
-        wheelNextEl.addEventListener("click", (event) => handleWheelNeighborClick(1, event));
-      }
+      const items = Array.isArray(ctx.items) ? ctx.items : [];
+      const capacity = wheelLayoutCapacity();
+      const entries = wheelLabelEntries(ctx, items, ctx.selectedIndex, capacity);
+      buildWheelSide(wheelBeforeEl, entries.prev, ctx, -1);
+      buildWheelSide(wheelAfterEl, entries.next, ctx, 1);
+      setData(wheelEl, "hasNeighbors", entries.prev.length || entries.next.length ? "true" : "false");
+      setData(wheelEl, "capacity", capacity);
     }
 
     // ---- Wheel geometry / scrub / transition helpers ---------------------
@@ -1396,10 +1466,11 @@
 
     function wheelNeighborScale() {
       const active = activeValueElement();
-      if (!active || !win || typeof win.getComputedStyle !== "function") return MOTION.wheelNeighborScale;
+      const neighbor = nearestWheelNext() || nearestWheelPrev();
+      if (!active || !neighbor || !win || typeof win.getComputedStyle !== "function") return MOTION.wheelNeighborScale;
       try {
         const activeSize = parseFloat(win.getComputedStyle(active).fontSize) || 0;
-        const neighborSize = parseFloat(win.getComputedStyle(wheelNextEl || wheelPrevEl).fontSize) || 0;
+        const neighborSize = parseFloat(win.getComputedStyle(neighbor).fontSize) || 0;
         if (activeSize > 0 && neighborSize > 0) {
           return clampNumber(neighborSize / activeSize, 0.15, 0.85);
         }
@@ -1416,10 +1487,22 @@
       }
     }
 
+    function wheelSideTracks() {
+      const tracks = [];
+      for (const container of [wheelBeforeEl, wheelAfterEl]) {
+        if (!container || typeof container.querySelector !== "function") continue;
+        try {
+          const track = container.querySelector(".wheel-side-track");
+          if (track) tracks.push(track);
+        } catch (error) { /* ignore */ }
+      }
+      return tracks;
+    }
+
     function resetWheelScrubVisuals() {
       clearWheelElementVisuals(activeValueElement());
-      clearWheelElementVisuals(wheelPrevEl);
-      clearWheelElementVisuals(wheelNextEl);
+      for (const button of allWheelNeighborButtons()) clearWheelElementVisuals(button);
+      for (const track of wheelSideTracks()) clearWheelElementVisuals(track);
       if (wheelEl) setAttributeSafe(wheelEl, "aria-busy", "false");
     }
 
@@ -1436,9 +1519,10 @@
       const dir = signed >= 0 ? 1 : -1;
       const scale = wheelNeighborScale();
       const neighborOpacity = MOTION.wheelNeighborOpacity;
-      const active = activeValueElement();
-      const incomingEl = dir > 0 ? wheelNextEl : wheelPrevEl;
-      const outgoingEl = dir > 0 ? wheelPrevEl : wheelNextEl;
+      const targets = wheelScrubTargets();
+      const active = targets.active;
+      const incomingEl = dir > 0 ? targets.next : targets.prev;
+      const outgoingEl = dir > 0 ? targets.prev : targets.next;
       const activeInfo = elementRectInfo(active);
       const incomingInfo = elementRectInfo(incomingEl);
       const outgoingInfo = elementRectInfo(outgoingEl);
@@ -1540,11 +1624,15 @@
 
     function captureWheelBeforeState() {
       const active = activeValueElement();
+      const prevEl = nearestWheelPrev();
+      const nextEl = nearestWheelNext();
       return {
         activeEl: active,
         activeRect: elementRectInfo(active),
-        prevRect: elementRectInfo(wheelPrevEl),
-        nextRect: elementRectInfo(wheelNextEl),
+        prevEl,
+        nextEl,
+        prevRect: elementRectInfo(prevEl),
+        nextRect: elementRectInfo(nextEl),
         height: measureHeight(wheelEl),
       };
     }
@@ -1589,8 +1677,7 @@
       const scale = wheelNeighborScale();
       const neighborOpacity = MOTION.wheelNeighborOpacity;
       const travel = MOTION.wheelTravelPx;
-      const landingEl = direction > 0 ? wheelPrevEl : wheelNextEl;
-      const enteringEl = direction > 0 ? wheelNextEl : wheelPrevEl;
+      const landingEl = direction > 0 ? nearestWheelPrev() : nearestWheelNext();
       const oldActiveRect = before.activeRect;
       const oldNeighborRect = direction > 0 ? before.nextRect : before.prevRect;
       const newActiveRect = elementRectInfo(newActive);
@@ -1699,13 +1786,15 @@
         );
       }
 
-      if (enteringEl) {
-        const enterOffset = direction > 0 ? travel : -travel;
+      const sampleNeighbor = nearestWheelPrev() || nearestWheelNext();
+      const rowHeight = (elementRectInfo(sampleNeighbor) && elementRectInfo(sampleNeighbor).height) || 30;
+      const trackStart = (direction > 0 ? rowHeight : -rowHeight) * (1 - handoffT);
+      for (const track of wheelSideTracks()) {
         startAnimation(
-          enteringEl,
+          track,
           [
-            { transform: `translate3d(0, ${enterOffset}px, 0)`, opacity: "0" },
-            { transform: "translate3d(0, 0, 0)", opacity: String(neighborOpacity) },
+            { transform: `translate3d(0, ${trackStart.toFixed(2)}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
           ],
           { duration: MOTION.wheelMs, easing: MOTION.easeOut },
         );
@@ -3325,13 +3414,13 @@
       if (renderedCtx.level !== "game" && renderedCtx.level !== "search") return false;
       if (!Array.isArray(renderedCtx.items) || renderedCtx.items.length < 2) return false;
       if (!renderedCtx.selectedItem) return false;
-      const pair = wheelPairFor(renderedCtx);
+      const pair = neighborItems(renderedCtx.items, renderedCtx.selectedIndex);
       return !!(pair.prev || pair.next);
     }
 
     function neighborForDirection(direction) {
       if (!canScrubNow()) return null;
-      const pair = wheelPairFor(renderedCtx);
+      const pair = neighborItems(renderedCtx.items, renderedCtx.selectedIndex);
       const item = direction >= 0 ? pair.next : pair.prev;
       if (!item || item.kind !== "game") return null;
       return item;
@@ -4149,11 +4238,11 @@
 
       // Managed elements.
       buildSentence(ctx);
-      buildWheel(ctx);
       buildMeta(ctx);
+      if (actionsEl) setHidden(actionsEl, !selectedIsGame);
+      buildWheel(ctx);
       buildHint(ctx);
       buildGlyph(ctx);
-      if (actionsEl) setHidden(actionsEl, !selectedIsGame);
       buildMonitor(ctx, direction, handoff);
       updateScene(ctx, direction, handoff);
       transitionWheel(prevCtx, ctx, snap, handoff, wheelBefore);
@@ -4266,7 +4355,6 @@
     }
 
     if (wheelEl) setAttributeSafe(wheelEl, "data-swipe-surface", "true");
-    wireWheelNeighbors();
     registerStageListener("wheel", handleWheel, { passive: false });
     registerStageListener("pointerdown", handlePointerDown, { passive: true });
     registerStageListener("pointermove", handlePointerMove, { passive: false });
@@ -4304,6 +4392,7 @@
     platformHue,
     gameMeta,
     neighborItems,
+    wheelNeighborEntries,
     gameBackgroundUrl,
     gameShotUrl,
     initialsFor,

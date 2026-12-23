@@ -320,10 +320,8 @@ function createEnvironment() {
   const wheel = make("div", { id: "sentence-wheel", class: "sentence-wheel", clientWidth: 400 });
   wheel.clientHeight = 120;
   wheel.offsetHeight = 120;
-  const wheelPrev = make("button", { id: "wheel-prev", class: "wheel-neighbor wheel-prev", hidden: true, clientWidth: 400 });
-  wheelPrev.offsetHeight = 30;
-  const wheelNext = make("button", { id: "wheel-next", class: "wheel-neighbor wheel-next", hidden: true, clientWidth: 400 });
-  wheelNext.offsetHeight = 30;
+  const wheelPrev = make("div", { id: "wheel-prev-list", class: "wheel-side wheel-prev-list" });
+  const wheelNext = make("div", { id: "wheel-next-list", class: "wheel-side wheel-next-list" });
   const sentence = make("h1", { id: "sentence", class: "sentence" });
   wheel.appendChild(wheelPrev);
   wheel.appendChild(sentence);
@@ -548,6 +546,28 @@ function snapshot(overrides = {}) {
   };
 }
 
+function prevButtons(env) {
+  return env.wheelPrev.querySelectorAll(".wheel-neighbor");
+}
+
+function nextButtons(env) {
+  return env.wheelNext.querySelectorAll(".wheel-neighbor");
+}
+
+function nearestPrev(env) {
+  const buttons = prevButtons(env);
+  return buttons.length ? buttons[buttons.length - 1] : null;
+}
+
+function nearestNext(env) {
+  const buttons = nextButtons(env);
+  return buttons.length ? buttons[0] : null;
+}
+
+function sideTracks(env) {
+  return env.wheel.querySelectorAll(".wheel-side-track");
+}
+
 function createView(env, options = {}) {
   return env.StageView.createStageView({
     document: env.document,
@@ -573,11 +593,11 @@ function createView(env, options = {}) {
   assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
   assert.equal(env.wheelPrev.hidden, false);
   assert.equal(env.wheelNext.hidden, false);
-  assert.equal(env.wheelPrev.textContent, "Gamma");
-  assert.equal(env.wheelNext.textContent, "Beta");
-  assert.equal(env.wheelPrev.getAttribute("aria-label"), "Previous game: Gamma (3 of 3)");
-  assert.equal(env.wheelNext.getAttribute("aria-label"), "Next game: Beta (2 of 3)");
-  assert.equal(env.wheelPrev.disabled, false);
+  assert.equal(nearestPrev(env).textContent, "Gamma");
+  assert.equal(nearestNext(env).textContent, "Beta");
+  assert.equal(nearestPrev(env).getAttribute("aria-label"), "Previous game: Gamma (3 of 3)");
+  assert.equal(nearestNext(env).getAttribute("aria-label"), "Next game: Beta (2 of 3)");
+  assert.equal(nearestPrev(env).getAttribute("disabled"), null);
   assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
   view.destroy();
 
@@ -605,9 +625,11 @@ function createView(env, options = {}) {
     selectedKey: "mame",
     wheel: { level: "platform", path: "/", items: platforms },
   }));
-  assert.equal(platformEnv.wheelPrev.textContent, "Commodore 64", "circular previous platform");
-  assert.equal(platformEnv.wheelNext.textContent, "NES");
-  assert.equal(platformEnv.wheelPrev.getAttribute("aria-label"), "Previous platform: Commodore 64 (5 of 5)");
+  assert.deepEqual(prevButtons(platformEnv).map((b) => b.textContent), ["Genesis", "Commodore 64"], "previous platforms farthest first");
+  assert.deepEqual(nextButtons(platformEnv).map((b) => b.textContent), ["NES", "SNES"], "next platforms nearest first");
+  assert.equal(nearestPrev(platformEnv).textContent, "Commodore 64", "circular nearest previous platform");
+  assert.equal(nearestNext(platformEnv).textContent, "NES");
+  assert.equal(nearestPrev(platformEnv).getAttribute("aria-label"), "Previous platform: Commodore 64 (5 of 5)");
   platformView.destroy();
 
   const emptyEnv = createEnvironment();
@@ -634,7 +656,8 @@ function createView(env, options = {}) {
   const two = [gameItem("a", "Alpha"), gameItem("b", "Beta")];
   twoView.render(snapshot({ items: two, selectedIndex: 0, selectedKey: "a" }));
   assert.equal(twoEnv.wheelPrev.hidden, true, "two-item list hides duplicate previous label");
-  assert.equal(twoEnv.wheelNext.textContent, "Beta");
+  assert.equal(prevButtons(twoEnv).length, 0);
+  assert.equal(nearestNext(twoEnv).textContent, "Beta");
   twoView.destroy();
 }
 
@@ -646,8 +669,8 @@ await (async () => {
   env.animations.length = 0;
   view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
   assert.equal(env.wheel.getAttribute("aria-busy"), "true");
-  assert.equal(env.wheelPrev.textContent, "Alpha", "old active lands in previous slot");
-  assert.equal(env.wheelNext.textContent, "Gamma", "next-next enters below");
+  assert.equal(nearestPrev(env).textContent, "Alpha", "old active lands in previous slot");
+  assert.equal(nearestNext(env).textContent, "Gamma", "next-next enters below");
   const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
   assert.ok(ghostAnim, "outgoing active value becomes a shrinking ghost");
   assert.ok(ghostAnim.frames[0].transform.includes("scale(1)"));
@@ -658,14 +681,18 @@ await (async () => {
   assert.ok(activeAnim.frames[0].transform.includes("56.00px"), "incoming starts below");
   assert.ok(activeAnim.frames[0].transform.includes("scale(0.3600)"));
   assert.ok(activeAnim.frames[1].transform.includes("scale(1)"));
-  const enterAnim = env.animations.find((a) => a.target === env.wheelNext);
-  assert.ok(enterAnim, "new next neighbour enters");
-  assert.ok(enterAnim.frames[0].transform.includes("56px"));
-  assert.equal(env.wheelPrev.style.opacity, "0", "landing neighbour hidden under ghost");
+  const trackAnims = env.animations.filter((a) => a.target.classList.contains("wheel-side-track"));
+  assert.equal(trackAnims.length, 2, "both side tracks slide one row");
+  for (const trackAnim of trackAnims) {
+    assert.ok(trackAnim.frames[0].transform.includes("30.00px"), "track starts offset one row");
+    assert.ok(trackAnim.frames[1].transform.includes("0"));
+  }
+  assert.equal(nearestPrev(env).style.opacity, "0", "landing neighbour hidden under ghost");
   await env.finishAnimations();
   assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0, "ghost removed after motion");
   assert.equal(env.wheel.style.height || "", "", "wheel height cleared after motion");
-  assert.equal(env.wheelPrev.style.opacity || "", "", "landing neighbour restored");
+  assert.equal(nearestPrev(env).style.opacity || "", "", "landing neighbour restored");
+  for (const track of sideTracks(env)) assert.equal(track.style.transform || "", "");
   assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Beta");
   view.destroy();
 })();
@@ -682,6 +709,8 @@ await (async () => {
   assert.ok(ghostAnim.frames[1].transform.includes("56.00px"), "previous step moves old active downward");
   const activeAnim = env.animations.find((a) => a.target.classList.contains("sentence-token") && a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
   assert.ok(activeAnim && activeAnim.frames[0].transform.includes("-56.00px"));
+  const trackAnim = env.animations.find((a) => a.target.classList.contains("wheel-side-track"));
+  assert.ok(trackAnim && trackAnim.frames[0].transform.includes("-30.00px"), "previous step slides tracks downward into place");
   await env.finishAnimations();
   view.destroy();
 
@@ -724,8 +753,8 @@ await (async () => {
   const selected = [];
   const view = createView(env, { onSelect: (key, dir) => selected.push([key, dir]) });
   view.render(snapshot());
-  env.wheelNext.click();
-  env.wheelPrev.click();
+  nearestNext(env).click();
+  nearestPrev(env).click();
   assert.deepEqual(selected, [["b", 1], ["c", -1]]);
   assert.equal(env.document.activeElement, env.stage);
   view.destroy();
@@ -742,13 +771,14 @@ await (async () => {
   });
   const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
   view.render(letterSnapshot(letters, 0));
-  assert.ok(env.wheelNext);
-  env.pointer(env.wheelNext, "pointerdown", 100, 300);
+  const nextButton = nearestNext(env);
+  assert.ok(nextButton);
+  env.pointer(nextButton, "pointerdown", 100, 300);
   assert.equal(env.captured.size, 0, "pointerdown does not capture before slop");
   env.advance(10);
-  env.pointer(env.wheelNext, "pointermove", 100, 220);
+  env.pointer(nextButton, "pointermove", 100, 220);
   assert.ok(env.captured.has(1), "vertical drag captures pointer after slop");
-  env.pointer(env.wheelNext, "pointerup", 100, 220);
+  env.pointer(nextButton, "pointerup", 100, 220);
   assert.deepEqual(steps, [1], "vertical drag on neighbour steps selection");
   assert.deepEqual(hops, []);
 
@@ -781,9 +811,9 @@ await (async () => {
   env.pointer(active, "pointermove", 100, 200);
   assert.equal(active.style.transform, "translate3d(0.00px, -14.00px, 0) scale(0.8400)");
   assert.equal(active.style.opacity, "0.8625");
-  assert.equal(env.wheelNext.style.transform, "translate3d(0.00px, -14.00px, 0) scale(1.4444)");
-  assert.equal(env.wheelNext.style.opacity, "0.5875");
-  assert.equal(env.wheelPrev.style.opacity, "0.3375");
+  assert.equal(nearestNext(env).style.transform, "translate3d(0.00px, -14.00px, 0) scale(1.4444)");
+  assert.equal(nearestNext(env).style.opacity, "0.5875");
+  assert.equal(nearestPrev(env).style.opacity, "0.3375");
   assert.equal(env.wheel.getAttribute("aria-busy"), "true");
   assert.ok(env.stage.classList.contains("is-dragging"));
   env.animations.length = 0;
@@ -820,9 +850,9 @@ await (async () => {
   await snapEnv.finishAnimations();
   assert.equal(snapActive.style.transform || "", "");
   assert.equal(snapActive.style.opacity || "", "");
-  assert.equal(snapEnv.wheelNext.style.transform || "", "");
-  assert.equal(snapEnv.wheelNext.style.opacity || "", "");
-  assert.equal(snapEnv.wheelPrev.style.opacity || "", "");
+  assert.equal(nearestNext(snapEnv).style.transform || "", "");
+  assert.equal(nearestNext(snapEnv).style.opacity || "", "");
+  assert.equal(nearestPrev(snapEnv).style.opacity || "", "");
   assert.equal(snapEnv.wheel.getAttribute("aria-busy"), "false");
   snapView.destroy();
 
@@ -852,6 +882,8 @@ await (async () => {
   view.render(snapshot({ items: [gameItem("a", "Alpha")], selectedIndex: 0, selectedKey: "a" }));
   assert.equal(env.wheelPrev.hidden, true);
   assert.equal(env.wheelNext.hidden, true);
+  assert.equal(nearestPrev(env), null);
+  assert.equal(nearestNext(env), null);
   const button = env.sentence.querySelector("[data-active-value]");
   env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
@@ -870,8 +902,8 @@ await (async () => {
   const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
   const snap = letterSnapshot(letters, 0);
   view.render(snap);
-  assert.equal(env.wheelPrev.textContent, "C");
-  assert.equal(env.wheelNext.textContent, "B");
+  assert.equal(nearestPrev(env).textContent, "C");
+  assert.equal(nearestNext(env).textContent, "B");
   const realLetter = env.sentence.querySelector(".sentence-letter-reel").childNodes
     .find((node) => node.classList.contains("sentence-token") && !node.classList.contains("letter-intro-overlay"));
   assert.equal(realLetter.textContent, "A");
@@ -889,8 +921,8 @@ await (async () => {
   assert.equal(env.wheel.classList.contains("is-intro-active"), false);
   assert.equal(view.finishIntro(), false);
   view.render(letterSnapshot(letters, 1));
-  assert.equal(env.wheelPrev.textContent, "A");
-  assert.equal(env.wheelNext.textContent, "C");
+  assert.equal(nearestPrev(env).textContent, "A");
+  assert.equal(nearestNext(env).textContent, "C");
   assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "B");
   await env.finishAnimations();
   assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
@@ -917,8 +949,8 @@ await (async () => {
   assert.equal(env.animations.filter((a) => a.target.classList.contains("wheel-ghost")).length, 0);
   assert.equal(env.animations.length, 0, "search typing performs an instant wheel cut");
   assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Gamma");
-  assert.equal(env.wheelPrev.textContent, "Beta");
-  assert.equal(env.wheelNext.textContent, "Alpha");
+  assert.equal(nearestPrev(env).textContent, "Beta");
+  assert.equal(nearestNext(env).textContent, "Alpha");
   view.destroy();
 }
 
@@ -1101,6 +1133,28 @@ await (async () => {
   view.render(snapshot({ transition: "push", direction: 1, selectedIndex: 1, selectedKey: "b" }));
   assert.equal(env.animations.filter((a) => a.target.classList.contains("wheel-ghost")).length, 0);
   assert.equal(env.animations.length, 0);
+  view.destroy();
+}
+
+// 18. Desktop letter wheel renders many neighbours above and below with distance classes.
+{
+  const env = createEnvironment();
+  const view = createView(env);
+  const letters = Array.from({ length: 27 }, (_, i) => {
+    const key = String.fromCharCode(65 + i);
+    return letterItem(key);
+  });
+  view.render(letterSnapshot(letters, 10));
+  const prev = prevButtons(env);
+  const next = nextButtons(env);
+  assert.equal(prev.length, 9, "desktop shows multiple previous neighbours");
+  assert.equal(next.length, 9, "desktop shows multiple next neighbours");
+  assert.deepEqual(prev.map((b) => b.textContent), ["B", "C", "D", "E", "F", "G", "H", "I", "J"]);
+  assert.deepEqual(next.map((b) => b.textContent), ["L", "M", "N", "O", "P", "Q", "R", "S", "T"]);
+  assert.ok(prev[0].classList.contains("is-distance-9"), "farthest previous is first");
+  assert.ok(prev[prev.length - 1].classList.contains("is-distance-1"), "nearest previous is last");
+  assert.ok(next[0].classList.contains("is-distance-1"), "nearest next is first");
+  assert.ok(next[next.length - 1].classList.contains("is-distance-9"), "farthest next is last");
   view.destroy();
 }
 

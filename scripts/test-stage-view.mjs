@@ -28,6 +28,7 @@ function loadStageView() {
     "platformHue",
     "gameMeta",
     "neighborItems",
+    "wheelNeighborEntries",
     "gameBackgroundUrl",
     "gameShotUrl",
     "initialsFor",
@@ -48,6 +49,7 @@ const {
   platformHue,
   gameMeta,
   neighborItems,
+  wheelNeighborEntries,
   gameBackgroundUrl,
   gameShotUrl,
   initialsFor,
@@ -107,6 +109,31 @@ assert.deepEqual(neighborItems(["a", "b", "c"], 2), { prev: "b", next: "a" });
 assert.deepEqual(neighborItems(["a", "b"], 0), { prev: "b", next: "b" });
 assert.deepEqual(neighborItems(["a"], 0), { prev: null, next: null });
 assert.deepEqual(neighborItems([], 0), { prev: null, next: null });
+
+// 5b. Multi-neighbour wheel entries: up to 10 above/below, farthest first above, nearest first below.
+{
+  const letters = Array.from({ length: 27 }, (_, i) => String.fromCharCode(65 + i));
+  const wide = wheelNeighborEntries(letters, 10, 10);
+  assert.equal(wide.prev.length, 10, "ten previous entries above");
+  assert.equal(wide.next.length, 10, "ten next entries below");
+  assert.equal(wide.prev[0].item, "A", "farthest previous is first in DOM order");
+  assert.equal(wide.prev[9].item, "J", "nearest previous is last in DOM order");
+  assert.equal(wide.next[0].item, "L", "nearest next is first in DOM order");
+  assert.equal(wide.next[9].item, "U", "farthest next is last in DOM order");
+  const five = wheelNeighborEntries(["a", "b", "c", "d", "e"], 0, 10);
+  assert.deepEqual(five.prev.map((e) => e.item), ["d", "e"]);
+  assert.deepEqual(five.next.map((e) => e.item), ["b", "c"]);
+  const four = wheelNeighborEntries(["a", "b", "c", "d"], 0, 10);
+  assert.deepEqual(four.prev.map((e) => e.item), ["d"]);
+  assert.deepEqual(four.next.map((e) => e.item), ["b", "c"]);
+  const two = wheelNeighborEntries(["a", "b"], 0, 10);
+  assert.deepEqual(two.prev, []);
+  assert.deepEqual(two.next.map((e) => e.item), ["b"]);
+  const narrow = wheelNeighborEntries(letters, 10, 1);
+  assert.equal(narrow.prev.length, 1);
+  assert.equal(narrow.next.length, 1);
+  assert.deepEqual(wheelNeighborEntries(["a"], 0, 10), { prev: [], next: [] });
+}
 
 // 6. Background and monitor image URL selection.
 assert.equal(gameBackgroundUrl({ imageTitle: "title.webp", image: "shot.webp" }), "title.webp");
@@ -192,9 +219,11 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.doesNotMatch(stageViewSource, /function buildRail|function transitionTitle/, "old rail and title reel logic removed");
   assert.match(stageViewSource, /function transitionWheel\(/, "wheel transition helper exists");
   assert.match(indexSource, /id="sentence-wheel"/, "wheel wrapper exists in markup");
-  assert.match(indexSource, /id="wheel-prev"/, "previous neighbour button exists in markup");
-  assert.match(indexSource, /id="wheel-next"/, "next neighbour button exists in markup");
+  assert.match(indexSource, /id="wheel-prev-list"/, "previous neighbour list exists in markup");
+  assert.match(indexSource, /id="wheel-next-list"/, "next neighbour list exists in markup");
   assert.doesNotMatch(indexSource, /id="stage-rail"/, "old rail markup removed");
+  assert.match(stylesSource, /\.wheel-side-item|\.wheel-neighbor\.is-distance-10/, "distance styling exists up to ten neighbours");
+  assert.match(stylesSource, /\.wheel-side\s*\{[^}]*overflow:\s*hidden/, "side lists clip scrolling tracks");
 }
 
 console.log("stage-view tests passed");
