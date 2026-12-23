@@ -354,16 +354,23 @@
     const numeric = Number.isFinite(index) ? Math.trunc(index) : 0;
     const normalized = ((numeric % length) + length) % length;
     const span = Math.max(0, Number.isFinite(radius) ? Math.trunc(radius) : RAIL_WINDOW_RADIUS);
-    const maxVisible = span * 2 + 1;
-    if (length <= maxVisible) {
-      return items.map((item, itemIndex) => ({ item, index: itemIndex, offset: itemIndex - normalized }));
-    }
-    const out = [];
-    for (let offset = -span; offset <= span; offset += 1) {
+    const size = span * 2 + 1;
+    const slots = new Array(size).fill(null);
+    const used = new Set();
+    function place(offset) {
+      const slot = span + offset;
+      if (slot < 0 || slot >= size) return;
       const itemIndex = ((normalized + offset) % length + length) % length;
-      out.push({ item: items[itemIndex], index: itemIndex, offset });
+      if (used.has(itemIndex)) return;
+      used.add(itemIndex);
+      slots[slot] = { item: items[itemIndex], index: itemIndex, offset };
     }
-    return out;
+    place(0);
+    for (let distance = 1; distance <= span; distance += 1) {
+      place(-distance);
+      place(distance);
+    }
+    return slots;
   }
 
   function gameBackgroundUrl(game) {
@@ -1544,15 +1551,22 @@
       });
     }
 
-    function makeRailButton(className, key, label, selected, ariaLabel) {
+    function makeRailButton(className, key, label, selected, ariaLabel, position, total) {
       const button = makeButton(`${className}${selected ? " is-selected" : ""}`, label);
       setAttributeSafe(button, "type", "button");
+      setAttributeSafe(button, "role", "option");
       setAttributeSafe(button, "data-key", key);
       if (typeof ariaLabel === "string" && ariaLabel !== "") {
         setAttributeSafe(button, "aria-label", ariaLabel);
         setAttributeSafe(button, "title", ariaLabel);
       }
-      setAttributeSafe(button, "aria-pressed", selected ? "true" : "false");
+      setAttributeSafe(button, "aria-selected", selected ? "true" : "false");
+      if (Number.isFinite(position) && position > 0) {
+        setAttributeSafe(button, "aria-posinset", String(position));
+      }
+      if (Number.isFinite(total) && total > 0) {
+        setAttributeSafe(button, "aria-setsize", String(total));
+      }
       wireRailButton(button, key);
       return button;
     }
@@ -1564,56 +1578,73 @@
       return gameTitleFor(item, gameFromItem(item)) || itemLabelString(item) || itemKeyString(item);
     }
 
+    function railHasFocus() {
+      if (!railEl || !doc) return false;
+      let node = doc.activeElement;
+      while (node) {
+        if (node === railEl) return true;
+        node = node.parentNode || node.parentElement || null;
+      }
+      return false;
+    }
+
+    function focusRailButton(button) {
+      if (!button || typeof button.focus !== "function") return;
+      try {
+        button.focus({ preventScroll: true });
+      } catch (error) {
+        try { button.focus(); } catch (innerError) { /* ignore */ }
+      }
+    }
+
     function buildRail(ctx) {
       if (!railEl) return;
-      setAttributeSafe(railEl, "role", "group");
+      const keepFocus = railHasFocus();
+      setAttributeSafe(railEl, "role", "listbox");
+      setAttributeSafe(railEl, "aria-orientation", "vertical");
       setAttributeSafe(railEl, "aria-label", railAriaLabel(ctx.level));
       clearElement(railEl);
 
       const items = Array.isArray(ctx.items) ? ctx.items : [];
       const selectedIndex = Number.isFinite(ctx.selectedIndex) ? Math.trunc(ctx.selectedIndex) : -1;
       let cells = [];
-      let windowed = false;
 
+      // Game/search levels use the vertical title reel as their single picker.
       if (ctx.level === "platform") {
-        if (items.length > 1) {
-          windowed = items.length > RAIL_WINDOW_RADIUS * 2 + 1;
-          cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
-        }
+        if (items.length > 1) cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
       } else if (ctx.level === "letter") {
-        if (items.length > 0) {
-          windowed = items.length > RAIL_WINDOW_RADIUS * 2 + 1;
-          cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
-        }
-      } else if (ctx.level === "game" || ctx.level === "search") {
-        if (items.length > 1 && ctx.selectedItem) {
-          windowed = items.length > RAIL_WINDOW_RADIUS * 2 + 1;
-          cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
-        }
+        if (items.length > 0) cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
       }
 
       let renderedCount = 0;
+      let selectedButton = null;
       for (const cell of cells) {
         const item = cell && cell.item;
+        if (!item) {
+          const spacer = createElement("span");
+          spacer.className = "rail-spacer";
+          setAttributeSafe(spacer, "aria-hidden", "true");
+          setAttributeSafe(spacer, "role", "presentation");
+          railEl.appendChild(spacer);
+          continue;
+        }
         const key = itemKeyString(item);
         if (key === "") continue;
         const label = railLabelFor(ctx, item);
         if (label === "") continue;
         let className = "rail-item";
         if (ctx.level === "platform") className += " platform-item";
-        else if (ctx.level === "letter") className += " letter-item";
-        else className += " game-item";
-        const ariaLabel = ctx.level === "platform"
-          ? `Choose ${label}`
-          : (ctx.level === "letter" ? `Choose ${label}` : `Select ${label}`);
-        const button = makeRailButton(className, key, label, cell.index === selectedIndex, ariaLabel);
+        else className += " letter-item";
+        const ariaLabel = `Choose ${label}`;
+        const selected = cell.index === selectedIndex;
+        const button = makeRailButton(className, key, label, selected, ariaLabel, cell.index + 1, items.length);
         railEl.appendChild(button);
         renderedCount += 1;
+        if (selected) selectedButton = button;
       }
 
-      if (windowed) addClass(railEl, "is-windowed");
-      else removeClass(railEl, "is-windowed");
       setHidden(railEl, renderedCount === 0);
+      if (keepFocus && renderedCount > 0 && selectedButton) focusRailButton(selectedButton);
     }
 
     // ---- Meta ------------------------------------------------------------
@@ -1805,12 +1836,12 @@
       if (layer === activeSceneLayer) {
         return {
           opacity: String(1 - clamped),
-          transform: `translate3d(${(-d * clamped * MOTION.scenePanPercent).toFixed(3)}%, 0, 0) scale(${scale})`,
+          transform: `translate3d(0, ${(-d * clamped * MOTION.scenePanPercent).toFixed(3)}%, 0) scale(${scale})`,
         };
       }
       return {
         opacity: String(clamped),
-        transform: `translate3d(${(d * (1 - clamped) * MOTION.scenePanPercent).toFixed(3)}%, 0, 0) scale(${scale})`,
+        transform: `translate3d(0, ${(d * (1 - clamped) * MOTION.scenePanPercent).toFixed(3)}%, 0) scale(${scale})`,
       };
     }
 
@@ -1823,7 +1854,7 @@
       const scale = (1 + 0.045 * t).toFixed(4);
       return {
         opacity: "1",
-        transform: `translate3d(${(-d * t * 0.8 * MOTION.scenePanPercent).toFixed(3)}%, 0, 0) scale(${scale})`,
+        transform: `translate3d(0, ${(-d * t * 0.8 * MOTION.scenePanPercent).toFixed(3)}%, 0) scale(${scale})`,
       };
     }
 
@@ -4207,6 +4238,7 @@
       // Ignore attribute setup errors.
     }
 
+    if (railEl) setAttributeSafe(railEl, "data-swipe-surface", "true");
     registerStageListener("wheel", handleWheel, { passive: false });
     registerStageListener("pointerdown", handlePointerDown, { passive: true });
     registerStageListener("pointermove", handlePointerMove, { passive: false });
