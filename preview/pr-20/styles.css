@@ -351,6 +351,7 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   max-width: 100%;
   --wheel-slot-h: 30px;
   --wheel-neighbor-scale: .30;
+  --wheel-indent: 0px;
   font-family: var(--font);
   font-size: clamp(2.7rem, 6.1vw, 6.2rem);
   font-weight: 760;
@@ -368,6 +369,7 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   position: relative;
   display: flex; flex-direction: column;
   width: 100%; max-width: 100%;
+  padding-left: var(--wheel-indent, 0px);
   overflow: hidden;
   touch-action: none;
 }
@@ -410,6 +412,40 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
 .wheel-neighbor:focus-visible { opacity: .82; }
 .wheel-neighbor:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .sentence-wheel.is-intro-active .wheel-neighbor { opacity: .16; }
+
+.wheel-neighbor-label {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.platform-logo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+  flex: 0 1 auto;
+  min-width: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wheel-neighbor .platform-logo {
+  height: .82em;
+  max-height: calc(var(--wheel-slot-h) - 8px);
+  width: auto;
+  max-width: 100%;
+}
+.wheel-neighbor .platform-fallback-star {
+  flex: none;
+  margin-right: .34em;
+  color: var(--gold);
+}
 
 .sentence {
   margin: 0;
@@ -528,7 +564,36 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   animation: none !important;
   transition: none !important;
 }
-.sentence-token.is-platform { font-size: 1em; }
+.sentence-token.is-platform {
+  font-size: 1em;
+  min-width: 0;
+  max-width: 100%;
+}
+.sentence-token.is-platform.has-platform-logo {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.sentence-token.is-platform.has-platform-logo.is-active,
+.sentence-token.is-platform.has-platform-logo.is-active:hover {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--ink);
+  -webkit-text-fill-color: currentColor;
+}
+.sentence-token.is-platform .platform-logo {
+  height: .68em;
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.sentence-token.is-platform .platform-fallback-star {
+  color: var(--gold);
+  -webkit-text-fill-color: var(--gold);
+  margin-right: .28em;
+}
 .sentence-token.is-glyph { line-height: .78; }
 .sentence-token.is-letter {
   font-size: 1.4em;
