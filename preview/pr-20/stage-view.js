@@ -35,11 +35,14 @@
     introMaxMs: 580,
     letterStepMs: 200,
     scenePanPercent: 2.5,
+    wheelMs: 260,
+    wheelTravelPx: 56,
+    wheelNeighborScale: 0.36,
+    wheelNeighborOpacity: 0.45,
   });
 
   const TITLE_SHORT_MAX = 16;
   const TITLE_MEDIUM_MAX = 32;
-  const RAIL_WINDOW_RADIUS = 2;
 
   const INTERACTIVE_SELECTOR = "button, a, input, label, select, textarea, [contenteditable='true'], [role='button']";
   const WHEEL_IGNORE_SELECTOR = "input, textarea, select, [contenteditable='true'], [data-wheel-ignore], dialog, [role='dialog'], [aria-modal='true'], .settings, #settings, #settings-view, #settings-panel, .modal";
@@ -346,31 +349,6 @@
       prev: prev === undefined ? null : prev,
       next: next === undefined ? null : next,
     };
-  }
-
-  function railWindowItems(items, index, radius) {
-    if (!Array.isArray(items) || items.length === 0) return [];
-    const length = items.length;
-    const numeric = Number.isFinite(index) ? Math.trunc(index) : 0;
-    const normalized = ((numeric % length) + length) % length;
-    const span = Math.max(0, Number.isFinite(radius) ? Math.trunc(radius) : RAIL_WINDOW_RADIUS);
-    const size = span * 2 + 1;
-    const slots = new Array(size).fill(null);
-    const used = new Set();
-    function place(offset) {
-      const slot = span + offset;
-      if (slot < 0 || slot >= size) return;
-      const itemIndex = ((normalized + offset) % length + length) % length;
-      if (used.has(itemIndex)) return;
-      used.add(itemIndex);
-      slots[slot] = { item: items[itemIndex], index: itemIndex, offset };
-    }
-    place(0);
-    for (let distance = 1; distance <= span; distance += 1) {
-      place(-distance);
-      place(distance);
-    }
-    return slots;
   }
 
   function gameBackgroundUrl(game) {
@@ -778,7 +756,9 @@
     }
 
     const sentenceEl = resolveElement("sentence", ["sentence", "sentenceEl"], ["sentence", "sentenceEl"]);
-    const railEl = resolveElement("stage-rail", ["rail", "railEl"], ["rail", "railEl", "stageRail"]);
+    const wheelEl = resolveElement("sentence-wheel", ["wheel", "wheelEl", "sentenceWheel"], ["sentence-wheel", "wheel", "wheelEl", "sentenceWheel"]);
+    const wheelPrevEl = resolveElement("wheel-prev", ["wheelPrev", "wheelPrevEl"], ["wheel-prev", "wheelPrev", "wheelPrevEl"]);
+    const wheelNextEl = resolveElement("wheel-next", ["wheelNext", "wheelNextEl"], ["wheel-next", "wheelNext", "wheelNextEl"]);
     const metaEl = resolveElement("stage-meta", ["meta", "metaEl"], ["meta", "metaEl", "stageMeta"]);
     const actionsEl = resolveElement("stage-actions", ["actions", "actionsEl"], ["actions", "actionsEl", "stageActions"]);
     const glyphEl = resolveElement("stage-glyph", ["glyph", "glyphEl"], ["glyph", "glyphEl", "stageGlyph"]);
@@ -840,8 +820,9 @@
     let pendingScrubCommit = null;
     let scrubPreview = null;
     let scrubSnapMotion = null;
-    let titleMotion = null;
-    let titleFocusRestore = false;
+    let wheelMotion = null;
+    let wheelPrevKey = "";
+    let wheelNextKey = "";
     let scrubApplying = false;
     let letterIntroState = null;
     let letterRollState = null;
@@ -1061,9 +1042,9 @@
         try { handle.cancel(); } catch (error) { /* ignore */ }
       }
       activeMotionHandles.clear();
-      if (titleMotion) {
-        const motion = titleMotion;
-        titleMotion = null;
+      if (wheelMotion) {
+        const motion = wheelMotion;
+        wheelMotion = null;
         if (motion.cancel) motion.cancel();
       }
       if (sceneMotion) {
@@ -1090,41 +1071,10 @@
           try { motion.handle.cancel(); } catch (error) { /* ignore */ }
         }
       }
-      titleTrack && clearInlineTransform(titleTrack);
-      if (titleViewport && titleViewport.style) {
-        try { titleViewport.style.height = ""; } catch (error) { /* ignore */ }
-      }
+      resetWheelVisuals();
     }
 
-    // ---- Persistent title reel / monitor layers --------------------------
-    let titleViewport = null;
-    let titleTrack = null;
-    let titleSlots = null;
-    try {
-      if (doc && typeof doc.createElement === "function") {
-        titleViewport = createElement("span");
-        titleViewport.className = "title-viewport";
-        setAttributeSafe(titleViewport, "data-swipe-surface", "true");
-        titleTrack = createElement("span");
-        titleTrack.className = "title-track";
-        titleSlots = {
-          prev: createElement("span"),
-          current: createElement("span"),
-          next: createElement("span"),
-        };
-        for (const name of ["prev", "current", "next"]) {
-          titleSlots[name].className = `title-slot is-${name}`;
-          if (name !== "current") setAttributeSafe(titleSlots[name], "aria-hidden", "true");
-          titleTrack.appendChild(titleSlots[name]);
-        }
-        titleViewport.appendChild(titleTrack);
-      }
-    } catch (error) {
-      titleViewport = null;
-      titleTrack = null;
-      titleSlots = null;
-    }
-
+    // ---- Monitor layers ---------------------------------------------------
     for (const shotLayer of [gameShotEl, gameShotNextEl]) {
       if (!shotLayer) continue;
       try { shotLayer.loading = "eager"; } catch (error) { /* ignore */ }
@@ -1165,6 +1115,7 @@
     function appendActiveToken(parent, className, tokenKind, text, ariaLabel, handler) {
       const button = makeButton(className, text);
       setAttributeSafe(button, "data-token", tokenKind);
+      setAttributeSafe(button, "data-active-value", "true");
       setAttributeSafe(button, "aria-label", ariaLabel);
       if (typeof button.addEventListener === "function") {
         button.addEventListener("click", (event) => {
@@ -1186,12 +1137,45 @@
       return br;
     }
 
+    function elementContainsNode(parent, node) {
+      let current = node;
+      while (current) {
+        if (current === parent) return true;
+        current = current.parentNode || current.parentElement || null;
+      }
+      return false;
+    }
+
+    function activeValueElement() {
+      if (!sentenceEl || typeof sentenceEl.querySelector !== "function") return null;
+      try {
+        return sentenceEl.querySelector("[data-active-value]");
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function activeValueHasFocus() {
+      if (!doc) return false;
+      const activeEl = activeValueElement();
+      const focused = doc.activeElement;
+      if (!activeEl || !focused) return false;
+      return elementContainsNode(activeEl, focused);
+    }
+
+    function focusActiveValueButton(button) {
+      if (!button || typeof button.focus !== "function") return;
+      try {
+        button.focus({ preventScroll: true });
+      } catch (error) {
+        try { button.focus(); } catch (innerError) { /* ignore */ }
+      }
+    }
+
     function buildSentence(ctx) {
       letterWrapEl = null;
       if (!sentenceEl) return;
-      if (titleViewport && titleViewport.parentNode === sentenceEl) {
-        try { sentenceEl.removeChild(titleViewport); } catch (error) { /* ignore */ }
-      }
+      const restoreFocus = activeValueHasFocus();
       clearElement(sentenceEl);
       const frag = typeof doc.createDocumentFragment === "function" ? doc.createDocumentFragment() : null;
       const host = frag || sentenceEl;
@@ -1264,22 +1248,14 @@
         }
         if (ctx.selectedItem) {
           appendSentenceBreak(host);
-          if (titleViewport) {
-            append(titleViewport);
-          } else {
-            const title = ctx.title || "Untitled";
-            appendActiveToken(host, "sentence-token is-active is-title", "game", title, `Play ${title}`, onActivate);
-          }
+          const title = ctx.title || "Untitled";
+          appendActiveToken(host, "sentence-token is-active is-title", "game", title, `Play ${title}`, onActivate);
         }
       } else if (level === "search") {
         appendSentenceBreak(host);
         if (ctx.items.length > 0 && ctx.selectedItem) {
-          if (titleViewport) {
-            append(titleViewport);
-          } else {
-            const title = ctx.title || "Untitled";
-            appendActiveToken(host, "sentence-token is-active is-title", "game", title, `Play ${title}`, onActivate);
-          }
+          const title = ctx.title || "Untitled";
+          appendActiveToken(host, "sentence-token is-active is-title", "game", title, `Play ${title}`, onActivate);
         } else {
           const empty = makeSpan("sentence-token is-empty", "No matches");
           setAttributeSafe(empty, "aria-hidden", "false");
@@ -1288,363 +1264,476 @@
       }
 
       if (frag) sentenceEl.appendChild(frag);
-    }
-
-    // ---- Title reel ------------------------------------------------------
-
-    function titleContext(ctx) {
-      return !!(ctx && ctx.selectedIsGame && (ctx.level === "game" || ctx.level === "search"));
-    }
-
-    function titleTextForCtx(ctx) {
-      return cleanText(ctx && ctx.title) || "Untitled";
-    }
-
-    function resetTitleViewportVisuals() {
-      if (titleTrack) clearInlineTransform(titleTrack);
-      if (titleViewport && titleViewport.style) {
-        try { titleViewport.style.height = ""; } catch (error) { /* ignore */ }
-      }
-      if (titleViewport) setAttributeSafe(titleViewport, "aria-busy", "false");
-    }
-
-    function createTitleButton(text) {
-      const button = makeButton("sentence-token is-active is-title", text);
-      setAttributeSafe(button, "data-token", "game");
-      setAttributeSafe(button, "aria-label", `Play ${text}`);
-      setAttributeSafe(button, "title", `Play ${text}`);
-      if (typeof button.addEventListener === "function") {
-        button.addEventListener("click", (event) => {
-          if (destroyed) return;
-          finishLetterIntro();
-          stopEvent(event);
-          focusStage();
-          if (onActivate) onActivate();
-        });
-      }
-      return button;
-    }
-
-    function createTitlePreview(text) {
-      const preview = makeSpan("sentence-token is-active is-title title-preview", text);
-      setAttributeSafe(preview, "aria-hidden", "true");
-      try { preview.inert = true; } catch (error) { /* ignore */ }
-      return preview;
-    }
-
-    function setTitleSlot(slot, content, hidden) {
-      if (!slot) return;
-      clearElement(slot);
-      setHidden(slot, !!hidden);
-      if (content) slot.appendChild(content);
-    }
-
-    function elementContainsNode(parent, node) {
-      let current = node;
-      while (current) {
-        if (current === parent) return true;
-        current = current.parentNode || current.parentElement || null;
-      }
-      return false;
-    }
-
-    function titleCurrentHasFocus() {
-      if (!titleSlots || !titleSlots.current || !doc) return false;
-      const active = doc.activeElement;
-      if (!active) return false;
-      return elementContainsNode(titleSlots.current, active);
-    }
-
-    function focusTitleButton(button) {
-      if (!button || typeof button.focus !== "function") return;
-      try {
-        button.focus({ preventScroll: true });
-      } catch (error) {
-        try { button.focus(); } catch (innerError) { /* ignore */ }
+      if (restoreFocus) {
+        const nextActive = activeValueElement();
+        if (nextActive) focusActiveValueButton(nextActive);
       }
     }
 
-    function shouldRestoreTitleFocus() {
-      if (!titleFocusRestore || !doc) return false;
-      const active = doc.activeElement;
-      if (!active || active === doc.body) return true;
-      return titleCurrentHasFocus();
+    // ---- Vertical option wheel -------------------------------------------
+
+    function wheelAriaLabel(level) {
+      if (level === "platform") return "Platform options";
+      if (level === "letter") return "Letter options";
+      if (level === "game") return "Game options";
+      if (level === "search") return "Search result options";
+      return "Options";
     }
 
-    function populateTitleRest(ctx, suppressFocusRestore) {
-      if (!titleSlots || !titleViewport) return;
-      if (!titleContext(ctx)) {
-        titleFocusRestore = false;
-        resetTitleViewportVisuals();
+    function wheelNeighborNoun(level) {
+      if (level === "platform") return "platform";
+      if (level === "letter") return "letter";
+      if (level === "game") return "game";
+      if (level === "search") return "result";
+      return "option";
+    }
+
+    function wheelLabelFor(ctx, item) {
+      if (!item || typeof item !== "object") return "";
+      if (ctx.level === "platform") return platformDisplayLabel(item) || "";
+      if (ctx.level === "letter") return itemLabelString(item) || itemKeyString(item);
+      return gameTitleFor(item, gameFromItem(item)) || itemLabelString(item) || itemKeyString(item);
+    }
+
+    function wheelPairFor(ctx) {
+      if (!ctx || !ctx.selectedItem) return { prev: null, next: null };
+      const items = Array.isArray(ctx.items) ? ctx.items : [];
+      if (items.length < 2 || ctx.selectedIndex < 0) return { prev: null, next: null };
+      const pair = neighborItems(items, ctx.selectedIndex);
+      if (pair.prev && pair.next && itemKeyString(pair.prev) === itemKeyString(pair.next)) {
+        return { prev: null, next: pair.next };
+      }
+      return pair;
+    }
+
+    function wheelNeighborInfo(ctx, item, direction) {
+      if (!item) return null;
+      const label = wheelLabelFor(ctx, item);
+      const key = itemKeyString(item);
+      if (!label || !key) return null;
+      const items = Array.isArray(ctx.items) ? ctx.items : [];
+      const index = items.indexOf(item);
+      const position = index >= 0 ? ` (${index + 1} of ${items.length})` : "";
+      const noun = wheelNeighborNoun(ctx.level);
+      return {
+        key,
+        label,
+        ariaLabel: `${direction < 0 ? "Previous" : "Next"} ${noun}: ${label}${position}`,
+      };
+    }
+
+    function setWheelNeighbor(element, info) {
+      if (!element) return;
+      if (!info) {
+        element.textContent = "";
+        setHidden(element, true);
+        setAttributeSafe(element, "aria-hidden", "true");
+        setAttributeSafe(element, "disabled", "");
+        removeAttributeSafe(element, "data-key");
+        removeAttributeSafe(element, "aria-label");
+        removeAttributeSafe(element, "title");
         return;
       }
-      const restoreFocus = !suppressFocusRestore && shouldRestoreTitleFocus();
-      if (!suppressFocusRestore) titleFocusRestore = false;
-      const title = titleTextForCtx(ctx);
-      const newCurrent = createTitleButton(title);
-      setTitleSlot(titleSlots.current, newCurrent, false);
-      let prevItem = null;
-      let nextItem = null;
-      if (Array.isArray(ctx.items) && ctx.items.length > 1 && ctx.selectedIndex >= 0) {
-        const pair = neighborItems(ctx.items, ctx.selectedIndex);
-        prevItem = pair.prev;
-        nextItem = pair.next;
+      setHidden(element, false);
+      removeAttributeSafe(element, "aria-hidden");
+      removeAttributeSafe(element, "disabled");
+      try { element.disabled = false; } catch (error) { /* ignore */ }
+      element.textContent = info.label;
+      setAttributeSafe(element, "data-key", info.key);
+      setAttributeSafe(element, "aria-label", info.ariaLabel);
+      setAttributeSafe(element, "title", info.label);
+    }
+
+    function buildWheel(ctx) {
+      if (!wheelEl) return;
+      setAttributeSafe(wheelEl, "role", "group");
+      setAttributeSafe(wheelEl, "aria-label", wheelAriaLabel(ctx.level));
+      const pair = wheelPairFor(ctx);
+      const prevInfo = wheelNeighborInfo(ctx, pair.prev, -1);
+      const nextInfo = wheelNeighborInfo(ctx, pair.next, 1);
+      wheelPrevKey = prevInfo ? prevInfo.key : "";
+      wheelNextKey = nextInfo ? nextInfo.key : "";
+      setWheelNeighbor(wheelPrevEl, prevInfo);
+      setWheelNeighbor(wheelNextEl, nextInfo);
+      setData(wheelEl, "hasNeighbors", prevInfo || nextInfo ? "true" : "false");
+    }
+
+    function handleWheelNeighborClick(direction, event) {
+      if (destroyed) return;
+      finishLetterIntro();
+      stopEvent(event);
+      const key = direction < 0 ? wheelPrevKey : wheelNextKey;
+      if (key && onSelect) onSelect(key, direction);
+      focusStage();
+    }
+
+    function wireWheelNeighbors() {
+      if (wheelPrevEl && typeof wheelPrevEl.addEventListener === "function") {
+        wheelPrevEl.addEventListener("click", (event) => handleWheelNeighborClick(-1, event));
       }
-      const prevText = prevItem ? (gameTitleFor(prevItem, gameFromItem(prevItem)) || "Untitled") : "";
-      const nextText = nextItem ? (gameTitleFor(nextItem, gameFromItem(nextItem)) || "Untitled") : "";
-      setTitleSlot(titleSlots.prev, createTitlePreview(prevText), !prevItem);
-      setTitleSlot(titleSlots.next, createTitlePreview(nextText), !nextItem);
-      resetTitleViewportVisuals();
-      if (restoreFocus) focusTitleButton(newCurrent);
-    }
-
-    function cancelTitleAnimation(prevCtx, preserveFocusRestore) {
-      if (titleMotion) {
-        const motion = titleMotion;
-        titleMotion = null;
-        try {
-          for (const handle of motion.handles) handle.cancel();
-        } catch (error) { /* ignore */ }
+      if (wheelNextEl && typeof wheelNextEl.addEventListener === "function") {
+        wheelNextEl.addEventListener("click", (event) => handleWheelNeighborClick(1, event));
       }
-      resetTitleViewportVisuals();
-      if (prevCtx && titleContext(prevCtx) && titleSlots) populateTitleRest(prevCtx, !!preserveFocusRestore);
     }
 
-    function titleTransformFor(progress) {
-      return `translate3d(0, ${(-progress * 100).toFixed(4)}%, 0)`;
+    // ---- Wheel geometry / scrub / transition helpers ---------------------
+
+    function elementRectInfo(element) {
+      if (!element || typeof element.getBoundingClientRect !== "function") return null;
+      try {
+        const rect = element.getBoundingClientRect();
+        if (!rect) return null;
+        const left = Number.isFinite(rect.left) ? rect.left : 0;
+        const top = Number.isFinite(rect.top) ? rect.top : 0;
+        const width = Number(rect.width) || (Number.isFinite(rect.right) ? rect.right - left : 0);
+        const height = Number(rect.height) || (Number.isFinite(rect.bottom) ? rect.bottom - top : 0);
+        if (!(width > 0 && height > 0)) return null;
+        return { left, top, width, height, cx: left + width / 2, cy: top + height / 2 };
+      } catch (error) {
+        return null;
+      }
     }
 
-    function transitionTitle(prevCtx, ctx, snapshot, handoff, priorTitleHeight) {
-      if (!titleSlots || !titleTrack || !titleViewport) return;
-      if (!titleContext(ctx)) {
-        titleFocusRestore = false;
-        resetTitleViewportVisuals();
+    function wheelNeighborScale() {
+      const active = activeValueElement();
+      if (!active || !win || typeof win.getComputedStyle !== "function") return MOTION.wheelNeighborScale;
+      try {
+        const activeSize = parseFloat(win.getComputedStyle(active).fontSize) || 0;
+        const neighborSize = parseFloat(win.getComputedStyle(wheelNextEl || wheelPrevEl).fontSize) || 0;
+        if (activeSize > 0 && neighborSize > 0) {
+          return clampNumber(neighborSize / activeSize, 0.15, 0.85);
+        }
+      } catch (error) { /* ignore */ }
+      return MOTION.wheelNeighborScale;
+    }
+
+    function clearWheelElementVisuals(element) {
+      if (!element) return;
+      clearInlineTransform(element);
+      if (element.style) {
+        try { element.style.opacity = ""; } catch (error) { /* ignore */ }
+        try { element.style.zIndex = ""; } catch (error) { /* ignore */ }
+      }
+    }
+
+    function resetWheelScrubVisuals() {
+      clearWheelElementVisuals(activeValueElement());
+      clearWheelElementVisuals(wheelPrevEl);
+      clearWheelElementVisuals(wheelNextEl);
+      if (wheelEl) setAttributeSafe(wheelEl, "aria-busy", "false");
+    }
+
+    function resetWheelVisuals() {
+      resetWheelScrubVisuals();
+      if (wheelEl && wheelEl.style) {
+        try { wheelEl.style.height = ""; } catch (error) { /* ignore */ }
+      }
+    }
+
+    function wheelScrubState(progress) {
+      const signed = clampNumber(progress, -1, 1);
+      const abs = Math.abs(signed);
+      const dir = signed >= 0 ? 1 : -1;
+      const scale = wheelNeighborScale();
+      const neighborOpacity = MOTION.wheelNeighborOpacity;
+      const active = activeValueElement();
+      const incomingEl = dir > 0 ? wheelNextEl : wheelPrevEl;
+      const outgoingEl = dir > 0 ? wheelPrevEl : wheelNextEl;
+      const activeInfo = elementRectInfo(active);
+      const incomingInfo = elementRectInfo(incomingEl);
+      const outgoingInfo = elementRectInfo(outgoingEl);
+      const travel = MOTION.wheelTravelPx;
+      let activeDx = 0;
+      let activeDy = dir > 0 ? -travel : travel;
+      if (activeInfo && outgoingInfo) {
+        activeDx = outgoingInfo.cx - activeInfo.cx;
+        activeDy = outgoingInfo.cy - activeInfo.cy;
+      }
+      let incomingDx = 0;
+      let incomingDy = dir > 0 ? -travel : travel;
+      if (activeInfo && incomingInfo) {
+        incomingDx = activeInfo.cx - incomingInfo.cx;
+        incomingDy = activeInfo.cy - incomingInfo.cy;
+      }
+      const activeScale = 1 - (1 - scale) * abs;
+      const incomingScale = 1 + (1 / Math.max(scale, 0.05) - 1) * abs;
+      return {
+        dir,
+        abs,
+        active,
+        incomingEl,
+        outgoingEl,
+        activeTransform: `translate3d(${(activeDx * abs).toFixed(2)}px, ${(activeDy * abs).toFixed(2)}px, 0) scale(${activeScale.toFixed(4)})`,
+        activeOpacity: String(clampNumber(1 - (1 - neighborOpacity) * abs, 0, 1)),
+        incomingTransform: `translate3d(${(incomingDx * abs).toFixed(2)}px, ${(incomingDy * abs).toFixed(2)}px, 0) scale(${incomingScale.toFixed(4)})`,
+        incomingOpacity: String(clampNumber(neighborOpacity + (1 - neighborOpacity) * abs, 0, 1)),
+        outgoingOpacity: String(clampNumber(neighborOpacity * (1 - abs), 0, 1)),
+      };
+    }
+
+    function applyWheelScrubProgress(progress) {
+      const state = wheelScrubState(progress);
+      if (state.abs <= 0.001) {
+        resetWheelScrubVisuals();
+        return;
+      }
+      setInlineTransform(state.active, state.activeTransform);
+      if (state.active && state.active.style) {
+        try { state.active.style.opacity = state.activeOpacity; } catch (error) { /* ignore */ }
+        try { state.active.style.zIndex = "1"; } catch (error) { /* ignore */ }
+      }
+      setInlineTransform(state.incomingEl, state.incomingTransform);
+      if (state.incomingEl && state.incomingEl.style) {
+        try { state.incomingEl.style.opacity = state.incomingOpacity; } catch (error) { /* ignore */ }
+        try { state.incomingEl.style.zIndex = "2"; } catch (error) { /* ignore */ }
+      }
+      if (state.outgoingEl && state.outgoingEl.style) {
+        try { state.outgoingEl.style.opacity = state.outgoingOpacity; } catch (error) { /* ignore */ }
+        try { state.outgoingEl.style.zIndex = ""; } catch (error) { /* ignore */ }
+      }
+      if (wheelEl) setAttributeSafe(wheelEl, "aria-busy", "true");
+    }
+
+    function animateWheelScrubSnapback(progress, duration, onDone) {
+      const state = wheelScrubState(progress);
+      if (!motionAllowed() || duration <= 0) {
+        resetWheelScrubVisuals();
+        if (typeof onDone === "function") onDone();
+        return [];
+      }
+      const handles = [];
+      let remaining = 0;
+      function partDone() {
+        remaining -= 1;
+        if (remaining <= 0) {
+          resetWheelScrubVisuals();
+          if (typeof onDone === "function") onDone();
+        }
+      }
+      const targets = [
+        { el: state.active, transform: state.activeTransform, opacity: state.activeOpacity },
+        { el: state.incomingEl, transform: state.incomingTransform, opacity: state.incomingOpacity },
+        { el: state.outgoingEl, transform: "translate3d(0, 0, 0) scale(1)", opacity: String(MOTION.wheelNeighborOpacity) },
+      ];
+      const activeTargets = targets.filter((target) => target.el && typeof target.el.animate === "function");
+      if (activeTargets.length === 0) {
+        resetWheelScrubVisuals();
+        if (typeof onDone === "function") onDone();
+        return [];
+      }
+      remaining = activeTargets.length;
+      for (const target of activeTargets) {
+        const restOpacity = target.el === state.active ? "1" : String(MOTION.wheelNeighborOpacity);
+        const handle = runAnimation(
+          target.el,
+          [
+            { transform: target.transform, opacity: target.opacity },
+            { transform: "translate3d(0, 0, 0) scale(1)", opacity: restOpacity },
+          ],
+          { duration, easing: MOTION.easeOut },
+          partDone,
+        );
+        handles.push(handle);
+      }
+      return handles;
+    }
+
+    function captureWheelBeforeState() {
+      const active = activeValueElement();
+      return {
+        activeEl: active,
+        activeRect: elementRectInfo(active),
+        prevRect: elementRectInfo(wheelPrevEl),
+        nextRect: elementRectInfo(wheelNextEl),
+        height: measureHeight(wheelEl),
+      };
+    }
+
+    function cancelWheelMotion() {
+      if (wheelMotion) {
+        const motion = wheelMotion;
+        wheelMotion = null;
+        for (const handle of motion.handles) {
+          try { handle.cancel(); } catch (error) { /* ignore */ }
+        }
+        for (const ghost of motion.ghosts) {
+          try {
+            if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          } catch (error) { /* ignore */ }
+        }
+      }
+      resetWheelVisuals();
+    }
+
+    function transitionWheel(prevCtx, ctx, snapshot, handoff, before) {
+      if (!wheelEl || !before) {
+        resetWheelVisuals();
         return;
       }
       const transition = snapshot && snapshot.transition;
       const rawDirection = snapshot && snapshot.direction;
       const direction = rawDirection === 1 ? 1 : (rawDirection === -1 ? -1 : 0);
-      const slideAllowed = transition === "move" || transition === "hop" || transition === "lateral";
-      const previousTitle = titleContext(prevCtx);
-      const sameKey = previousTitle && prevCtx.selectedKey === ctx.selectedKey;
-      if (!previousTitle || sameKey || direction === 0 || !slideAllowed) {
-        populateTitleRest(ctx);
+      const regular = transition === "move" || transition === "hop" || transition === "lateral";
+      const canAnimate = !!(prevCtx
+        && direction !== 0
+        && regular
+        && prevCtx.selectedKey !== ctx.selectedKey
+        && motionAllowed());
+      if (!canAnimate) {
+        resetWheelVisuals();
         return;
       }
 
-      const prevPair = neighborItems(prevCtx.items, prevCtx.selectedIndex);
-      const adjacent = direction > 0
-        ? !!(prevPair.next && prevPair.next.key === ctx.selectedKey)
-        : !!(prevPair.prev && prevPair.prev.key === ctx.selectedKey);
+      const oldActive = before.activeEl;
+      const newActive = activeValueElement();
+      const scale = wheelNeighborScale();
+      const neighborOpacity = MOTION.wheelNeighborOpacity;
+      const travel = MOTION.wheelTravelPx;
+      const landingEl = direction > 0 ? wheelPrevEl : wheelNextEl;
+      const enteringEl = direction > 0 ? wheelNextEl : wheelPrevEl;
+      const oldActiveRect = before.activeRect;
+      const oldNeighborRect = direction > 0 ? before.nextRect : before.prevRect;
+      const newActiveRect = elementRectInfo(newActive);
+      const landingRect = elementRectInfo(landingEl);
+
+      let ghostDx = 0;
+      let ghostDy = direction > 0 ? -travel : travel;
+      if (oldActiveRect && landingRect) {
+        ghostDx = landingRect.cx - oldActiveRect.cx;
+        ghostDy = landingRect.cy - oldActiveRect.cy;
+      }
+      let activeStartDx = 0;
+      let activeStartDy = direction > 0 ? travel : -travel;
+      if (oldNeighborRect && newActiveRect) {
+        activeStartDx = oldNeighborRect.cx - newActiveRect.cx;
+        activeStartDy = oldNeighborRect.cy - newActiveRect.cy;
+      }
+
       const handoffValid = !!(handoff
         && handoff.direction === direction
         && handoff.expectedKey === ctx.selectedKey
-        && adjacent
         && Number.isFinite(handoff.progress));
-      const targetProgress = direction;
-      const startProgress = handoffValid ? clampNumber(handoff.progress, -1, 1) : 0;
-      const oldHeight = Number.isFinite(priorTitleHeight) && priorTitleHeight > 0
-        ? priorTitleHeight
-        : measureHeight(titleViewport);
+      const handoffT = handoffValid ? Math.abs(clampNumber(handoff.progress, -1, 1)) : 0;
+      const startScale = scale + (1 - scale) * handoffT;
+      const startDx = activeStartDx * (1 - handoffT);
+      const startDy = activeStartDy * (1 - handoffT);
+      const startOpacity = neighborOpacity + (1 - neighborOpacity) * handoffT;
 
       const motion = {
         handles: [],
-        cancel() {
-          for (const handle of motion.handles) handle.cancel();
-        },
+        ghosts: [],
+        pending: 0,
+        started: false,
+        cancel: null,
       };
-      titleMotion = motion;
-      setAttributeSafe(titleViewport, "aria-busy", "true");
-      resetTitleViewportVisuals();
-      setAttributeSafe(titleViewport, "aria-busy", "true");
+      wheelMotion = motion;
+      setAttributeSafe(wheelEl, "aria-busy", "true");
 
-      let startP = startProgress;
-      let endP = targetProgress;
-      let targetHeight = 0;
-
-      if (adjacent) {
-        targetHeight = measureHeight(titleSlots[direction > 0 ? "next" : "prev"]);
-      } else {
-        const title = titleTextForCtx(ctx);
-        const outgoing = createTitlePreview(titleTextForCtx(prevCtx));
-        const newCurrent = createTitleButton(title);
-        const pair = neighborItems(ctx.items, ctx.selectedIndex);
-        const prevText = pair.prev ? (gameTitleFor(pair.prev, gameFromItem(pair.prev)) || "Untitled") : "";
-        const nextText = pair.next ? (gameTitleFor(pair.next, gameFromItem(pair.next)) || "Untitled") : "";
-        if (direction > 0) {
-          setTitleSlot(titleSlots.prev, outgoing, false);
-          setTitleSlot(titleSlots.current, newCurrent, false);
-          setTitleSlot(titleSlots.next, createTitlePreview(nextText), !pair.next);
-          startP = -1;
-          endP = 0;
-        } else {
-          setTitleSlot(titleSlots.prev, createTitlePreview(prevText), !pair.prev);
-          setTitleSlot(titleSlots.current, newCurrent, false);
-          setTitleSlot(titleSlots.next, outgoing, false);
-          startP = 1;
-          endP = 0;
-        }
-        targetHeight = measureHeight(titleViewport);
-      }
-
-      const animateHeight = motionAllowed()
-        && oldHeight > 0
-        && targetHeight > 0
-        && Math.abs(targetHeight - oldHeight) > 1;
-      if (animateHeight) {
-        try { titleViewport.style.height = `${oldHeight}px`; } catch (error) { /* ignore */ }
-      }
-
-      const fromTransform = titleTransformFor(startP);
-      const toTransform = titleTransformFor(endP);
-      setInlineTransform(titleTrack, fromTransform);
-
-      const remaining = Math.abs(endP - startP);
-      const duration = handoffValid
-        ? clampNumber(120 + 140 * remaining, MOTION.commitMinMs, MOTION.commitMaxMs)
-        : MOTION.titleMs;
-
+      let finished = false;
       function finish() {
-        if (titleMotion !== motion) return;
-        titleMotion = null;
-        populateTitleRest(ctx);
+        if (wheelMotion !== motion || finished) return;
+        finished = true;
+        wheelMotion = null;
+        for (const ghost of motion.ghosts) {
+          try {
+            if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          } catch (error) { /* ignore */ }
+        }
+        resetWheelVisuals();
+      }
+      function partDone() {
+        motion.pending -= 1;
+        if (motion.started && motion.pending <= 0) finish();
+      }
+      function startAnimation(target, frames, options) {
+        motion.pending += 1;
+        const handle = runAnimation(target, frames, options, partDone);
+        motion.handles.push(handle);
       }
 
-      if (animateHeight) {
-        const hHandle = runAnimation(
-          titleViewport,
-          [{ height: `${oldHeight}px` }, { height: `${targetHeight}px` }],
-          { duration, easing: MOTION.easeOut },
-          () => {},
+      if (oldActive && oldActive.parentNode !== wheelEl) {
+        addClass(oldActive, "wheel-ghost");
+        setAttributeSafe(oldActive, "aria-hidden", "true");
+        removeAttributeSafe(oldActive, "data-active-value");
+        setHidden(oldActive, false);
+        try { oldActive.disabled = true; } catch (error) { /* ignore */ }
+        if (oldActive.style) {
+          oldActive.style.position = "fixed";
+          oldActive.style.margin = "0";
+          oldActive.style.pointerEvents = "none";
+          oldActive.style.zIndex = "2";
+          oldActive.style.transformOrigin = "center center";
+          if (oldActiveRect) {
+            oldActive.style.left = `${oldActiveRect.left}px`;
+            oldActive.style.top = `${oldActiveRect.top}px`;
+            oldActive.style.width = `${oldActiveRect.width}px`;
+            oldActive.style.height = `${oldActiveRect.height}px`;
+          }
+        }
+        wheelEl.appendChild(oldActive);
+        motion.ghosts.push(oldActive);
+        if (landingEl && landingEl.style) {
+          try { landingEl.style.opacity = "0"; } catch (error) { /* ignore */ }
+        }
+        startAnimation(
+          oldActive,
+          [
+            { transform: "translate3d(0, 0, 0) scale(1)", opacity: "1" },
+            { transform: `translate3d(${ghostDx.toFixed(2)}px, ${ghostDy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, opacity: String(neighborOpacity) },
+          ],
+          { duration: MOTION.wheelMs, easing: MOTION.easeOut },
         );
-        motion.handles.push(hHandle);
       }
-      const handle = runAnimation(
-        titleTrack,
-        [{ transform: fromTransform }, { transform: toTransform }],
-        { duration, easing: MOTION.easeOut },
-        finish,
-      );
-      motion.handles.push(handle);
-    }
 
-    // ---- Rail ------------------------------------------------------------
-
-    function railAriaLabel(level) {
-      if (level === "platform") return "Choose a platform";
-      if (level === "letter") return "Choose a letter";
-      if (level === "game") return "Choose a game";
-      if (level === "search") return "Search results";
-      return "Options";
-    }
-
-    function wireRailButton(button, key, direction) {
-      if (typeof button.addEventListener !== "function") return;
-      button.addEventListener("click", (event) => {
-        if (destroyed) return;
-        finishLetterIntro();
-        stopEvent(event);
-        if (typeof key === "string" && key !== "") {
-          if (onSelect) onSelect(key, direction === 1 || direction === -1 ? direction : 0);
-          focusStage();
+      if (newActive && ctx.level !== "letter") {
+        if (newActive.style) {
+          try { newActive.style.transformOrigin = "center center"; } catch (error) { /* ignore */ }
         }
-      });
-    }
-
-    function makeRailButton(className, key, label, selected, ariaLabel, position, total) {
-      const button = makeButton(`${className}${selected ? " is-selected" : ""}`, label);
-      setAttributeSafe(button, "type", "button");
-      setAttributeSafe(button, "role", "option");
-      setAttributeSafe(button, "data-key", key);
-      if (typeof ariaLabel === "string" && ariaLabel !== "") {
-        setAttributeSafe(button, "aria-label", ariaLabel);
-        setAttributeSafe(button, "title", ariaLabel);
-      }
-      setAttributeSafe(button, "aria-selected", selected ? "true" : "false");
-      if (Number.isFinite(position) && position > 0) {
-        setAttributeSafe(button, "aria-posinset", String(position));
-      }
-      if (Number.isFinite(total) && total > 0) {
-        setAttributeSafe(button, "aria-setsize", String(total));
-      }
-      wireRailButton(button, key);
-      return button;
-    }
-
-    function railLabelFor(ctx, item) {
-      if (!item || typeof item !== "object") return "";
-      if (ctx.level === "platform") return platformDisplayLabel(item) || "Platform";
-      if (ctx.level === "letter") return itemLabelString(item) || itemKeyString(item);
-      return gameTitleFor(item, gameFromItem(item)) || itemLabelString(item) || itemKeyString(item);
-    }
-
-    function railHasFocus() {
-      if (!railEl || !doc) return false;
-      let node = doc.activeElement;
-      while (node) {
-        if (node === railEl) return true;
-        node = node.parentNode || node.parentElement || null;
-      }
-      return false;
-    }
-
-    function focusRailButton(button) {
-      if (!button || typeof button.focus !== "function") return;
-      try {
-        button.focus({ preventScroll: true });
-      } catch (error) {
-        try { button.focus(); } catch (innerError) { /* ignore */ }
-      }
-    }
-
-    function buildRail(ctx) {
-      if (!railEl) return;
-      const keepFocus = railHasFocus();
-      setAttributeSafe(railEl, "role", "listbox");
-      setAttributeSafe(railEl, "aria-orientation", "vertical");
-      setAttributeSafe(railEl, "aria-label", railAriaLabel(ctx.level));
-      clearElement(railEl);
-
-      const items = Array.isArray(ctx.items) ? ctx.items : [];
-      const selectedIndex = Number.isFinite(ctx.selectedIndex) ? Math.trunc(ctx.selectedIndex) : -1;
-      let cells = [];
-
-      // Game/search levels use the vertical title reel as their single picker.
-      if (ctx.level === "platform") {
-        if (items.length > 1) cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
-      } else if (ctx.level === "letter") {
-        if (items.length > 0) cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
+        startAnimation(
+          newActive,
+          [
+            { transform: `translate3d(${startDx.toFixed(2)}px, ${startDy.toFixed(2)}px, 0) scale(${startScale.toFixed(4)})`, opacity: String(startOpacity) },
+            { transform: "translate3d(0, 0, 0) scale(1)", opacity: "1" },
+          ],
+          { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+        );
       }
 
-      let renderedCount = 0;
-      let selectedButton = null;
-      for (const cell of cells) {
-        const item = cell && cell.item;
-        if (!item) {
-          const spacer = createElement("span");
-          spacer.className = "rail-spacer";
-          setAttributeSafe(spacer, "aria-hidden", "true");
-          setAttributeSafe(spacer, "role", "presentation");
-          railEl.appendChild(spacer);
-          continue;
+      if (enteringEl) {
+        const enterOffset = direction > 0 ? travel : -travel;
+        startAnimation(
+          enteringEl,
+          [
+            { transform: `translate3d(0, ${enterOffset}px, 0)`, opacity: "0" },
+            { transform: "translate3d(0, 0, 0)", opacity: String(neighborOpacity) },
+          ],
+          { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+        );
+      }
+
+      const oldHeight = before.height > 0 ? before.height : 0;
+      const newHeight = measureHeight(wheelEl);
+      if (oldHeight > 0 && newHeight > 0 && Math.abs(newHeight - oldHeight) > 1) {
+        try { wheelEl.style.height = `${oldHeight}px`; } catch (error) { /* ignore */ }
+        startAnimation(
+          wheelEl,
+          [{ height: `${oldHeight}px` }, { height: `${newHeight}px` }],
+          { duration: MOTION.wheelMs, easing: MOTION.easeOut },
+        );
+      }
+
+      motion.started = true;
+      if (motion.pending <= 0) finish();
+      motion.cancel = function cancel() {
+        finished = true;
+        for (const handle of motion.handles) {
+          try { handle.cancel(); } catch (error) { /* ignore */ }
         }
-        const key = itemKeyString(item);
-        if (key === "") continue;
-        const label = railLabelFor(ctx, item);
-        if (label === "") continue;
-        let className = "rail-item";
-        if (ctx.level === "platform") className += " platform-item";
-        else className += " letter-item";
-        const ariaLabel = `Choose ${label}`;
-        const selected = cell.index === selectedIndex;
-        const button = makeRailButton(className, key, label, selected, ariaLabel, cell.index + 1, items.length);
-        railEl.appendChild(button);
-        renderedCount += 1;
-        if (selected) selectedButton = button;
-      }
-
-      setHidden(railEl, renderedCount === 0);
-      if (keepFocus && renderedCount > 0 && selectedButton) focusRailButton(selectedButton);
+        for (const ghost of motion.ghosts) {
+          try { if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost); } catch (error) { /* ignore */ }
+        }
+        resetWheelVisuals();
+      };
     }
 
     // ---- Meta ------------------------------------------------------------
@@ -3215,11 +3304,11 @@
       return Date.now();
     }
 
-    function isTitleSwipeSurface(target) {
-      if (!target || !titleViewport) return false;
+    function isWheelSwipeSurface(target) {
+      if (!target || !wheelEl) return false;
       let node = target;
       for (let depth = 0; node && depth < 8; depth += 1) {
-        if (node === titleViewport || node === titleTrack) return true;
+        if (node === wheelEl || node === sentenceEl) return true;
         if (typeof node.closest === "function") {
           try {
             if (node.closest("[data-swipe-surface]")) return true;
@@ -3231,30 +3320,31 @@
     }
 
     function canScrubNow() {
-      if (!onStep || !titleViewport || !titleTrack || !renderedCtx) return false;
+      if (!onStep || !wheelEl || !renderedCtx) return false;
       if (!motionAllowed()) return false;
-      if (!titleContext(renderedCtx)) return false;
+      if (renderedCtx.level !== "game" && renderedCtx.level !== "search") return false;
       if (!Array.isArray(renderedCtx.items) || renderedCtx.items.length < 2) return false;
       if (!renderedCtx.selectedItem) return false;
-      const pair = neighborItems(renderedCtx.items, renderedCtx.selectedIndex);
+      const pair = wheelPairFor(renderedCtx);
       return !!(pair.prev || pair.next);
     }
 
     function neighborForDirection(direction) {
       if (!canScrubNow()) return null;
-      const pair = neighborItems(renderedCtx.items, renderedCtx.selectedIndex);
+      const pair = wheelPairFor(renderedCtx);
       const item = direction >= 0 ? pair.next : pair.prev;
       if (!item || item.kind !== "game") return null;
       return item;
     }
 
-    function currentTitleWidth() {
-      if (!titleViewport) return 320;
+    function currentWheelWidth() {
+      const source = wheelEl || sentenceEl || stage;
+      if (!source) return 320;
       let width = 0;
-      try { width = Number(titleViewport.clientWidth) || 0; } catch (error) { width = 0; }
-      if (!width && typeof titleViewport.getBoundingClientRect === "function") {
+      try { width = Number(source.clientWidth) || 0; } catch (error) { width = 0; }
+      if (!width && typeof source.getBoundingClientRect === "function") {
         try {
-          const rect = titleViewport.getBoundingClientRect();
+          const rect = source.getBoundingClientRect();
           if (rect && Number.isFinite(rect.width)) width = rect.width;
         } catch (error) { width = 0; }
       }
@@ -3264,18 +3354,19 @@
       return width > 0 ? width : 320;
     }
 
-    function currentTitleHeight() {
-      if (!titleViewport) return 320;
+    function currentWheelHeight() {
+      const source = wheelEl || sentenceEl || stage;
+      if (!source) return 320;
       let height = 0;
-      try { height = Number(titleViewport.clientHeight) || 0; } catch (error) { height = 0; }
-      if (!height && typeof titleViewport.getBoundingClientRect === "function") {
+      try { height = Number(source.clientHeight) || 0; } catch (error) { height = 0; }
+      if (!height && typeof source.getBoundingClientRect === "function") {
         try {
-          const rect = titleViewport.getBoundingClientRect();
+          const rect = source.getBoundingClientRect();
           if (rect && Number.isFinite(rect.height)) height = rect.height;
         } catch (error) { height = 0; }
       }
       if (!height) {
-        try { height = Number(titleViewport.offsetHeight) || 0; } catch (error) { height = 0; }
+        try { height = Number(source.offsetHeight) || 0; } catch (error) { height = 0; }
       }
       if (!height && stage) {
         try { height = Number(stage.clientHeight) || 0; } catch (error) { height = 0; }
@@ -3296,8 +3387,7 @@
     function clearScrubVisuals() {
       cancelScrubSnapback();
       scrubPreview = null;
-      if (titleTrack) clearInlineTransform(titleTrack);
-      if (titleViewport) setAttributeSafe(titleViewport, "aria-busy", "false");
+      resetWheelScrubVisuals();
       cancelSceneReleaseMotion(false);
       cancelMonitorReleaseMotion(false);
       if (scenePreviewState) {
@@ -3351,7 +3441,7 @@
     }
 
     function applyScrubVisualsInner(progress) {
-      if (!titleTrack || !renderedCtx) return;
+      if (!wheelEl || !renderedCtx) return;
       const p = clampNumber(progress, -1, 1);
       if (p === 0) {
         clearScrubVisuals();
@@ -3400,8 +3490,7 @@
       } else {
         scrubPreview.progress = p;
       }
-      setInlineTransform(titleTrack, titleTransformFor(p));
-      setAttributeSafe(titleViewport, "aria-busy", "true");
+      applyWheelScrubProgress(p);
       applyScenePreviewProgress(p);
       applyMonitorPreviewProgress(p);
     }
@@ -3434,20 +3523,12 @@
           scrubPreview = null;
         }
       }
-      const from = titleTransformFor(p);
-      const to = titleTransformFor(0);
-      const titleHandle = runAnimation(
-        titleTrack,
-        [{ transform: from }, { transform: to }],
-        { duration, easing: MOTION.easeOut },
-        () => {
-          if (scrubSnapMotion !== motion) return;
-          clearInlineTransform(titleTrack);
-          if (titleViewport) setAttributeSafe(titleViewport, "aria-busy", "false");
-          partDone();
-        },
-      );
-      motion.handles.push(titleHandle);
+      const wheelHandles = animateWheelScrubSnapback(p, duration, () => {
+        if (scrubSnapMotion !== motion) return;
+        resetWheelScrubVisuals();
+        partDone();
+      });
+      if (Array.isArray(wheelHandles)) motion.handles.push(...wheelHandles);
       const sceneHandles = animateSceneSnapback(p, duration, partDone);
       if (Array.isArray(sceneHandles)) motion.handles.push(...sceneHandles);
       const monitorHandles = animateMonitorSnapback(p, duration, partDone);
@@ -3532,16 +3613,16 @@
       if (!swipe.axis && dist >= SWIPE_MOVE_SLOP_PX) {
         if (absX > absY) {
           swipe.axis = "horizontal";
-          swipe.width = currentTitleWidth();
+          swipe.width = currentWheelWidth();
           swipe.scrubActive = false;
           captureSwipePointer(swipe);
         } else {
           swipe.axis = "vertical";
-          swipe.height = currentTitleHeight();
+          swipe.height = currentWheelHeight();
           swipe.scrubActive = canScrubNow();
           captureSwipePointer(swipe);
           if (swipe.scrubActive) {
-            if (titleMotion) cancelTitleAnimation(renderedCtx);
+            cancelWheelMotion();
             if (sceneMotion) cancelSceneMotion(true);
             if (monitorMotion) cancelMonitorMotion(true);
             if (sceneReleaseMotion) cancelSceneReleaseMotion(true);
@@ -3551,7 +3632,7 @@
         }
       }
       if (swipe.axis === "vertical" && swipe.scrubActive) {
-        const height = swipe.height || currentTitleHeight();
+        const height = swipe.height || currentWheelHeight();
         const p = clampNumber(-dy / height, -1, 1);
         swipe.direction = p >= 0 ? 1 : -1;
         updateScrubDirectionPreview(dy, height);
@@ -3572,8 +3653,8 @@
       const dy = state.lastY - state.startY;
       const velocityX = velocityXFromSwipe(state);
       const velocityY = velocityYFromSwipe(state);
-      const width = state.width || currentTitleWidth();
-      const height = state.scrubActive ? (state.height || currentTitleHeight()) : 0;
+      const width = state.width || currentWheelWidth();
+      const height = state.scrubActive ? (state.height || currentWheelHeight()) : 0;
       const decision = resolveSwipeRelease({ dx, dy, width, height, velocityX, velocityY });
       if (state.axis === "horizontal" || state.axis === "vertical" || (decision.axis === "vertical" && decision.commit)) {
         armSuppressClick();
@@ -3607,7 +3688,7 @@
         if (onHop) onHop(decision.direction);
         return;
       }
-      if (titleContext(renderedCtx) && Array.isArray(renderedCtx.items) && renderedCtx.items.length < 2) return;
+      if (renderedCtx && Array.isArray(renderedCtx.items) && renderedCtx.items.length < 2) return;
       if (onStep) onStep(decision.direction);
     }
 
@@ -3626,7 +3707,7 @@
       if (event.pointerType === "mouse" && typeof event.button === "number" && event.button !== 0) return;
       finishLetterIntro();
       clearSuppressClick();
-      if (isInteractiveTarget(event.target) && !isTitleSwipeSurface(event.target)) return;
+      if (isInteractiveTarget(event.target) && !isWheelSwipeSurface(event.target)) return;
       wheelAccum = 0;
       if (swipe) cancelActiveSwipe();
       if (scrubSnapMotion || scrubPreview) clearScrubVisuals();
@@ -3689,7 +3770,7 @@
       if (!touches || touches.length !== 1) return;
       finishLetterIntro();
       clearSuppressClick();
-      if (isInteractiveTarget(event.target) && !isTitleSwipeSurface(event.target)) return;
+      if (isInteractiveTarget(event.target) && !isWheelSwipeSurface(event.target)) return;
       const point = touchPoint(event, "touches");
       if (!point) return;
       wheelAccum = 0;
@@ -3740,40 +3821,6 @@
 
     // ---- Letter intro / letter reel --------------------------------------
 
-    function railButtonForKey(key) {
-      if (!railEl) return null;
-      const target = String(key || "");
-      if (!target) return null;
-      let nodes = [];
-      try {
-        if (typeof railEl.querySelectorAll === "function") nodes = Array.from(railEl.querySelectorAll(".rail-item"));
-        else if (railEl.children && typeof railEl.children.length === "number") nodes = Array.from(railEl.children);
-        else if (railEl.childNodes && typeof railEl.childNodes.length === "number") nodes = Array.from(railEl.childNodes);
-      } catch (error) { nodes = []; }
-      for (const node of nodes) {
-        if (!node || typeof node.getAttribute !== "function") continue;
-        if (getAttributeSafe(node, "data-key") === target) return node;
-      }
-      return null;
-    }
-
-    function clearRailPreview() {
-      if (!railEl) return;
-      let nodes = [];
-      try {
-        if (typeof railEl.querySelectorAll === "function") nodes = Array.from(railEl.querySelectorAll(".is-intro-preview"));
-        else if (railEl.children && typeof railEl.children.length === "number") nodes = Array.from(railEl.children);
-      } catch (error) { nodes = []; }
-      for (const node of nodes) removeClass(node, "is-intro-preview");
-    }
-
-    function setRailPreview(key) {
-      if (!railEl) return;
-      clearRailPreview();
-      const button = railButtonForKey(key);
-      if (button) addClass(button, "is-intro-preview");
-    }
-
     function createLetterFx(initialLetter) {
       let sentenceOverlay = null;
       let glyphOverlay = null;
@@ -3792,12 +3839,12 @@
         glyphEl.appendChild(glyphOverlay);
         addClass(glyphEl, "is-intro-active");
       }
-      if (!sentenceOverlay && !glyphOverlay && !railEl) return null;
-      if (railEl) addClass(railEl, "is-intro-active");
+      if (!sentenceOverlay && !glyphOverlay && !wheelEl) return null;
+      if (wheelEl) addClass(wheelEl, "is-intro-active");
       return {
         sentenceOverlay,
         glyphOverlay,
-        railActive: !!railEl,
+        wheelActive: !!wheelEl,
         timers: [],
         handles: [],
       };
@@ -3819,8 +3866,7 @@
       }
       if (letterWrapEl) removeClass(letterWrapEl, "is-intro-active");
       if (glyphEl) removeClass(glyphEl, "is-intro-active");
-      if (railEl) removeClass(railEl, "is-intro-active");
-      clearRailPreview();
+      if (wheelEl) removeClass(wheelEl, "is-intro-active");
     }
 
     function setLetterFxText(state, letter) {
@@ -3898,7 +3944,6 @@
       if (!state) return false;
       state.sequence = sequence;
       letterIntroState = state;
-      setRailPreview(sequence[0]);
       animateLetterIn(state, MOTION.introStepMs * 0.8);
 
       let at = MOTION.introHoldMs;
@@ -3908,10 +3953,6 @@
             if (letterIntroState !== state || destroyed) return;
             const letter = sequence[stepIndex];
             setLetterFxText(state, letter);
-            setRailPreview(itemKeyString(
-              ctx.items.find((item) => itemKeyString(item).toUpperCase() === String(letter).toUpperCase())
-              || { key: letter },
-            ) || letter);
             animateLetterIn(state, MOTION.introStepMs * 0.85);
           }, stepAt) : null;
           if (timer !== null && timer !== undefined) state.timers.push(timer);
@@ -3938,13 +3979,11 @@
       state.to = ctx.letter;
       state.direction = direction === -1 ? -1 : 1;
       letterRollState = state;
-      setRailPreview(prevCtx.selectedKey || prevCtx.letter);
       const outDuration = Math.round(MOTION.letterStepMs * 0.45);
       animateLetterOut(state, outDuration, state.direction);
       const timer = timerSet ? timerSet(() => {
         if (letterRollState !== state || destroyed) return;
         setLetterFxText(state, state.to);
-        setRailPreview(ctx.selectedKey || ctx.letter);
         animateLetterIn(state, Math.max(40, MOTION.letterStepMs - outDuration), state.direction, () => {
           if (letterRollState === state) finishLetterRoll();
         });
@@ -3975,9 +4014,7 @@
       const hasActiveScrub = !!(swipe && swipe.scrubActive);
       if (hasActiveScrub) cancelActiveSwipe();
       if (letterRollState) finishLetterRoll();
-      const restoreFocusAtStart = titleCurrentHasFocus() || titleFocusRestore;
-      if (titleMotion) cancelTitleAnimation(prevCtx, true);
-      if (restoreFocusAtStart) titleFocusRestore = true;
+      if (wheelMotion) cancelWheelMotion();
       const level = resolveLevel(snap);
       const items = resolveItems(snap);
       const selectedIndex = resolveSelectedIndex(snap, items);
@@ -4069,6 +4106,9 @@
       }
       if (letterIntroState) finishLetterIntro();
 
+      resetWheelScrubVisuals();
+      const wheelBefore = captureWheelBeforeState();
+
       // Root/stage data contract.
       setData(root, "level", level);
       setData(root, "scene", selectedGame ? "game" : "hero");
@@ -4076,9 +4116,6 @@
       const titleForLength = level === "platform"
         ? platformName
         : (level === "letter" ? letterText : title);
-      const priorTitleHeight = titleViewport && prevCtx && titleContext(prevCtx)
-        ? measureHeight(titleViewport)
-        : 0;
       setData(stage, "titleLength", titleLengthFor(titleForLength));
 
       // Accent hue: deterministic for games, platform-derived elsewhere.
@@ -4112,14 +4149,14 @@
 
       // Managed elements.
       buildSentence(ctx);
-      buildRail(ctx);
+      buildWheel(ctx);
       buildMeta(ctx);
       buildHint(ctx);
       buildGlyph(ctx);
       if (actionsEl) setHidden(actionsEl, !selectedIsGame);
       buildMonitor(ctx, direction, handoff);
       updateScene(ctx, direction, handoff);
-      transitionTitle(prevCtx, ctx, snap, handoff, priorTitleHeight);
+      transitionWheel(prevCtx, ctx, snap, handoff, wheelBefore);
       preloadNeighborArt(ctx);
 
       if (prevCtx
@@ -4137,7 +4174,6 @@
       if (selectionChanged
           && direction !== 0
           && (snap.transition === "move" || snap.transition === "hop" || snap.transition === "lateral")) {
-        animateDrift(railEl, direction, MOTION.driftDelayMs);
         animateDrift(metaEl, direction, MOTION.driftDelayMs);
       }
 
@@ -4156,13 +4192,7 @@
         swipe = null;
         releasePointerCapture(state);
       }
-      if (titleMotion) {
-        const motion = titleMotion;
-        titleMotion = null;
-        try { motion.cancel(); } catch (error) { /* ignore */ }
-        resetTitleViewportVisuals();
-        if (renderedCtx && titleContext(renderedCtx) && titleSlots) populateTitleRest(renderedCtx);
-      }
+      cancelWheelMotion();
       if (sceneReleaseMotion) cancelSceneReleaseMotion(true);
       if (monitorReleaseMotion) cancelMonitorReleaseMotion(true);
       if (sceneMotion) cancelSceneMotion(true);
@@ -4171,7 +4201,7 @@
       else clearSceneLayerMotion();
       if (monitorPreviewState) resetMonitorPreview();
       else if (monitorFrontEl && monitorFrontShown) clearMonitorLayerOnly(monitorFrontEl);
-      resetTitleViewportVisuals();
+      resetWheelVisuals();
       clearAllMotion();
       clearSceneLayerMotion();
       if (monitorPreviewState || !monitorCleanup) {
@@ -4189,7 +4219,7 @@
       pendingScrubCommit = null;
       scrubPreview = null;
       scrubApplying = false;
-      titleFocusRestore = false;
+      cancelWheelMotion();
       cancelSceneReleaseMotion(false);
       cancelMonitorReleaseMotion(false);
       sceneToken += 1;
@@ -4203,10 +4233,7 @@
       clearMonitorPreviewListeners();
       monitorPreviewState = null;
       clearAllMotion();
-      if (titleSlots) {
-        for (const slot of [titleSlots.prev, titleSlots.current, titleSlots.next]) clearElement(slot);
-      }
-      resetTitleViewportVisuals();
+      resetWheelVisuals();
       clearSceneLayerMotion();
       clearMonitorLayerStyles();
       clearSuppressClickTimer();
@@ -4238,7 +4265,8 @@
       // Ignore attribute setup errors.
     }
 
-    if (railEl) setAttributeSafe(railEl, "data-swipe-surface", "true");
+    if (wheelEl) setAttributeSafe(wheelEl, "data-swipe-surface", "true");
+    wireWheelNeighbors();
     registerStageListener("wheel", handleWheel, { passive: false });
     registerStageListener("pointerdown", handlePointerDown, { passive: true });
     registerStageListener("pointermove", handlePointerMove, { passive: false });
@@ -4276,7 +4304,6 @@
     platformHue,
     gameMeta,
     neighborItems,
-    railWindowItems,
     gameBackgroundUrl,
     gameShotUrl,
     initialsFor,
