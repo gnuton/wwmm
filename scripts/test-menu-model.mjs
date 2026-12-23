@@ -757,4 +757,145 @@ assert.equal(allManyTotal.truncated, false);
   assert.deepEqual(favModel.getFavoriteKeys(), []);
 }
 
+// 14. Catalog index placeholders for lazy-loaded platforms.
+const mameOnlyEntries = entries.filter((entry) => entry.platform === "mame" || entry.platform === "arcade");
+const catalogManifest = {
+  schemaVersion: 3,
+  platforms: [
+    { id: "mame", order: 20, count: 2, file: "catalog/mame.json" },
+    { id: "nes", order: 40, count: 5, file: "catalog/nes.json" },
+  ],
+};
+const placeholderModel = buildMenu({
+  entries: mameOnlyEntries,
+  registry,
+  catalogIndex: catalogManifest,
+});
+const placeholderRoot = placeholderModel.getRoot();
+assert.deepEqual(placeholderRoot.items.map((item) => item.key), ["mame", "nes"]);
+assert.equal(placeholderRoot.gameCount, 6, "root gameCount counts loaded records only");
+assert.equal(placeholderRoot.items[0].gameCount, 6, "loaded platform ignores manifest count");
+assert.equal(placeholderRoot.items[0].meta, "6 games");
+assert.equal(placeholderRoot.items[0].targetPath, "/mame");
+assert.deepEqual(placeholderRoot.items[0], root.items.find((item) => item.key === "mame"));
+assert.deepEqual(placeholderRoot.items[1], {
+  kind: "category",
+  key: "nes",
+  label: "Nintendo Entertainment System",
+  meta: "5 games",
+  gameCount: 5,
+  targetPath: "/nes",
+  platformId: "nes",
+  platformLabel: "Nintendo Entertainment System",
+});
+const placeholderNesWheel = placeholderModel.getWheel("/nes");
+assert.deepEqual(placeholderNesWheel, {
+  path: "/nes",
+  level: "letter",
+  eyebrow: "Nintendo Entertainment System",
+  title: "Choose a letter",
+  items: [],
+  platformId: "nes",
+  platformLabel: "Nintendo Entertainment System",
+  gameCount: 5,
+});
+assert.equal(placeholderModel.getWheel("/nes/C"), null);
+assert.equal(placeholderModel.getGameLocation("nes:contra"), null);
+assert.equal(placeholderModel.getGameLocation("nes:zelda"), null);
+assert.equal(placeholderModel.getGameLocation("mame:contra").wheelPath, "/mame/C");
+assert.equal(placeholderModel.getWheel("/mame").gameCount, 6);
+assert.deepEqual(placeholderModel.getWheel("/mame").items.map((item) => item.key), ["#", "B", "C", "E"]);
+assert.deepEqual(placeholderModel.getWheel("/mame/C").items.map((item) => item.gameKey), ["mame:contra"]);
+const placeholderContra = placeholderModel.searchWithTotal("contra");
+assert.equal(placeholderContra.total, 1);
+assert.deepEqual(placeholderContra.items.map((item) => item.gameKey), ["mame:contra"]);
+assert.deepEqual(placeholderModel.search("zelda"), []);
+assert.deepEqual(placeholderModel.search("Nintendo Entertainment System"), []);
+
+// 15. Catalog index accepts a bare platforms array and preserves registry order.
+const arrayManifestModel = buildMenu({
+  entries: mameOnlyEntries,
+  registry,
+  catalogIndex: [
+    null,
+    { count: 9 },
+    { id: "nes", count: 5, file: "catalog/nes.json" },
+    { id: "mame", count: 2, file: "catalog/mame.json" },
+  ],
+});
+assert.deepEqual(arrayManifestModel.getRoot().items.map((item) => item.key), ["mame", "nes"]);
+assert.equal(arrayManifestModel.getRoot().items[0].gameCount, 6);
+assert.deepEqual(arrayManifestModel.getRoot().items[1], placeholderRoot.items[1]);
+assert.deepEqual(arrayManifestModel.getWheel("/nes"), placeholderNesWheel);
+
+// 16. Unknown platforms and non-positive manifest counts are skipped.
+const filteredManifestModel = buildMenu({
+  entries: mameOnlyEntries,
+  registry,
+  catalogIndex: {
+    schemaVersion: 3,
+    platforms: [
+      { id: "unknown", order: 1, count: 9, file: "catalog/unknown.json" },
+      { id: "gb", order: 30, count: 0, file: "catalog/gb.json" },
+      { id: "sega", order: 10, count: -4, file: "catalog/sega.json" },
+      { id: "nes", order: 40, count: 5, file: "catalog/nes.json" },
+      { id: "atari", order: 50, count: 3, file: "catalog/atari.json" },
+      { id: "mame", order: 20, count: 2, file: "catalog/mame.json" },
+    ],
+  },
+});
+assert.deepEqual(filteredManifestModel.getRoot().items.map((item) => item.key), ["mame", "nes", "atari"]);
+assert.equal(filteredManifestModel.getRoot().gameCount, 6);
+assert.equal(filteredManifestModel.getWheel("/unknown"), null);
+assert.equal(filteredManifestModel.getWheel("/gb"), null);
+assert.equal(filteredManifestModel.getWheel("/sega"), null);
+assert.equal(filteredManifestModel.getRoot().items[0].gameCount, 6);
+assert.equal(filteredManifestModel.getRoot().items[1].gameCount, 5);
+assert.equal(filteredManifestModel.getWheel("/atari").gameCount, 3);
+assert.deepEqual(filteredManifestModel.getWheel("/atari").items, []);
+
+// 17. Loaded entries replace placeholders without duplication or manifest counts.
+const mameAndNesEntries = entries.filter((entry) => (
+  entry.platform === "mame"
+  || entry.platform === "arcade"
+  || entry.platform === "nes"
+  || entry.platform === "famicom"
+));
+const loadedManifestModel = buildMenu({
+  entries: mameAndNesEntries,
+  registry,
+  catalogIndex: {
+    schemaVersion: 3,
+    platforms: [
+      { id: "mame", order: 20, count: 2, file: "catalog/mame.json" },
+      { id: "nes", order: 40, count: 5, file: "catalog/nes.json" },
+      { id: "atari", order: 50, count: 3, file: "catalog/atari.json" },
+    ],
+  },
+});
+assert.deepEqual(loadedManifestModel.getRoot().items.map((item) => item.key), ["mame", "nes", "atari"]);
+assert.equal(loadedManifestModel.getRoot().items.filter((item) => item.key === "nes").length, 1);
+assert.equal(loadedManifestModel.getRoot().gameCount, 10);
+assert.equal(loadedManifestModel.getRoot().items[0].gameCount, 6);
+assert.equal(loadedManifestModel.getRoot().items[1].gameCount, 4);
+assert.equal(loadedManifestModel.getRoot().items[1].meta, "4 games");
+const loadedNesWheel = loadedManifestModel.getWheel("/nes");
+assert.equal(loadedNesWheel.gameCount, 4);
+assert.deepEqual(loadedNesWheel.items.map((item) => item.key), ["C", "M", "T"]);
+assert.deepEqual(loadedNesWheel.items.map((item) => item.gameCount), [1, 2, 1]);
+assert.deepEqual(loadedManifestModel.getWheel("/nes/C").items.map((item) => item.gameKey), ["nes:contra"]);
+assert.equal(loadedManifestModel.getGameLocation("nes:contra").wheelPath, "/nes/C");
+assert.equal(loadedManifestModel.getGameLocation("nes:zelda").wheelPath, "/nes/T");
+assert.equal(loadedManifestModel.getWheel("/atari").gameCount, 3);
+assert.deepEqual(loadedManifestModel.getWheel("/atari").items, []);
+
+// 18. Absent or empty catalogIndex keeps previous behavior without placeholders.
+const noManifestModel = buildMenu({ entries: mameOnlyEntries, registry });
+assert.deepEqual(noManifestModel.getRoot().items.map((item) => item.key), ["mame"]);
+assert.equal(noManifestModel.getRoot().gameCount, 6);
+assert.equal(noManifestModel.getWheel("/nes"), null);
+const emptyManifestModel = buildMenu({ entries: mameOnlyEntries, registry, catalogIndex: {} });
+assert.deepEqual(emptyManifestModel.getRoot(), noManifestModel.getRoot());
+assert.equal(emptyManifestModel.getWheel("/nes"), null);
+
 console.log("menu-model tests passed");

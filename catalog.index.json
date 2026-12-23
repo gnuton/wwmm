@@ -1,0 +1,588 @@
+{
+  "schemaVersion": 3,
+  "generatedAt": "2026-12-23T01:29:44.776Z",
+  "legalNotice": "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
+  "defaultPlatform": "mame",
+  "platforms": [
+    {
+      "id": "mame",
+      "order": 10,
+      "count": 1646,
+      "file": "catalog.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 19
+        },
+        {
+          "bucket": "A",
+          "count": 78
+        },
+        {
+          "bucket": "B",
+          "count": 122
+        },
+        {
+          "bucket": "C",
+          "count": 101
+        },
+        {
+          "bucket": "D",
+          "count": 110
+        },
+        {
+          "bucket": "E",
+          "count": 29
+        },
+        {
+          "bucket": "F",
+          "count": 55
+        },
+        {
+          "bucket": "G",
+          "count": 94
+        },
+        {
+          "bucket": "H",
+          "count": 46
+        },
+        {
+          "bucket": "I",
+          "count": 15
+        },
+        {
+          "bucket": "J",
+          "count": 30
+        },
+        {
+          "bucket": "K",
+          "count": 55
+        },
+        {
+          "bucket": "L",
+          "count": 45
+        },
+        {
+          "bucket": "M",
+          "count": 134
+        },
+        {
+          "bucket": "N",
+          "count": 30
+        },
+        {
+          "bucket": "O",
+          "count": 21
+        },
+        {
+          "bucket": "P",
+          "count": 104
+        },
+        {
+          "bucket": "Q",
+          "count": 8
+        },
+        {
+          "bucket": "R",
+          "count": 78
+        },
+        {
+          "bucket": "S",
+          "count": 230
+        },
+        {
+          "bucket": "T",
+          "count": 147
+        },
+        {
+          "bucket": "U",
+          "count": 16
+        },
+        {
+          "bucket": "V",
+          "count": 23
+        },
+        {
+          "bucket": "W",
+          "count": 34
+        },
+        {
+          "bucket": "X",
+          "count": 9
+        },
+        {
+          "bucket": "Y",
+          "count": 2
+        },
+        {
+          "bucket": "Z",
+          "count": 11
+        }
+      ]
+    },
+    {
+      "id": "nes",
+      "order": 20,
+      "count": 2462,
+      "file": "catalogs/nes.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 19
+        },
+        {
+          "bucket": "A",
+          "count": 107
+        },
+        {
+          "bucket": "B",
+          "count": 146
+        },
+        {
+          "bucket": "C",
+          "count": 127
+        },
+        {
+          "bucket": "D",
+          "count": 180
+        },
+        {
+          "bucket": "E",
+          "count": 27
+        },
+        {
+          "bucket": "F",
+          "count": 121
+        },
+        {
+          "bucket": "G",
+          "count": 118
+        },
+        {
+          "bucket": "H",
+          "count": 76
+        },
+        {
+          "bucket": "I",
+          "count": 52
+        },
+        {
+          "bucket": "J",
+          "count": 49
+        },
+        {
+          "bucket": "K",
+          "count": 99
+        },
+        {
+          "bucket": "L",
+          "count": 47
+        },
+        {
+          "bucket": "M",
+          "count": 221
+        },
+        {
+          "bucket": "N",
+          "count": 95
+        },
+        {
+          "bucket": "O",
+          "count": 20
+        },
+        {
+          "bucket": "P",
+          "count": 114
+        },
+        {
+          "bucket": "Q",
+          "count": 5
+        },
+        {
+          "bucket": "R",
+          "count": 109
+        },
+        {
+          "bucket": "S",
+          "count": 285
+        },
+        {
+          "bucket": "T",
+          "count": 279
+        },
+        {
+          "bucket": "U",
+          "count": 27
+        },
+        {
+          "bucket": "V",
+          "count": 12
+        },
+        {
+          "bucket": "W",
+          "count": 77
+        },
+        {
+          "bucket": "X",
+          "count": 6
+        },
+        {
+          "bucket": "Y",
+          "count": 22
+        },
+        {
+          "bucket": "Z",
+          "count": 22
+        }
+      ]
+    },
+    {
+      "id": "snes",
+      "order": 30,
+      "count": 3487,
+      "file": "catalogs/snes.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 10
+        },
+        {
+          "bucket": "A",
+          "count": 141
+        },
+        {
+          "bucket": "B",
+          "count": 170
+        },
+        {
+          "bucket": "C",
+          "count": 121
+        },
+        {
+          "bucket": "D",
+          "count": 179
+        },
+        {
+          "bucket": "E",
+          "count": 54
+        },
+        {
+          "bucket": "F",
+          "count": 164
+        },
+        {
+          "bucket": "G",
+          "count": 116
+        },
+        {
+          "bucket": "H",
+          "count": 127
+        },
+        {
+          "bucket": "I",
+          "count": 45
+        },
+        {
+          "bucket": "J",
+          "count": 129
+        },
+        {
+          "bucket": "K",
+          "count": 129
+        },
+        {
+          "bucket": "L",
+          "count": 87
+        },
+        {
+          "bucket": "M",
+          "count": 228
+        },
+        {
+          "bucket": "N",
+          "count": 128
+        },
+        {
+          "bucket": "O",
+          "count": 40
+        },
+        {
+          "bucket": "P",
+          "count": 210
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 133
+        },
+        {
+          "bucket": "S",
+          "count": 745
+        },
+        {
+          "bucket": "T",
+          "count": 258
+        },
+        {
+          "bucket": "U",
+          "count": 52
+        },
+        {
+          "bucket": "V",
+          "count": 21
+        },
+        {
+          "bucket": "W",
+          "count": 118
+        },
+        {
+          "bucket": "X",
+          "count": 14
+        },
+        {
+          "bucket": "Y",
+          "count": 42
+        },
+        {
+          "bucket": "Z",
+          "count": 23
+        }
+      ]
+    },
+    {
+      "id": "sega-md",
+      "order": 40,
+      "count": 1498,
+      "file": "catalogs/sega-md.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 8
+        },
+        {
+          "bucket": "A",
+          "count": 77
+        },
+        {
+          "bucket": "B",
+          "count": 87
+        },
+        {
+          "bucket": "C",
+          "count": 98
+        },
+        {
+          "bucket": "D",
+          "count": 70
+        },
+        {
+          "bucket": "E",
+          "count": 40
+        },
+        {
+          "bucket": "F",
+          "count": 60
+        },
+        {
+          "bucket": "G",
+          "count": 48
+        },
+        {
+          "bucket": "H",
+          "count": 26
+        },
+        {
+          "bucket": "I",
+          "count": 10
+        },
+        {
+          "bucket": "J",
+          "count": 47
+        },
+        {
+          "bucket": "K",
+          "count": 23
+        },
+        {
+          "bucket": "L",
+          "count": 39
+        },
+        {
+          "bucket": "M",
+          "count": 114
+        },
+        {
+          "bucket": "N",
+          "count": 57
+        },
+        {
+          "bucket": "O",
+          "count": 19
+        },
+        {
+          "bucket": "P",
+          "count": 100
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 64
+        },
+        {
+          "bucket": "S",
+          "count": 211
+        },
+        {
+          "bucket": "T",
+          "count": 170
+        },
+        {
+          "bucket": "U",
+          "count": 14
+        },
+        {
+          "bucket": "V",
+          "count": 21
+        },
+        {
+          "bucket": "W",
+          "count": 62
+        },
+        {
+          "bucket": "X",
+          "count": 7
+        },
+        {
+          "bucket": "Y",
+          "count": 8
+        },
+        {
+          "bucket": "Z",
+          "count": 15
+        }
+      ]
+    },
+    {
+      "id": "c64",
+      "order": 50,
+      "count": 6901,
+      "file": "catalogs/c64.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 75
+        },
+        {
+          "bucket": "A",
+          "count": 372
+        },
+        {
+          "bucket": "B",
+          "count": 481
+        },
+        {
+          "bucket": "C",
+          "count": 550
+        },
+        {
+          "bucket": "D",
+          "count": 424
+        },
+        {
+          "bucket": "E",
+          "count": 171
+        },
+        {
+          "bucket": "F",
+          "count": 296
+        },
+        {
+          "bucket": "G",
+          "count": 305
+        },
+        {
+          "bucket": "H",
+          "count": 243
+        },
+        {
+          "bucket": "I",
+          "count": 157
+        },
+        {
+          "bucket": "J",
+          "count": 119
+        },
+        {
+          "bucket": "K",
+          "count": 165
+        },
+        {
+          "bucket": "L",
+          "count": 204
+        },
+        {
+          "bucket": "M",
+          "count": 496
+        },
+        {
+          "bucket": "N",
+          "count": 125
+        },
+        {
+          "bucket": "O",
+          "count": 123
+        },
+        {
+          "bucket": "P",
+          "count": 477
+        },
+        {
+          "bucket": "Q",
+          "count": 68
+        },
+        {
+          "bucket": "R",
+          "count": 269
+        },
+        {
+          "bucket": "S",
+          "count": 852
+        },
+        {
+          "bucket": "T",
+          "count": 426
+        },
+        {
+          "bucket": "U",
+          "count": 57
+        },
+        {
+          "bucket": "V",
+          "count": 70
+        },
+        {
+          "bucket": "W",
+          "count": 259
+        },
+        {
+          "bucket": "X",
+          "count": 24
+        },
+        {
+          "bucket": "Y",
+          "count": 17
+        },
+        {
+          "bucket": "Z",
+          "count": 76
+        }
+      ]
+    }
+  ]
+}

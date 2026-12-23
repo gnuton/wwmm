@@ -1,12 +1,13 @@
 # Arcade Launcher (Web)
 
-A static single-page **MAME/arcade web launcher** built around EmulatorJS. The main screen is a full-bleed cinematic stage built around one live sentence: `Let's play MAME` → `Let's play MAME, S` → `Let's play MAME, S, Street Fighter II' Champion Edition`. Platforms, letters, and neighbouring games are bare typography rather than boxed lists. Selecting a game crossfades the background to its arcade artwork and shows an in-game monitor. Launching opens a no-scroll **Player setup** sheet for player count, per-player input methods (controller, keyboard, mouse/trackball, touchscreen), and keyboard layout before the emulator or ROM loads. A separate **Settings** page holds saved players & inputs, a keyboard layout reference, emulator options, controller testing, appearance toggles, install, and credits. Cross-platform search, remembered selections, and reload/return restoration are preserved.
+A static single-page **multi-platform web launcher** built around EmulatorJS, with a catalog covering Arcade/MAME plus NES, SNES, Sega Mega Drive/Genesis, and Commodore 64. Per-platform catalog chunks are lazy-loaded from a `catalog.index.json` manifest: only the default platform (MAME) loads at startup, selecting a platform or searching loads that platform's chunk on demand, and placeholder platforms are shown from the manifest while their chunks load. The main screen is a full-bleed cinematic stage built around one live sentence: `Let's play MAME` → `Let's play MAME, S` → `Let's play MAME, S, Street Fighter II' Champion Edition`. Platforms, letters, and neighbouring games are bare typography rather than boxed lists. Selecting a game crossfades the background to its arcade artwork and shows an in-game monitor. Launching opens a no-scroll **Player setup** sheet for player count, per-player input methods (controller, keyboard, mouse/trackball, touchscreen), and keyboard layout before the emulator or ROM loads. A separate **Settings** page holds saved players & inputs, a keyboard layout reference, emulator options, controller testing, appearance toggles, install, and credits. Cross-platform search, remembered selections, and reload/return restoration are preserved.
 
 ## Legal / data policy
 
 - **No ROMs are bundled in this repo.**
-- **`catalog.json` / `catalog.trace.json` are generated metadata** (no ROM binaries). They can be published in the repo by CI.
+- **`catalog.json`, `catalog.index.json`, `catalogs/*.json`, and `catalog.trace.json` are generated metadata** (no ROM binaries). They can be published in the repo by CI.
 - The allowlist/catalog can point to a remote ROM URL (e.g. the same web source used by the original SF2 page) for personal convenience, or you can load a local ROM file you own.
+- Non-MAME platform entries are metadata only, expanded from committed filename lists: the Hugging Face dataset `luistiagos/roms` for NES, SNES, and Sega Mega Drive, and the TOSEC C64 collection (`Commodore_C64_TOSEC_2012_04_23`) on Internet Archive for Commodore 64. Commodore 64 entries use TOSEC public catalog filenames and archive URLs. Harvest/build scripts never download or bundle ROMs; remote `romUrl` values point at the source archive for user-directed loading.
 - For MAMEdev free ROMs, MAMEdev states they are for **non-commercial use** and **distribution is approved from MAMEdev only**.
 
 > You are responsible for complying with ROM/license laws in your jurisdiction and with each source's terms. Only use ROMs you are legally entitled to use.
@@ -19,8 +20,8 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `stage-view.js` - typographic sentence stage, text rails/neighbours, scene crossfades, monitor artwork, and pointer/wheel gestures
 - `player.js` - platform-aware EmulatorJS bootstrap/player lifecycle (core and ROM URL resolution, pre-game setup sheet launch, config-driven EJS defaults, loading and in-game reference card)
 - `input-setup.js` - pre-game/settings setup sheet UI (count → per-player methods → ready, keyboard/controller/trackball/touch icons, focus trap, keyboard/gamepad navigation, reduced-motion aware)
-- `catalog.js` - loads `platforms.json` and `catalog.json` (dev fallback to `sources.allowlist.json`), normalizes entries, registry lookup/filter
-- `platforms.json` - platform registry data (currently Arcade/MAME; extend for future platforms)
+- `catalog.js` - loads `platforms.json`, the `catalog.index.json` manifest, and per-platform catalog chunks lazily (legacy `catalog.json` / dev fallback to `sources.allowlist.json`), normalizes entries, registry lookup/filter
+- `platforms.json` - platform registry data for Arcade/MAME, NES, SNES, Sega Mega Drive/Genesis, and Commodore 64
 - `platform-registry.cjs` - validates platform definitions, aliases, allowed cores, ROM extensions, and local ROM directories
 - `menu-model.js` - builds Platform → Letter → Game menus and the cross-platform search index
 - `menu-store.js` - persists menu path/selection in `localStorage`
@@ -36,10 +37,16 @@ A static single-page **MAME/arcade web launcher** built around EmulatorJS. The m
 - `input-setup-core.cjs` - pre-game player count/input-method setup data, availability validation, persistence, legacy migration, and launch config builder (no DOM dependencies)
 - `scripts/test-input-setup-core.mjs`, `scripts/test-input-setup-ui.mjs` - Node tests for setup logic, reconciliation, persistence, view model/rendering, and static no-scroll/legacy-path guarantees
 - `sources.allowlist.json` - small, auditable legal allowlist/config used by build script
-- `scripts/build-catalog.mjs` - validates platforms/allowlist, optionally traces HF metadata, emits `catalog.json` + `catalog.trace.json`
-- `catalog.json` / `catalog.trace.json` - generated catalog metadata (publishable; no ROMs)
+- `sources/platform-sources.json` - committed source config for non-MAME platforms (Hugging Face filename lists and TOSEC TSV)
+- `sources/roms/` - committed metadata-only filename/TSV lists (`hf-nes.txt`, `hf-snes.txt`, `hf-megadrive.txt`, `tosec-c64.tsv`)
+- `scripts/lib/rom-sources.mjs` - pure helpers for HF/TOSEC list parsing, filename/year parsing, slugification, and letter buckets
+- `scripts/harvest-hf.mjs`, `scripts/harvest-tosec.mjs` - metadata-only harvest scripts that regenerate `sources/roms/*` lists (no ROM downloads)
+- `scripts/build-catalog.mjs` - validates platforms/allowlist/platform sources, optionally traces HF metadata, emits `catalog.json` (default platform), `catalogs/*.json` chunks, `catalog.index.json` manifest, and `catalog.trace.json`
+- `catalog.json`, `catalogs/*.json`, `catalog.index.json`, and `catalog.trace.json` - generated catalog metadata/chunks/manifest (publishable; no ROMs)
 - `data/game-controls.json`, `data/game-controls-overrides.json` - MAME control metadata and curated overrides
-- `scripts/test-*.mjs` - Node test suites for controls, device detection, touch controls, platform registry, catalog build/loader, menu model/store/controller/input, and the sentence stage view (run with `npm test`)
+- `scripts/test-*.mjs` - Node test suites for controls, device detection, touch controls, platform registry, ROM-source parsing, catalog build/loader/data integrity, menu model/store/controller/input, non-arcade player resolution, and the sentence stage view (run with `npm test`)
+- `scripts/test-rom-sources.mjs`, `scripts/test-catalog-data.mjs` - Node tests for harvest/parsing helpers and committed manifest/chunk/URL/letter data integrity (`test:rom-sources`, `test:catalog-data`)
+- `scripts/test-player-nonarcade.mjs` - Node tests for non-arcade EmulatorJS core/ROM URL resolution and player behavior (`test:player-nonarcade`)
 - `scripts/qa/browser-qa.mjs`, `scripts/qa/cdp.mjs` - optional headless-Chrome browser QA suite (desktop, phone touch, TV remote, Steam Deck, trackball setup, Controller test; run with `npm run test:browser`)
 - `.github/workflows/catalog.yml` - catalog rebuild Action (push triggers + manual dispatch)
 - `sw.js`, `manifest.webmanifest` - PWA/service-worker assets
@@ -51,11 +58,15 @@ Requires Node.js 18+ (for built-in `fetch`).
 ```bash
 npm run build:catalog
 # outputs:
-#   catalog.json
+#   catalog.json          # default platform (mame) chunk
+#   catalogs/*.json       # per-platform chunks (nes, snes, sega-md, c64)
+#   catalog.index.json    # manifest (schemaVersion 3)
 #   catalog.trace.json
 ```
 
-Optional remote source check:
+`catalog.json` contains the default platform (MAME) and is loaded at startup along with `catalog.index.json`; every other platform is written to a compact `catalogs/<platform>.json` chunk (schema version 2) listed by the manifest with its `count`, `file`, and `letters` bucket counts. Manifest `count` values drive platform placeholders/counts before a chunk loads; `letters` data is present for indexing/future use. Source lists in `sources/roms/` are committed so catalog builds are offline and reproducible.
+
+Optional remote source check (HEAD-checks each unique `sourceUrl` once; 404/410 drop an entry, while 429/5xx/network errors keep it):
 
 ```bash
 npm run build:catalog:check
@@ -67,23 +78,44 @@ Optional HF metadata trace (discovery only, not auto-published):
 node scripts/build-catalog.mjs --out catalog.json --trace catalog.trace.json --scan-hf
 ```
 
+Other CLI flags: `--platforms <path>`, `--allowlist <path>`, `--platform-sources <path>` (default `sources/platform-sources.json`), `--catalog-index <path>` (default `catalog.index.json`), `--catalogs-dir <dir>` (default `catalogs`), `--out <path>`, and `--trace <path>`.
+
+### Source lists and harvesting
+
+Committed platform source lists are metadata-only filename catalogs; build-time expansion reads them without network access. Regenerate them with the metadata-only harvest scripts:
+
+```bash
+node scripts/harvest-hf.mjs --dataset luistiagos/roms --dir nes --extensions .nes --out sources/roms/hf-nes.txt
+node scripts/harvest-hf.mjs --dataset luistiagos/roms --dir snes --extensions .sfc,.smc,.zip --out sources/roms/hf-snes.txt
+node scripts/harvest-hf.mjs --dataset luistiagos/roms --dir megadrive --extensions .md,.gen,.bin,.zip --out sources/roms/hf-megadrive.txt
+# Optional captured listing: fetch the archive.org zip view with ?limit=10 first
+# (without ?limit=10 archive.org returns only 323 rows), then pass it with --html:
+# https://archive.org/download/Commodore_C64_TOSEC_2012_04_23/Commodore_C64_TOSEC_2012_04_23.zip/?limit=10
+node scripts/harvest-tosec.mjs --html <listing.html> --out sources/roms/tosec-c64.tsv
+# or let the script fetch the ?limit=10 archive.org listing directly (omit --html):
+node scripts/harvest-tosec.mjs --out sources/roms/tosec-c64.tsv
+```
+
+For `--html <listing.html>`, capture the listing from the archive.org zip-view URL with `?limit=10` (without that query parameter archive.org returns only 323 rows); `--html` reads that saved file. Omitting `--html` lets the script fetch the same `?limit=10` URL directly.
+
 The build script:
 
 1. Reads `platforms.json` (override with `--platforms <path>`) and validates it through `platform-registry.cjs`. Invalid or unreadable platform registries fail the build.
-2. Reads `sources.allowlist.json`.
+2. Reads `sources.allowlist.json` (override with `--allowlist <path>`) and expands `sources/platform-sources.json` (override with `--platform-sources <path>`): Hugging Face filename lists and TOSEC TSV rows become per-platform entries with stable collision-safe IDs. Malformed source configs/lines are skipped with trace errors.
 3. Resolves each entry's platform (canonical ID + aliases) and core (`raw.core` or the platform default), and validates ROM extensions against the platform's `romExtensions`. Entries with an unknown platform, disallowed core, or bad extension are skipped with trace errors.
 4. Validates schema and legal/status fields.
-5. Emits only **verified legal** entries to `catalog.json` (schema version 2), deduplicated by `gameKey` (`<platform>:<id>`).
-6. Optionally scans Hugging Face dataset metadata (`--scan-hf`) and records discovered candidates in trace only.
-7. Writes a trace report (counts, skipped reasons, remote checks, source paths, scan summary).
+5. Emits only **verified legal** entries to `catalog.json` (default platform, schema version 2), `catalogs/<platform>.json` chunks (schema version 2), and `catalog.index.json` manifest (schemaVersion 3), deduplicated by `gameKey` (`<platform>:<id>`).
+6. With `--check-remote`, HEAD-checks each unique `sourceUrl` once (URL-level dedupe) on a best-effort basis: only 404/410 drop entries; 429/5xx/network errors are recorded and kept.
+7. Optionally scans Hugging Face dataset metadata (`--scan-hf`) and records discovered candidates in trace only.
+8. Writes a trace report (counts, skipped reasons, remote checks, source paths, per-platform counts, output file map, scan summary).
 
 ## GitHub Action
 
 Workflow: `.github/workflows/catalog.yml` ("Scan & update catalog").
 
-- Runs automatically on pushes touching `sources.allowlist.json`, `scripts/build-catalog.mjs`, `platforms.json`, `platform-registry.cjs`, or the workflow file (automatic rebuilds skip remote HEAD checks to avoid rate limits).
+- Runs automatically on pushes touching `sources.allowlist.json`, `sources/platform-sources.json`, `sources/roms/**`, `platforms.json`, `platform-registry.cjs`, `scripts/build-catalog.mjs`, `scripts/lib/**`, `scripts/harvest-*.mjs`, or the workflow file (automatic rebuilds skip remote HEAD checks to avoid rate limits).
 - Can also be triggered manually from GitHub Actions (`workflow_dispatch`) with inputs `check_remote` and `scan_hf`.
-- Builds catalog, uploads artifact, and commits `catalog.json`/`catalog.trace.json` back to the repo if changed.
+- Builds the default catalog, per-platform chunks, and manifest; uploads artifact files `catalog.json`, `catalog.trace.json`, `catalog.index.json`, and `catalogs/*.json`; and commits updated `catalog.json`/`catalog.trace.json` plus `catalog.index.json`/`catalogs/` back to the repo if changed.
 
 ## Run locally
 
@@ -94,7 +126,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000/
 ```
 
-For dev convenience, if `catalog.json` is missing, the app falls back to `sources.allowlist.json`.
+For dev convenience, the app prefers `catalog.index.json` + chunks, then falls back to legacy `catalog.json`, and finally to `sources.allowlist.json` if catalog files are missing.
 
 ## Using the app
 
@@ -127,7 +159,7 @@ Launcher controls (mouse, touch, keyboard, and gamepad):
 
 ### Search
 
-Typing in the search box searches across all platforms (title, developer/manufacturer, year, ID/gameKey, tags, and platform names), ranked by title match. Search returns up to the first 250 ranked matches; when more match, the UI reports `N of total results` (for example `250 of 1646 results`) in the result count and live announcement. Use Up/Down (or gamepad) to move through results and Enter/A to launch the selected game.
+Typing in the search box searches across all platforms (title, developer/manufacturer, year, ID/gameKey, tags, and platform names), ranked by title match. Search returns up to the first 250 ranked matches; when more match, the UI reports `N of total results` (for example `250 of 15994 results`) in the result count and live announcement. Use Up/Down (or gamepad) to move through results and Enter/A to launch the selected game.
 
 - **Esc** (or gamepad B) clears the query and returns focus to the stage, restoring the prior menu and its selection. The next Esc backs out of the restored menu.
 - Launching from search — Enter/A, or **Play** / **Pick ROM file…** — also clears the search and navigates the menu to that game's real Platform → Letter → Game path, so returning to the library restores that path rather than the search view.
@@ -146,7 +178,7 @@ Select a game and press **Favorite** next to **Play** to keep its ROM locally in
 
 1. If the selected entry is a **Favorite** with a saved ROM, **Play** loads the local IndexedDB copy first.
 2. If the selected entry has a configured remote `romUrl` (most current MAME entries), **Play** tries that web source next. There is no automatic local-directory probe in that case; if the remote load fails, use **Pick ROM file…**.
-3. If the entry has no remote URL (local-only entries), the app probes the platform's `localDirs` in order using `HEAD` (falling back to a ranged `GET` if the server rejects `HEAD`). For MAME that is `./roms/<romFileName>` then `./roms/mame/<romFileName>`; future platforms probe whatever `localDirs` lists, e.g. `./roms/nes/<romFileName>` for `localDirs: ["roms/nes"]`.
+3. If the entry has no remote URL (local-only entries), the app probes the platform's `localDirs` in order using `HEAD` (falling back to a ranged `GET` if the server rejects `HEAD`). For MAME that is `./roms/<romFileName>` then `./roms/mame/<romFileName>`; non-MAME platforms probe whatever `localDirs` lists, e.g. `./roms/nes/<romFileName>` for `localDirs: ["roms/nes"]`.
 4. **Pick ROM file…** always lets you supply a local ROM file for the selected game (the file picker's `accept` filter comes from the platform's `romExtensions`).
 5. Missing optional local ROMs produce 404/`HEAD` probe messages in the browser console; that noise is expected.
 
@@ -158,7 +190,7 @@ roms/
   mame/
     mvsc2.zip      # MAME: ./roms/mame/<file>
   nes/
-    contra.nes     # future platform example (configure localDirs in platforms.json)
+    contra.nes     # non-arcade example: ./roms/nes/<file> (configured in platforms.json)
 ```
 
 ## Players & inputs
@@ -172,7 +204,7 @@ The **Players & inputs** panel at the top of Settings → Controls shows the sav
 - **Test Pad** stays in Settings as an inline live readout.
 - In-game EmulatorJS remaps are stored per game and override the saved defaults for that game. **Reset in-game remaps** in Controller test restores the saved setup defaults. Per-game remaps load after defaults, so an existing remap still wins.
 - Old single-preset keys (`wwwmame.controlPreset`) and the `wwwmame.mouseTrackball.v1` Auto/On/Off preference are no longer used for launching; if present they are read once via `input-setup-core.cjs` only to seed the keyboard layout for first-time setup. Saving a setup writes only `wwwmame.inputSetup.v1`.
-- These saved defaults and the MAME how-to-play metadata below are arcade/MAME-oriented. Launcher navigation controls are listed in **Using the app** above. Future non-arcade platforms resolve and launch through their configured EmulatorJS core and ROMs, but platform-specific in-game controller UX and control metadata are a separate follow-up.
+- These saved defaults and the MAME how-to-play metadata below are arcade/MAME-oriented. Launcher navigation controls are listed in **Using the app** above. Non-arcade platforms (NES, SNES, Sega Mega Drive/Genesis, Commodore 64) resolve and launch through their configured EmulatorJS core and ROMs, but platform-specific in-game controller UX and control metadata are a separate follow-up.
 
 ## Devices, controllers & touch
 
@@ -244,11 +276,46 @@ npm run build:controls -- --mame-xml mame.xml --out data/game-controls.json
 npm run build:controls -- --fetch-adb --out data/game-controls.json
 ```
 
-Do not commit bulk ADB-derived data without redistribution permission. The committed file contains factual MAME control metadata and curated overrides, not ROMs. Future non-arcade platforms do not have equivalent per-platform control metadata yet.
+Do not commit bulk ADB-derived data without redistribution permission. The committed file contains factual MAME control metadata and curated overrides, not ROMs. Non-arcade platforms do not have equivalent per-platform control metadata yet.
 
 ## Catalog format
 
-`catalog.json` (generated):
+`catalog.index.json` (generated manifest, schemaVersion 3):
+
+```json
+{
+  "schemaVersion": 3,
+  "generatedAt": "...",
+  "legalNotice": "...",
+  "defaultPlatform": "mame",
+  "platforms": [
+    {
+      "id": "mame",
+      "order": 10,
+      "count": 1646,
+      "file": "catalog.json",
+      "letters": [
+        { "bucket": "#", "count": 19 },
+        { "bucket": "A", "count": 78 }
+      ]
+    },
+    {
+      "id": "nes",
+      "order": 20,
+      "count": 2462,
+      "file": "catalogs/nes.json",
+      "letters": [
+        { "bucket": "#", "count": 19 },
+        { "bucket": "A", "count": 107 }
+      ]
+    }
+  ]
+}
+```
+
+- `catalog.json` (generated) holds the default platform chunk (`mame` on this branch). Per-platform `catalogs/<platform>.json` chunks are compact JSON with the same schema version 2 shape and an `entries` array for that platform. `letters` in the manifest lists `#` first then A–Z, omits zero-count buckets, and sums to `count`. Manifest `count` values are used for platform placeholders/counts before a platform chunk has loaded; `letters` data is present in the manifest for future/indexing use but is not consumed by the current menu model.
+
+`catalog.json` chunk example (per-platform chunks share this shape):
 
 ```json
 {
@@ -257,27 +324,34 @@ Do not commit bulk ADB-derived data without redistribution permission. The commi
   "legalNotice": "...",
   "entries": [
     {
-      "id": "gridlee",
-      "gameKey": "mame:gridlee",
+      "id": "contra",
+      "gameKey": "mame:contra",
       "platform": "mame",
-      "title": "Gridlee",
+      "title": "Contra",
       "system": "mame",
       "core": "arcade",
-      "year": 1983,
-      "manufacturer": "Videa",
-      "license": "...",
-      "sourceUrl": "https://www.mamedev.org/roms/gridlee/",
-      "romFileName": "gridlee.zip",
-      "playable": "local",
-      "status": "verified"
+      "year": 1987,
+      "manufacturer": "Konami",
+      "description": "Arcade ROM (konami). Loads from the configured web ROM source, or from a local ROM file.",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/arcade/blob/main/konami/contra.zip",
+      "romUrl": "https://huggingface.co/datasets/luistiagos/arcade/resolve/main/konami/contra.zip",
+      "romFileName": "contra.zip",
+      "playable": "remote",
+      "status": "verified",
+      "tags": ["konami"],
+      "image": "https://adb.arcadeitalia.net/media/mame/machines/contra/ingame",
+      "imageTitle": "https://adb.arcadeitalia.net/media/mame/machines/contra/title",
+      "genre": "Platform / Shooter Scrolling",
+      "players": "2"
     }
   ]
 }
 ```
 
-- Entries have a canonical `platform` and stable composite `gameKey` (`<platform>:<id>`); the same bare `id` may appear on multiple platforms (for example `mame:contra` and `nes:contra`). `system` mirrors `platform` for legacy consumers, and `core` is the resolved EmulatorJS core for that platform.
-- The loader (`catalog.js`) also accepts legacy schemaVersion 1 catalogs and the dev fallback `sources.allowlist.json` array; missing platform information defaults to `mame`/`arcade` through the registry, and platform aliases resolve to their canonical ID. Unknown platforms or disallowed cores are dropped with a console warning.
-- `platforms.json` defines platforms and is loaded/validated by `platform-registry.cjs`:
+- Entries have a canonical `platform` and stable composite `gameKey` (`<platform>:<id>`); the same bare `id` may appear on multiple platforms (for example `mame:contra` and `c64:contra`). `system` mirrors `platform` for legacy consumers, and `core` is the resolved EmulatorJS core for that platform.
+- The loader (`catalog.js`) loads `catalog.index.json` and the default platform chunk at startup, then lazy-loads a platform chunk with `Catalog.loadPlatform(id)` when that platform is selected (and `Catalog.loadAll()` when searching across platforms). It exposes `Catalog.getManifest()`, `Catalog.isPlatformLoaded(id)`, and `Catalog.needsPlatformLoad(id)` for menu placeholders and counts. If the manifest is unavailable it falls back to legacy schemaVersion 1/2 `catalog.json` and the dev fallback `sources.allowlist.json` array; missing platform information defaults to `mame`/`arcade` through the registry, and platform aliases resolve to their canonical ID. Unknown platforms or disallowed cores are dropped with a console warning.
+- `platforms.json` defines platforms and is loaded/validated by `platform-registry.cjs`. It currently defines `mame`, `nes`, `snes`, `sega-md`, and `c64`; the abbreviated MAME entry below shows the registry shape:
 
 ```json
 {
@@ -311,20 +385,23 @@ Platform fields:
 
 ## Adding a platform
 
-1. Add a verified platform definition to `platforms.json`: slug `id`, `label`/`shortLabel`, `order`, `aliases`, `allowedCores`/`defaultCore` (EmulatorJS cores), `romExtensions`, and ordered `localDirs`. Unverified or empty platforms do not appear on the stage until catalog entries exist; only add entries whose core/ROM behavior you can verify.
-2. Add `sources.allowlist.json` entries with `platform` (or legacy `system`) and `core`; keep the legal/status fields intact. IDs must be unique per platform, and `romFileName` extensions must match the platform's `romExtensions`.
-3. Run `npm run build:catalog` and `npm test`. The builder validates the registry, platform, core, extensions, and duplicate `gameKey`; the tests cover catalog/registry/menu behavior.
-4. Supply legally obtained local ROMs under the configured `localDirs` (e.g. `roms/nes/`) or configure an approved remote `romUrl`.
-5. No menu/navigation code changes are needed: platforms, letters, games, search, paths, persistence, ROM lookup, and core resolution are all driven by registry + catalog data. Test fixtures in `scripts/test-catalog-build.mjs`, `scripts/test-menu-model.mjs`, `scripts/test-menu-controller.mjs`, and `scripts/test-platform-registry.mjs` prove this with MAME/NES/Game Boy/Sega fixtures. If extra grouping levels (e.g. family → system), new data schemes, or platform-specific controls/BIOS are needed, that is separate work.
+1. Add a verified platform definition to `platforms.json`: slug `id`, `label`/`shortLabel`, `order`, `aliases`, `allowedCores`/`defaultCore` (EmulatorJS cores), `romExtensions`, and ordered `localDirs`. Registry entries already exist for `mame`, `nes`, `snes`, `sega-md`, and `c64`; unverified or empty platforms do not appear on the stage until catalog entries exist, and only add entries whose core/ROM behavior you can verify.
+2. Add catalog source data:
+   - Either add `sources.allowlist.json` entries with `platform` (or legacy `system`) and `core`, keeping the legal/status fields intact, or
+   - add a platform config entry to `sources/platform-sources.json` with required `platform` (canonical platform ID), `type` (`huggingface` or `tosec`), `listFile`, `urlBase`, `sourceUrl`, `license`, and `tags`, plus optional harvest metadata such as `dataset`, `dir`, and `extensions`; commit the metadata-only list under `sources/roms/` generated by `scripts/harvest-hf.mjs` or `scripts/harvest-tosec.mjs`.
+   IDs must be unique per platform, and `romFileName` extensions must match the platform's `romExtensions`.
+3. Run `npm run build:catalog` and `npm test` (includes `test:rom-sources`, `test:catalog-data`, and `test:player-nonarcade`). The builder validates the registry, platform, core, extensions, and duplicate `gameKey`, and emits the default chunk, per-platform chunks, manifest, and trace; tests cover catalog/registry/menu/data-integrity behavior.
+4. Supply legally obtained local ROMs under the configured `localDirs` (e.g. `roms/nes/`) or configure an approved remote `romUrl`; source lists never bundle ROMs.
+5. No menu/navigation code changes are needed: platforms, letters, games, search, paths, persistence, ROM lookup, and core resolution are all driven by registry + catalog data. Test fixtures in `scripts/test-catalog-build.mjs`, `scripts/test-menu-model.mjs`, `scripts/test-menu-controller.mjs`, `scripts/test-platform-registry.mjs`, and `scripts/test-player-nonarcade.mjs` prove this with MAME/NES/SNES/Genesis/C64 fixtures. If extra grouping levels (e.g. family → system), new data schemes, or platform-specific controls/BIOS are needed, that is separate work.
 
 ## Notes / limitations
 
 - **EmulatorJS lifecycle**: after a game is loaded, returning to library reloads the page for a clean state. The menu path/selection is restored from `localStorage`; saved **Favorites** also survive reloads, while a manually picked file must be picked again unless it was saved as a favorite.
 - **Favorites storage**: favorites use IndexedDB and are per browser/profile/origin. Private windows and site-data clearing remove them, and very large ROM sets are subject to browser quota. Unfavoriting deletes the stored Blob.
-- **Compatibility**: not every MAME ROM set works with the web arcade core or without parent/bios dependencies; errors are shown in-player. Future platforms depend on their configured EmulatorJS core and matching ROM files.
+- **Compatibility**: not every MAME ROM set works with the web arcade core or without parent/bios dependencies; errors are shown in-player. Non-arcade platforms depend on their configured EmulatorJS core and matching ROM files.
 - **CORS/remote ROM URLs**: remote `romUrl` is only kept by the builder for verified/legal entries whose playable mode resolves to `remote` (`playable: "remote"`, or omitted with a `romUrl`); otherwise the builder strips `romUrl` and marks the entry local. Entries with `romUrl` are attempted remote-first (no automatic local fallback); local-only entries probe configured `localDirs`. Remote hosts must allow browser CORS.
-- **Control metadata**: saved Players & inputs defaults and the how-to-play card are arcade/MAME-oriented; future non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
-- **Verification scope**: `npm test` runs the Node unit/logic suites (including per-player setup/reconciliation, view-model/static no-scroll checks, fake-gamepad input, device detection, and touch-preset tests). `npm run test:browser` runs an optional headless-Chrome QA suite (requires Node 22+, python3, and Chrome/Chromium or `CHROME_BIN`; it serves the app on `127.0.0.1`, blocks the EmulatorJS CDN and disables external DNS/background networking in Chrome, and skips when no browser is found unless `--require-chrome` or `WWMM_QA_REQUIRE_CHROME=1` is set). Physical gamepad/controller hardware, real TV browsers, and touch devices still need manual testing.
+- **Control metadata**: saved Players & inputs defaults and the how-to-play card are arcade/MAME-oriented; non-arcade platforms launch via their configured core and ROMs, while platform-specific in-game controller UX/control metadata is a separate follow-up.
+- **Verification scope**: `npm test` runs the Node unit/logic suites (including per-player setup/reconciliation, view-model/static no-scroll checks, fake-gamepad input, device detection, touch-preset tests, ROM-source parsing, committed catalog data integrity, and non-arcade player resolution). `npm run test:browser` runs an optional headless-Chrome QA suite (requires Node 22+, python3, and Chrome/Chromium or `CHROME_BIN`; it serves the app on `127.0.0.1`, blocks the EmulatorJS CDN and disables external DNS/background networking in Chrome, and skips when no browser is found unless `--require-chrome` or `WWMM_QA_REQUIRE_CHROME=1` is set). Physical gamepad/controller hardware, real TV browsers, and touch devices still need manual testing.
 - **Scanning initial sites**: browser-side scraping of retrogames.cc is not reliable/legal-friendly. The supported model is build-time tracing from configured legal sources + auditable allowlist.
 
 ## Credits & licenses

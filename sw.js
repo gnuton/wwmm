@@ -1,4 +1,5 @@
-const CACHE_NAME = 'arcade-launcher-v21';
+// Bump this whenever cached assets change (previous: arcade-launcher-v21).
+const CACHE_NAME = 'arcade-launcher-v22';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
