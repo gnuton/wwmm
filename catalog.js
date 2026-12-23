@@ -7,9 +7,14 @@
     source: null,
     error: null,
     registry: null,
+    manifest: null,
+    loadedPlatforms: new Set(),
+    entriesByKey: new Map(),
   };
 
   let platformLabels = new Map();
+  const inflightPlatformLoads = new Map();
+  let loadGeneration = 0;
 
   function getRegistryApi() {
     const api = typeof window !== "undefined" ? window.PlatformRegistry : null;
@@ -94,8 +99,81 @@
     return res.json();
   }
 
+  function findManifestPlatform(manifest, id) {
+    if (!manifest || !Array.isArray(manifest.platforms) || typeof id !== "string" || id === "") return null;
+    for (const summary of manifest.platforms) {
+      if (summary && typeof summary === "object" && summary.id === id) return summary;
+    }
+    return null;
+  }
+
+  function hasManifestFile(summary) {
+    return !!summary && typeof summary.file === "string" && summary.file.trim() !== "";
+  }
+
+  function extractChunkEntries(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (raw && typeof raw === "object" && Array.isArray(raw.entries)) return raw.entries;
+    return null;
+  }
+
+  function entriesForPlatform(id) {
+    const registry = state.registry;
+    const platform = registry && typeof registry.get === "function" ? registry.get(id) : null;
+    const canonicalId = platform ? platform.id : id;
+    return state.entries.filter((entry) => entry.platform === canonicalId);
+  }
+
+  function resetManifestState() {
+    loadGeneration += 1;
+    state.manifest = null;
+    state.loadedPlatforms.clear();
+    state.entriesByKey.clear();
+    inflightPlatformLoads.clear();
+  }
+
+  function assertGeneration(generation, platformId) {
+    if (generation !== loadGeneration) {
+      throw new Error(`Catalog reloaded while loading platform "${platformId}"; discarding stale result`);
+    }
+  }
+
+  async function loadManifestCatalog(registry) {
+    const manifest = await fetchJson("./catalog.index.json");
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)
+      || manifest.schemaVersion !== 3
+      || !Array.isArray(manifest.platforms) || manifest.platforms.length === 0) {
+      throw new Error("Invalid catalog manifest: expected schemaVersion 3 and a non-empty platforms array");
+    }
+    const firstSummary = manifest.platforms.find((summary) => summary && typeof summary === "object");
+    const defaultId = typeof manifest.defaultPlatform === "string" && manifest.defaultPlatform.trim() !== ""
+      ? manifest.defaultPlatform.trim()
+      : (firstSummary && typeof firstSummary.id === "string" ? firstSummary.id : "");
+    const defaultSummary = findManifestPlatform(manifest, defaultId);
+    if (!defaultSummary || !hasManifestFile(defaultSummary)) {
+      throw new Error(`Catalog manifest has no loadable default platform${defaultId ? ` "${defaultId}"` : ""}`);
+    }
+    const raw = await fetchJson(`./${defaultSummary.file}`);
+    const rawEntries = extractChunkEntries(raw);
+    if (!rawEntries) {
+      throw new Error(`Invalid catalog chunk for platform "${defaultSummary.id}"`);
+    }
+    const entries = rawEntries.map((entry) => normalize(entry, registry)).filter(Boolean);
+    state.manifest = manifest;
+    state.source = "./catalog.index.json";
+    state.entries = entries;
+    state.entriesByKey.clear();
+    for (const entry of entries) state.entriesByKey.set(entry.gameKey, entry);
+    state.loadedPlatforms.clear();
+    state.loadedPlatforms.add(defaultSummary.id);
+    state.loaded = true;
+    return entries;
+  }
+
   async function load() {
     state.error = null;
+    state.source = null;
+    resetManifestState();
     let registry;
     try {
       registry = await ensureRegistry();
@@ -110,14 +188,23 @@
     }
     state.registry = registry;
     platformLabels = new Map(registry.list().map((p) => [p.id, { label: p.label, shortLabel: p.shortLabel }]));
+    let lastErr = null;
+    try {
+      return await loadManifestCatalog(registry);
+    } catch (e) {
+      lastErr = e;
+      resetManifestState();
+    }
     // Prefer generated catalog.json (build output). Fallback to sources.allowlist.json for dev.
     const candidates = ["./catalog.json", "./sources.allowlist.json"];
-    let lastErr = null;
     for (const url of candidates) {
       try {
         const data = await fetchJson(url);
         const entries = Array.isArray(data) ? data : Array.isArray(data.entries) ? data.entries : [];
-        state.entries = entries.map((raw) => normalize(raw, registry)).filter(Boolean);
+        const normalized = entries.map((raw) => normalize(raw, registry)).filter(Boolean);
+        state.entries = normalized;
+        state.entriesByKey.clear();
+        for (const entry of normalized) state.entriesByKey.set(entry.gameKey, entry);
         state.loaded = true;
         state.source = url;
         return state.entries;
@@ -127,8 +214,83 @@
     }
     state.loaded = true;
     state.entries = [];
+    resetManifestState();
     state.error = lastErr ? String(lastErr.message || lastErr) : "Catalog not found";
     throw lastErr || new Error(state.error);
+  }
+
+  // Before load(), no catalog is loaded yet: resolve [] without touching state.
+  // In legacy mode (no manifest) loadPlatform() resolves the already-loaded entries.
+  function loadPlatform(id) {
+    if (!state.loaded) return Promise.resolve([]);
+    if (!state.manifest) return Promise.resolve(state.entries);
+    const platformId = typeof id === "string" ? id.trim() : "";
+    const summary = findManifestPlatform(state.manifest, platformId);
+    if (!summary || !hasManifestFile(summary)) return Promise.resolve([]);
+    if (state.loadedPlatforms.has(summary.id)) return Promise.resolve(entriesForPlatform(summary.id));
+    if (inflightPlatformLoads.has(summary.id)) return inflightPlatformLoads.get(summary.id);
+    const generation = loadGeneration;
+    let promise;
+    promise = (async () => {
+      try {
+        const raw = await fetchJson(`./${summary.file}`);
+        assertGeneration(generation, summary.id);
+        const rawEntries = extractChunkEntries(raw);
+        if (!rawEntries) {
+          throw new Error(`Invalid catalog chunk for platform "${summary.id}"`);
+        }
+        const registry = state.registry || (await ensureRegistry());
+        assertGeneration(generation, summary.id);
+        if (!state.registry) state.registry = registry;
+        const normalized = rawEntries.map((entry) => normalize(entry, registry)).filter(Boolean);
+        for (const entry of normalized) {
+          if (state.entriesByKey.has(entry.gameKey)) continue;
+          state.entriesByKey.set(entry.gameKey, entry);
+          state.entries.push(entry);
+        }
+        state.loadedPlatforms.add(summary.id);
+        return entriesForPlatform(summary.id);
+      } finally {
+        if (inflightPlatformLoads.get(summary.id) === promise) {
+          inflightPlatformLoads.delete(summary.id);
+        }
+      }
+    })();
+    inflightPlatformLoads.set(summary.id, promise);
+    return promise;
+  }
+
+  async function loadAll() {
+    if (!state.loaded) return [];
+    if (!state.manifest) return state.entries;
+    const platforms = Array.isArray(state.manifest.platforms) ? state.manifest.platforms : [];
+    for (const summary of platforms) {
+      if (!summary || typeof summary !== "object" || !hasManifestFile(summary)) continue;
+      if (state.loadedPlatforms.has(summary.id)) continue;
+      await loadPlatform(summary.id);
+    }
+    return state.entries;
+  }
+
+  // Defensive deep copy so callers cannot mutate internal manifest state.
+  function getManifest() {
+    return state.manifest ? JSON.parse(JSON.stringify(state.manifest)) : null;
+  }
+
+  // Before load(), nothing is loaded yet -> false. In legacy mode (manifest null)
+  // after load(), every platform is considered loaded.
+  function isPlatformLoaded(id) {
+    if (!state.loaded) return false;
+    if (!state.manifest) return true;
+    const platformId = typeof id === "string" ? id.trim() : "";
+    return platformId !== "" && state.loadedPlatforms.has(platformId);
+  }
+
+  function needsPlatformLoad(id) {
+    if (!state.loaded || !state.manifest) return false;
+    const platformId = typeof id === "string" ? id.trim() : "";
+    const summary = findManifestPlatform(state.manifest, platformId);
+    return !!summary && hasManifestFile(summary) && !state.loadedPlatforms.has(summary.id);
   }
 
   function getAll() { return state.entries.slice(); }
@@ -162,5 +324,19 @@
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }
 
-  window.Catalog = { load, getAll, getById, getByKey, getPlatform, filter, collections, state };
+  window.Catalog = {
+    load,
+    loadPlatform,
+    loadAll,
+    getManifest,
+    isPlatformLoaded,
+    needsPlatformLoad,
+    getAll,
+    getById,
+    getByKey,
+    getPlatform,
+    filter,
+    collections,
+    state,
+  };
 })();

@@ -90,6 +90,28 @@
     return `/${platformId}/${encodeURIComponent(bucket)}`;
   }
 
+  function normalizeCatalogPlatforms(catalogIndex) {
+    const counts = new Map();
+    let list = null;
+    if (Array.isArray(catalogIndex)) {
+      list = catalogIndex;
+    } else if (catalogIndex && typeof catalogIndex === "object" && Array.isArray(catalogIndex.platforms)) {
+      list = catalogIndex.platforms;
+    }
+    if (!list) return counts;
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const id = typeof item.id === "string" ? item.id.trim() : "";
+      if (!id) continue;
+      const rawCount = item.count;
+      const count = typeof rawCount === "number" && Number.isFinite(rawCount) && rawCount >= 0
+        ? Math.floor(rawCount)
+        : 0;
+      counts.set(id, count);
+    }
+    return counts;
+  }
+
   function sortTitleFor(entry, title) {
     const raw = typeof entry.sortTitle === "string" && entry.sortTitle.trim() !== ""
       ? entry.sortTitle
@@ -108,6 +130,7 @@
       throw new TypeError("buildMenu requires a platform registry with list() and get()");
     }
 
+    const manifestPlatforms = normalizeCatalogPlatforms(opts.catalogIndex);
     const platformList = registry.list();
     const groupsByPlatform = new Map();
     const seenGameKeys = new Set();
@@ -201,7 +224,38 @@
 
     for (const listedPlatform of platformList) {
       const group = groupsByPlatform.get(listedPlatform.id);
-      if (!group || group.buckets.size === 0) continue;
+      if (!group || group.buckets.size === 0) {
+        // No entries loaded yet: fall back to the manifest summary so the
+        // platform still appears in the menu while its catalog loads lazily.
+        const manifestCount = manifestPlatforms.get(listedPlatform.id);
+        if (manifestCount === undefined || manifestCount <= 0) continue;
+        const platformId = listedPlatform.id;
+        const platformLabel = listedPlatform.label;
+        const pPath = platformIdPath(platformId);
+        const platformWheel = {
+          path: pPath,
+          level: "letter",
+          eyebrow: platformLabel,
+          title: "Choose a letter",
+          items: [],
+          platformId,
+          platformLabel,
+          gameCount: manifestCount,
+        };
+        wheelMap.set(pPath, platformWheel);
+        platformWheels.set(platformId, platformWheel);
+        rootItems.push({
+          kind: "category",
+          key: platformId,
+          label: platformLabel,
+          meta: countMeta(manifestCount),
+          gameCount: manifestCount,
+          targetPath: pPath,
+          platformId,
+          platformLabel,
+        });
+        continue;
+      }
       const platform = group.platform;
       const platformId = platform.id;
       const platformLabel = platform.label;
@@ -288,6 +342,9 @@
       }
     }
 
+    // rootWheel.gameCount counts only actual loaded game records (rootGames).
+    // Manifest placeholder platforms carry their manifest gameCount on their
+    // own root items but are intentionally excluded from rootGames.
     const rootWheel = {
       path: "/",
       level: "platform",
