@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "platforms": [
+    {
+      "id": "mame",
+      "label": "Arcade / MAME",
+      "shortLabel": "Arcade",
+      "order": 10,
+      "aliases": ["arcade"],
+      "romExtensions": [".zip", ".7z"],
+      "defaultCore": "arcade",
+      "allowedCores": ["arcade", "fbneo"],
+      "localDirs": ["roms", "roms/mame"]
+    }
+  ]
+}

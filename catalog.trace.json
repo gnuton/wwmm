@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "startedAt": "2026-12-20T11:17:43.588Z",
+  "finishedAt": "2026-12-20T11:17:43.634Z",
+  "allowlistPath": "sources.allowlist.json",
+  "outputPath": "catalog.json",
+  "totals": {
+    "input": 1646,
+    "emitted": 1646,
+    "skipped": 0,
+    "errors": 0,
+    "discovered": 0
+  },
+  "skipped": [],
+  "errors": [],
+  "remoteChecks": [],
+  "sources": [
+    {
+      "type": "allowlist",
+      "path": "sources.allowlist.json"
+    },
+    {
+      "type": "platforms",
+      "path": "platforms.json"
+    }
+  ],
+  "scan": null
+}
