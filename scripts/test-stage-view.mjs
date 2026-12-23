@@ -28,7 +28,6 @@ function loadStageView() {
     "platformHue",
     "gameMeta",
     "neighborItems",
-    "railWindowItems",
     "gameBackgroundUrl",
     "gameShotUrl",
     "initialsFor",
@@ -49,7 +48,6 @@ const {
   platformHue,
   gameMeta,
   neighborItems,
-  railWindowItems,
   gameBackgroundUrl,
   gameShotUrl,
   initialsFor,
@@ -109,25 +107,6 @@ assert.deepEqual(neighborItems(["a", "b", "c"], 2), { prev: "b", next: "a" });
 assert.deepEqual(neighborItems(["a", "b"], 0), { prev: "b", next: "b" });
 assert.deepEqual(neighborItems(["a"], 0), { prev: null, next: null });
 assert.deepEqual(neighborItems([], 0), { prev: null, next: null });
-
-// 5b. Vertical rail window always returns five centered slots, blanking duplicates on short lists.
-{
-  const items = ["a", "b", "c", "d", "e", "f", "g", "h"];
-  const windowed = railWindowItems(items, 0);
-  assert.deepEqual(windowed.map((cell) => cell && cell.item), ["g", "h", "a", "b", "c"]);
-  assert.deepEqual(windowed.map((cell) => cell && cell.offset), [-2, -1, 0, 1, 2]);
-  assert.equal(windowed[2].index, 0, "selected item stays in the center slot");
-  const five = railWindowItems(["a", "b", "c", "d", "e"], 0);
-  assert.deepEqual(five.map((cell) => cell && cell.item), ["d", "e", "a", "b", "c"]);
-  const four = railWindowItems(["a", "b", "c", "d"], 0);
-  assert.deepEqual(four.map((cell) => cell && cell.item), ["c", "d", "a", "b", null]);
-  const short = railWindowItems(["a", "b", "c"], 1);
-  assert.deepEqual(short.map((cell) => cell && cell.item), [null, "a", "b", "c", null]);
-  assert.equal(short[2].index, 1, "short lists keep the selected item centered");
-  const single = railWindowItems(["a"], 0);
-  assert.deepEqual(single.map((cell) => cell && cell.item), [null, null, "a", null, null]);
-  assert.deepEqual(railWindowItems([], 0), []);
-}
 
 // 6. Background and monitor image URL selection.
 assert.equal(gameBackgroundUrl({ imageTitle: "title.webp", image: "shot.webp" }), "title.webp");
@@ -205,12 +184,17 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.equal(shots.length, 2, "two monitor image layers exist");
   for (const tag of shots) assert.match(tag, /loading="eager"/, "monitor layers are eager-loaded");
   assert.match(stylesSource, /\.monitor-shot\.is-pending\s*\{\s*visibility:\s*hidden;\s*\}/);
-  assert.match(stylesSource, /\.stage-rail\s*\{[^}]*flex-direction:\s*column/, "rail is a vertical column");
-  assert.match(stylesSource, /\.title-viewport\s*\{[^}]*overflow-y:\s*clip/, "title reel clips vertically");
-  assert.match(stylesSource, /\.title-slot\.is-prev\s*\{\s*top:\s*-100%;\s*\}/, "previous title sits one viewport-height above");
-  assert.match(stylesSource, /\.title-slot\.is-next\s*\{\s*top:\s*100%;\s*\}/, "next title sits one viewport-height below");
-  assert.doesNotMatch(stylesSource, /\.title-slot\.is-(?:prev|next)\s*\{[^}]*(?:translateX|translateY)/, "title slots anchor to the track height instead of their own height");
-  assert.match(stageViewSource, /function titleTransformFor\(progress\)\s*\{\s*return `translate3d\(0, /, "title transform is vertical");
+  assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*flex-direction:\s*column/, "sentence wheel stacks neighbours and sentence vertically");
+  assert.match(stylesSource, /\.wheel-neighbor\s*\{[^}]*line-height:\s*1\.05/, "neighbour rows have compact line height");
+  assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*--wheel-neighbor-scale:/, "neighbour scale is a wheel variable");
+  assert.match(stylesSource, /\.wheel-ghost\s*\{[^}]*position:\s*fixed\s*!important/, "active-value ghost is detached for FLIP motion");
+  assert.doesNotMatch(stylesSource, /\.stage-rail|\.title-viewport|\.title-slot/, "old rail and title reel styles removed");
+  assert.doesNotMatch(stageViewSource, /function buildRail|function transitionTitle/, "old rail and title reel logic removed");
+  assert.match(stageViewSource, /function transitionWheel\(/, "wheel transition helper exists");
+  assert.match(indexSource, /id="sentence-wheel"/, "wheel wrapper exists in markup");
+  assert.match(indexSource, /id="wheel-prev"/, "previous neighbour button exists in markup");
+  assert.match(indexSource, /id="wheel-next"/, "next neighbour button exists in markup");
+  assert.doesNotMatch(indexSource, /id="stage-rail"/, "old rail markup removed");
 }
 
 console.log("stage-view tests passed");

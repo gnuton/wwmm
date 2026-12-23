@@ -47,8 +47,11 @@
 
     <section id="stage" class="stage" tabindex="0" aria-label="Arcade launcher">
       <div class="stage-copy">
-        <h1 id="sentence" class="sentence" aria-live="off"></h1>
-        <div id="stage-rail" class="stage-rail" role="group" aria-label="Options" hidden></div>
+        <div id="sentence-wheel" class="sentence-wheel">
+          <button id="wheel-prev" class="wheel-neighbor wheel-prev" type="button" hidden></button>
+          <h1 id="sentence" class="sentence" aria-live="off"></h1>
+          <button id="wheel-next" class="wheel-neighbor wheel-next" type="button" hidden></button>
+        </div>
         <p id="stage-meta" class="stage-meta"></p>
         <div id="stage-actions" class="stage-actions" hidden>
           <button class="play-cta" id="play-btn" type="button"><span>Play</span><span class="play-cta-key" aria-hidden="true">↵</span></button>
