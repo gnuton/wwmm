@@ -39,6 +39,7 @@
 
   const TITLE_SHORT_MAX = 16;
   const TITLE_MEDIUM_MAX = 32;
+  const RAIL_WINDOW_RADIUS = 2;
 
   const INTERACTIVE_SELECTOR = "button, a, input, label, select, textarea, [contenteditable='true'], [role='button']";
   const WHEEL_IGNORE_SELECTOR = "input, textarea, select, [contenteditable='true'], [data-wheel-ignore], dialog, [role='dialog'], [aria-modal='true'], .settings, #settings, #settings-view, #settings-panel, .modal";
@@ -291,7 +292,10 @@
     const dx = Number.isFinite(raw.dx) ? raw.dx : 0;
     const dy = Number.isFinite(raw.dy) ? raw.dy : 0;
     const width = Number.isFinite(raw.width) && raw.width > 0 ? raw.width : 320;
+    const hasHeight = Number.isFinite(raw.height) && raw.height > 0;
+    const height = hasHeight ? raw.height : width;
     const vx = Number.isFinite(raw.velocityX) ? raw.velocityX : 0;
+    const vy = Number.isFinite(raw.velocityY) ? raw.velocityY : 0;
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
     if (Math.max(absX, absY) < SWIPE_MOVE_SLOP_PX) {
@@ -313,12 +317,21 @@
         snap: true,
       };
     }
+    const progress = clampNumber(-dy / height, -1, 1);
+    const direction = progress > 0 ? 1 : (progress < 0 ? -1 : (dy < 0 ? 1 : -1));
+    const flick = Math.abs(vy) >= SWIPE_FLICK_VELOCITY
+      && ((vy < 0 && dy < 0) || (vy > 0 && dy > 0))
+      && absY >= SWIPE_FLICK_MIN_PX;
+    const threshold = hasHeight
+      ? Math.max(SWIPE_THRESHOLD_PX, SWIPE_COMMIT_FRACTION * height)
+      : SWIPE_THRESHOLD_PX;
+    const commit = absY >= threshold || flick;
     return {
       axis: "vertical",
-      direction: dy < 0 ? 1 : -1,
-      commit: Math.max(absX, absY) >= SWIPE_THRESHOLD_PX,
-      progress: 0,
-      snap: false,
+      direction,
+      commit,
+      progress: commit ? direction : progress,
+      snap: true,
     };
   }
 
@@ -333,6 +346,24 @@
       prev: prev === undefined ? null : prev,
       next: next === undefined ? null : next,
     };
+  }
+
+  function railWindowItems(items, index, radius) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const length = items.length;
+    const numeric = Number.isFinite(index) ? Math.trunc(index) : 0;
+    const normalized = ((numeric % length) + length) % length;
+    const span = Math.max(0, Number.isFinite(radius) ? Math.trunc(radius) : RAIL_WINDOW_RADIUS);
+    const maxVisible = span * 2 + 1;
+    if (length <= maxVisible) {
+      return items.map((item, itemIndex) => ({ item, index: itemIndex, offset: itemIndex - normalized }));
+    }
+    const out = [];
+    for (let offset = -span; offset <= span; offset += 1) {
+      const itemIndex = ((normalized + offset) % length + length) % length;
+      out.push({ item: items[itemIndex], index: itemIndex, offset });
+    }
+    return out;
   }
 
   function gameBackgroundUrl(game) {
@@ -757,6 +788,7 @@
     const onSelect = typeof opts.onSelect === "function" ? opts.onSelect : null;
     const onActivate = typeof opts.onActivate === "function" ? opts.onActivate : null;
     const onStep = typeof opts.onStep === "function" ? opts.onStep : null;
+    const onHop = typeof opts.onHop === "function" ? opts.onHop : null;
     const onGoTo = typeof opts.onGoTo === "function" ? opts.onGoTo : null;
 
     const timerSet = win && typeof win.setTimeout === "function"
@@ -1372,7 +1404,7 @@
     }
 
     function titleTransformFor(progress) {
-      return `translate3d(${(-progress * 100).toFixed(4)}%, 0, 0)`;
+      return `translate3d(0, ${(-progress * 100).toFixed(4)}%, 0)`;
     }
 
     function transitionTitle(prevCtx, ctx, snapshot, handoff, priorTitleHeight) {
@@ -1494,8 +1526,8 @@
     function railAriaLabel(level) {
       if (level === "platform") return "Choose a platform";
       if (level === "letter") return "Choose a letter";
-      if (level === "game") return "Neighbouring games";
-      if (level === "search") return "Search result neighbours";
+      if (level === "game") return "Choose a game";
+      if (level === "search") return "Search results";
       return "Options";
     }
 
@@ -1512,35 +1544,24 @@
       });
     }
 
-    function makeRailButton(className, key, label, selected) {
+    function makeRailButton(className, key, label, selected, ariaLabel) {
       const button = makeButton(`${className}${selected ? " is-selected" : ""}`, label);
+      setAttributeSafe(button, "type", "button");
       setAttributeSafe(button, "data-key", key);
+      if (typeof ariaLabel === "string" && ariaLabel !== "") {
+        setAttributeSafe(button, "aria-label", ariaLabel);
+        setAttributeSafe(button, "title", ariaLabel);
+      }
       setAttributeSafe(button, "aria-pressed", selected ? "true" : "false");
       wireRailButton(button, key);
       return button;
     }
 
-    function makeNeighborButton(item, direction) {
-      const key = itemKeyString(item);
-      if (key === "") return null;
-      const isPrev = direction === "prev";
-      const title = itemLabelString(item) || "Untitled";
-      const button = createElement("button");
-      button.className = `rail-item neighbor-item ${isPrev ? "is-prev" : "is-next"}`;
-      button.type = "button";
-      setAttributeSafe(button, "type", "button");
-      setAttributeSafe(button, "data-key", key);
-      setAttributeSafe(
-        button,
-        "aria-label",
-        `${isPrev ? "Previous" : "Next"} game: ${title}`,
-      );
-      const kicker = makeSpan("neighbor-kicker", isPrev ? "Prev" : "Next");
-      const titleSpan = makeSpan("neighbor-title", title);
-      button.appendChild(kicker);
-      button.appendChild(titleSpan);
-      wireRailButton(button, key, isPrev ? -1 : 1);
-      return button;
+    function railLabelFor(ctx, item) {
+      if (!item || typeof item !== "object") return "";
+      if (ctx.level === "platform") return platformDisplayLabel(item) || "Platform";
+      if (ctx.level === "letter") return itemLabelString(item) || itemKeyString(item);
+      return gameTitleFor(item, gameFromItem(item)) || itemLabelString(item) || itemKeyString(item);
     }
 
     function buildRail(ctx) {
@@ -1549,37 +1570,49 @@
       setAttributeSafe(railEl, "aria-label", railAriaLabel(ctx.level));
       clearElement(railEl);
 
+      const items = Array.isArray(ctx.items) ? ctx.items : [];
+      const selectedIndex = Number.isFinite(ctx.selectedIndex) ? Math.trunc(ctx.selectedIndex) : -1;
+      let cells = [];
+      let windowed = false;
+
+      if (ctx.level === "platform") {
+        if (items.length > 1) {
+          windowed = items.length > RAIL_WINDOW_RADIUS * 2 + 1;
+          cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
+        }
+      } else if (ctx.level === "letter") {
+        if (items.length > 0) {
+          windowed = items.length > RAIL_WINDOW_RADIUS * 2 + 1;
+          cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
+        }
+      } else if (ctx.level === "game" || ctx.level === "search") {
+        if (items.length > 1 && ctx.selectedItem) {
+          windowed = items.length > RAIL_WINDOW_RADIUS * 2 + 1;
+          cells = railWindowItems(items, selectedIndex, RAIL_WINDOW_RADIUS);
+        }
+      }
+
       let renderedCount = 0;
-      function append(button) {
-        if (!button) return;
+      for (const cell of cells) {
+        const item = cell && cell.item;
+        const key = itemKeyString(item);
+        if (key === "") continue;
+        const label = railLabelFor(ctx, item);
+        if (label === "") continue;
+        let className = "rail-item";
+        if (ctx.level === "platform") className += " platform-item";
+        else if (ctx.level === "letter") className += " letter-item";
+        else className += " game-item";
+        const ariaLabel = ctx.level === "platform"
+          ? `Choose ${label}`
+          : (ctx.level === "letter" ? `Choose ${label}` : `Select ${label}`);
+        const button = makeRailButton(className, key, label, cell.index === selectedIndex, ariaLabel);
         railEl.appendChild(button);
         renderedCount += 1;
       }
 
-      if (ctx.level === "platform") {
-        if (ctx.items.length > 1) {
-          ctx.items.forEach((item, index) => {
-            const key = itemKeyString(item);
-            if (key === "") return;
-            const label = platformDisplayLabel(item) || "Platform";
-            append(makeRailButton("rail-item platform-item", key, label, index === ctx.selectedIndex));
-          });
-        }
-      } else if (ctx.level === "letter") {
-        ctx.items.forEach((item, index) => {
-          const key = itemKeyString(item);
-          if (key === "") return;
-          const label = itemLabelString(item) || key;
-          append(makeRailButton("rail-item letter-item", key, label, index === ctx.selectedIndex));
-        });
-      } else if (ctx.level === "game" || ctx.level === "search") {
-        if (ctx.items.length > 1 && ctx.selectedItem) {
-          const pair = neighborItems(ctx.items, ctx.selectedIndex);
-          append(makeNeighborButton(pair.prev, "prev"));
-          append(makeNeighborButton(pair.next, "next"));
-        }
-      }
-
+      if (windowed) addClass(railEl, "is-windowed");
+      else removeClass(railEl, "is-windowed");
       setHidden(railEl, renderedCount === 0);
     }
 
@@ -3200,6 +3233,25 @@
       return width > 0 ? width : 320;
     }
 
+    function currentTitleHeight() {
+      if (!titleViewport) return 320;
+      let height = 0;
+      try { height = Number(titleViewport.clientHeight) || 0; } catch (error) { height = 0; }
+      if (!height && typeof titleViewport.getBoundingClientRect === "function") {
+        try {
+          const rect = titleViewport.getBoundingClientRect();
+          if (rect && Number.isFinite(rect.height)) height = rect.height;
+        } catch (error) { height = 0; }
+      }
+      if (!height) {
+        try { height = Number(titleViewport.offsetHeight) || 0; } catch (error) { height = 0; }
+      }
+      if (!height && stage) {
+        try { height = Number(stage.clientHeight) || 0; } catch (error) { height = 0; }
+      }
+      return height > 0 ? height : 320;
+    }
+
     function cancelScrubSnapback() {
       if (scrubSnapMotion) {
         const motion = scrubSnapMotion;
@@ -3323,9 +3375,9 @@
       applyMonitorPreviewProgress(p);
     }
 
-    function updateScrubDirectionPreview(dx, width) {
+    function updateScrubDirectionPreview(dy, height) {
       if (!swipe || !swipe.scrubActive) return;
-      const p = clampNumber(-dx / width, -1, 1);
+      const p = clampNumber(-dy / height, -1, 1);
       if (p === 0) {
         clearScrubVisuals();
         return;
@@ -3395,7 +3447,8 @@
         scrubActive: false,
         direction: 0,
         width: 320,
-        samples: [{ x: Number.isFinite(x) ? x : 0, t: now }],
+        height: 320,
+        samples: [{ x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0, t: now }],
         captureEl: captureEl || null,
         captured: false,
       };
@@ -3415,6 +3468,20 @@
       return (last.x - first.x) / dt;
     }
 
+    function velocityYFromSwipe(state) {
+      if (!state || !Array.isArray(state.samples) || state.samples.length < 2) return 0;
+      const last = state.samples[state.samples.length - 1];
+      let first = state.samples[0];
+      for (let index = state.samples.length - 2; index >= 0; index -= 1) {
+        const sample = state.samples[index];
+        if (last.t - sample.t > SWIPE_VELOCITY_WINDOW_MS) break;
+        first = sample;
+      }
+      const dt = last.t - first.t;
+      if (!(dt > 0)) return 0;
+      return (last.y - first.y) / dt;
+    }
+
     function updateSwipe(x, y) {
       if (!swipe) return;
       const nx = Number.isFinite(x) ? x : swipe.lastX;
@@ -3423,7 +3490,7 @@
       swipe.lastY = ny;
       const now = clockNow();
       const samples = swipe.samples;
-      samples.push({ x: nx, t: now });
+      samples.push({ x: nx, y: ny, t: now });
       while (samples.length > 2 && now - samples[0].t > SWIPE_VELOCITY_WINDOW_MS * 2) samples.shift();
       const dx = nx - swipe.startX;
       const dy = ny - swipe.startY;
@@ -3435,6 +3502,11 @@
         if (absX > absY) {
           swipe.axis = "horizontal";
           swipe.width = currentTitleWidth();
+          swipe.scrubActive = false;
+          captureSwipePointer(swipe);
+        } else {
+          swipe.axis = "vertical";
+          swipe.height = currentTitleHeight();
           swipe.scrubActive = canScrubNow();
           captureSwipePointer(swipe);
           if (swipe.scrubActive) {
@@ -3445,15 +3517,13 @@
             if (monitorReleaseMotion) cancelMonitorReleaseMotion(true);
             addClass(stage, "is-dragging");
           }
-        } else {
-          swipe.axis = "vertical";
         }
       }
-      if (swipe.axis === "horizontal" && swipe.scrubActive) {
-        const width = swipe.width || currentTitleWidth();
-        const p = clampNumber(-dx / width, -1, 1);
+      if (swipe.axis === "vertical" && swipe.scrubActive) {
+        const height = swipe.height || currentTitleHeight();
+        const p = clampNumber(-dy / height, -1, 1);
         swipe.direction = p >= 0 ? 1 : -1;
-        updateScrubDirectionPreview(dx, width);
+        updateScrubDirectionPreview(dy, height);
       }
     }
 
@@ -3470,15 +3540,17 @@
       const dx = state.lastX - state.startX;
       const dy = state.lastY - state.startY;
       const velocityX = velocityXFromSwipe(state);
+      const velocityY = velocityYFromSwipe(state);
       const width = state.width || currentTitleWidth();
-      const decision = resolveSwipeRelease({ dx, dy, width, velocityX });
-      if (state.axis === "horizontal" || (decision.axis === "vertical" && decision.commit)) {
+      const height = state.scrubActive ? (state.height || currentTitleHeight()) : 0;
+      const decision = resolveSwipeRelease({ dx, dy, width, height, velocityX, velocityY });
+      if (state.axis === "horizontal" || state.axis === "vertical" || (decision.axis === "vertical" && decision.commit)) {
         armSuppressClick();
       }
 
       if (state.scrubActive) {
         const preview = scrubPreview;
-        if (decision.axis === "horizontal" && decision.commit && preview && preview.neighborKey && onStep) {
+        if (decision.axis === "vertical" && decision.commit && preview && preview.neighborKey && onStep) {
           pendingScrubCommit = {
             direction: decision.direction,
             progress: clampNumber(preview.progress, -1, 1),
@@ -3500,6 +3572,10 @@
       }
 
       if (decision.axis === "none" || !decision.commit) return;
+      if (decision.axis === "horizontal") {
+        if (onHop) onHop(decision.direction);
+        return;
+      }
       if (titleContext(renderedCtx) && Array.isArray(renderedCtx.items) && renderedCtx.items.length < 2) return;
       if (onStep) onStep(decision.direction);
     }
@@ -3539,7 +3615,7 @@
         Number.isFinite(event.clientX) ? event.clientX : swipe.lastX,
         Number.isFinite(event.clientY) ? event.clientY : swipe.lastY,
       );
-      if (swipe.axis === "horizontal") preventEvent(event);
+      if (swipe.axis === "horizontal" || (swipe.axis === "vertical" && swipe.scrubActive)) preventEvent(event);
     }
 
     function handlePointerUp(event) {
@@ -3567,7 +3643,7 @@
     }
 
     function handleDragStart(event) {
-      if (swipe && swipe.axis === "horizontal") preventEvent(event);
+      if (swipe && (swipe.axis === "horizontal" || swipe.scrubActive)) preventEvent(event);
     }
 
     function touchPoint(event, listName) {
@@ -3594,7 +3670,7 @@
       const point = touchPoint(event, "touches");
       if (!point) return;
       updateSwipe(point.clientX, point.clientY);
-      if (swipe.axis === "horizontal") preventEvent(event);
+      if (swipe.axis === "horizontal" || (swipe.axis === "vertical" && swipe.scrubActive)) preventEvent(event);
     }
 
     function handleTouchEnd(event) {
@@ -3851,7 +3927,7 @@
       const d = direction >= 0 ? 1 : -1;
       const offset = d * MOTION.driftPx;
       const frames = [
-        { opacity: "0.35", transform: `translate3d(${offset}px, 0, 0)` },
+        { opacity: "0.35", transform: `translate3d(0, ${offset}px, 0)` },
         { opacity: "1", transform: "translate3d(0, 0, 0)" },
       ];
       runAnimation(element, frames, { duration: MOTION.driftMs, delay, easing: MOTION.easeOut }, () => {});
@@ -4168,6 +4244,7 @@
     platformHue,
     gameMeta,
     neighborItems,
+    railWindowItems,
     gameBackgroundUrl,
     gameShotUrl,
     initialsFor,

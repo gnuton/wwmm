@@ -28,6 +28,7 @@ function loadStageView() {
     "platformHue",
     "gameMeta",
     "neighborItems",
+    "railWindowItems",
     "gameBackgroundUrl",
     "gameShotUrl",
     "initialsFor",
@@ -48,6 +49,7 @@ const {
   platformHue,
   gameMeta,
   neighborItems,
+  railWindowItems,
   gameBackgroundUrl,
   gameShotUrl,
   initialsFor,
@@ -108,6 +110,18 @@ assert.deepEqual(neighborItems(["a", "b"], 0), { prev: "b", next: "b" });
 assert.deepEqual(neighborItems(["a"], 0), { prev: null, next: null });
 assert.deepEqual(neighborItems([], 0), { prev: null, next: null });
 
+// 5b. Vertical rail window wraps around the selected option and centers it.
+{
+  const items = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const windowed = railWindowItems(items, 0);
+  assert.deepEqual(windowed.map((cell) => cell.item), ["g", "h", "a", "b", "c"]);
+  assert.deepEqual(windowed.map((cell) => cell.offset), [-2, -1, 0, 1, 2]);
+  assert.equal(windowed[2].index, 0, "selected item stays in the center slot");
+  const short = railWindowItems(["a", "b", "c"], 1);
+  assert.deepEqual(short.map((cell) => cell.item), ["a", "b", "c"]);
+  assert.deepEqual(railWindowItems([], 0), []);
+}
+
 // 6. Background and monitor image URL selection.
 assert.equal(gameBackgroundUrl({ imageTitle: "title.webp", image: "shot.webp" }), "title.webp");
 assert.equal(gameBackgroundUrl({ image: "shot.webp" }), "shot.webp");
@@ -156,6 +170,13 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.equal(resolveSwipeRelease({ dx: 10, dy: -10, width }).axis, "vertical", "diagonal favors vertical on tie");
   const clamped = resolveSwipeRelease({ dx: -9999, dy: 0, width });
   assert.equal(clamped.progress, 1);
+  const height = 400;
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -60, width, height }).commit, false, "short vertical drag below 25% height snaps back");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -60, width, height }).progress, 0.15, "vertical progress follows finger over viewport height");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -120, width, height }).commit, true, "25% vertical drag commits");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -120, width, height }).progress, 1, "committed vertical swipe targets next slot");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: 120, width, height }).direction, -1, "downward swipe selects previous");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -30, width, height, velocityY: -0.5 }).commit, true, "fast vertical flick commits");
 }
 
 // 10. CSS/HTML guardrails: ghost token suppression, overlay animation off, eager monitor images.
@@ -177,6 +198,12 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.equal(shots.length, 2, "two monitor image layers exist");
   for (const tag of shots) assert.match(tag, /loading="eager"/, "monitor layers are eager-loaded");
   assert.match(stylesSource, /\.monitor-shot\.is-pending\s*\{\s*visibility:\s*hidden;\s*\}/);
+  assert.match(stylesSource, /\.stage-rail\s*\{[^}]*flex-direction:\s*column/, "rail is a vertical column");
+  assert.match(stylesSource, /\.title-viewport\s*\{[^}]*overflow-y:\s*clip/, "title reel clips vertically");
+  assert.match(stylesSource, /\.title-slot\.is-prev\s*\{\s*transform:\s*translateY\(-100%\)/, "previous title sits above");
+  assert.match(stylesSource, /\.title-slot\.is-next\s*\{\s*transform:\s*translateY\(100%\)/, "next title sits below");
+  assert.doesNotMatch(stylesSource, /\.title-slot\.is-(?:prev|next)\s*\{[^}]*translateX/, "title slots do not slide horizontally");
+  assert.match(stageViewSource, /function titleTransformFor\(progress\)\s*\{\s*return `translate3d\(0, /, "title transform is vertical");
 }
 
 console.log("stage-view tests passed");

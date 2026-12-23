@@ -526,6 +526,7 @@ function createView(env, options = {}) {
     onSelect: options.onSelect || (() => {}),
     onActivate: options.onActivate || (() => {}),
     onStep: options.onStep || (() => false),
+    onHop: options.onHop || (() => false),
     onGoTo: options.onGoTo || (() => {}),
   });
 }
@@ -609,7 +610,7 @@ await (async () => {
   assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null);
   view.render(snapshot({ selectedIndex: 0, selectedKey: "a" }));
   const reducedButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(reducedButton, "pointerdown", 300, 100);
+  env.pointer(reducedButton, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(reducedButton, "pointermove", 100, 100);
   assert.equal(env.stage.classList.contains("is-dragging"), false, "reduced motion does not scrub");
@@ -633,16 +634,17 @@ await (async () => {
   view.render(snapshot());
   const viewport = env.sentence.querySelector(".title-viewport");
   viewport.clientWidth = 400;
+  viewport.clientHeight = 400;
   const titleButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(titleButton, "pointerdown", 300, 100);
+  env.pointer(titleButton, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(titleButton, "pointermove", 200, 102);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-25.0000%, 0, 0)");
+  env.pointer(titleButton, "pointermove", 100, 200);
+  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(0, -25.0000%, 0)");
   assert.ok(env.stage.classList.contains("is-dragging"));
   assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "true");
   env.animations.length = 0;
   env.advance(10);
-  env.pointer(titleButton, "pointerup", 200, 102);
+  env.pointer(titleButton, "pointerup", 100, 200);
   assert.deepEqual(calls, [1], "commit routes one step");
   const anim = env.animations.find((a) => a.target.classList.contains("title-track"));
   assert.ok(anim, "handoff animates from drag progress");
@@ -663,13 +665,14 @@ await (async () => {
   const view = createView(env, { onStep: (direction) => { calls.push(direction); return true; } });
   view.render(snapshot());
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(220);
-  env.pointer(button, "pointermove", 250, 100);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-12.5000%, 0, 0)");
+  env.pointer(button, "pointermove", 100, 250);
+  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(0, -12.5000%, 0)");
   env.animations.length = 0;
-  env.pointer(button, "pointerup", 250, 100);
+  env.pointer(button, "pointerup", 100, 250);
   assert.deepEqual(calls, [], "below threshold does not commit");
   const snap = env.animations.find((a) => a.target.classList.contains("title-track"));
   assert.ok(snap && snap.frames[1].transform.includes("0.0000%"), "snapback target is rest");
@@ -677,7 +680,7 @@ await (async () => {
   assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Alpha");
   assert.equal(env.stage.classList.contains("is-dragging"), false);
 
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
   env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
@@ -687,7 +690,7 @@ await (async () => {
   assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "false");
 
   const railButton = env.rail.querySelector(".rail-item") || env.rail.querySelector("button");
-  env.pointer(railButton, "pointerdown", 300, 100);
+  env.pointer(railButton, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(railButton, "pointermove", 100, 100);
   assert.equal(env.stage.classList.contains("is-dragging"), false, "rail buttons remain excluded");
@@ -704,7 +707,7 @@ await (async () => {
   assert.equal(env.sentence.querySelector(".title-slot.is-prev").hidden, true);
   assert.equal(env.sentence.querySelector(".title-slot.is-next").hidden, true);
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
   assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
@@ -809,7 +812,7 @@ await (async () => {
   view.startLetterIntro(snap);
   view.render(snapshot());
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
   view.destroy();
@@ -850,10 +853,11 @@ await (async () => {
   assert.equal(env.shot.hidden, false);
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  env.pointer(button, "pointerdown", 300, 100);
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(button, "pointermove", 100, 101);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-50.0000%, 0, 0)");
+  env.pointer(button, "pointermove", 100, 100);
+  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(0, -50.0000%, 0)");
   assert.ok(env.sceneImgA.src.includes("b-bg"), "incoming scene prepared for next item");
   assert.ok(env.shotNext.src.includes("b-shot"), "incoming shot prepared for next item");
   env.fire(env.sceneImgA, "load");
@@ -864,7 +868,7 @@ await (async () => {
   assert.notEqual(env.sceneImgA.style.opacity, "");
   assert.notEqual(env.sceneImgB.style.opacity, "");
   env.animations.length = 0;
-  env.pointer(button, "pointercancel", 100, 101, { cancelable: false });
+  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
   assert.ok(env.animations.some((a) => a.target === env.shot), "monitor snaps back");
   assert.ok(env.animations.some((a) => a.target === env.sceneImgA), "scene snaps back");
   await env.finishAnimations();
@@ -900,21 +904,22 @@ await (async () => {
   const view = createView(env, { onActivate: () => { activated += 1; } });
   view.render(snapshot());
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   assert.equal(env.captured.size, 0, "pointerdown must not capture/retarget the click");
   assert.equal(env.stage.classList.contains("is-dragging"), false);
-  env.pointer(button, "pointerup", 300, 100);
+  env.pointer(button, "pointerup", 100, 300);
   env.dispatch(button, "click", {});
   assert.equal(activated, 1, "tap/click reaches title button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(220);
-  env.pointer(button, "pointermove", 250, 101);
+  env.pointer(button, "pointermove", 100, 250);
   assert.ok(env.captured.has(1), "pointer captured after horizontal drag lock");
   assert.equal(env.stage.classList.contains("is-dragging"), true);
   env.dispatch(button, "lostpointercapture", { pointerId: 1, cancelable: false });
   assert.equal(env.stage.classList.contains("is-dragging"), true, "capture-transfer lost event from old target is ignored");
-  env.pointer(button, "pointerup", 250, 101);
+  env.pointer(button, "pointerup", 100, 250);
   env.dispatch(button, "click", {});
   assert.equal(activated, 1, "drag click-through is suppressed");
   await env.finishAnimations();
@@ -992,13 +997,14 @@ await (async () => {
   view2.render(snapshot({ items: sharedItems, selectedIndex: 0, selectedKey: "a" }));
   env2.fire(env2.shot, "load");
   env2.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env2.sentence.querySelector(".title-viewport").clientHeight = 400;
   const sharedButton = env2.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env2.pointer(sharedButton, "pointerdown", 300, 100);
+  env2.pointer(sharedButton, "pointerdown", 100, 300);
   env2.advance(10);
-  env2.pointer(sharedButton, "pointermove", 200, 100);
+  env2.pointer(sharedButton, "pointermove", 100, 200);
   assert.equal(env2.shot.style.transform, "translate3d(0, -1.500%, 0)");
   env2.animations.length = 0;
-  env2.pointer(sharedButton, "pointerup", 200, 100);
+  env2.pointer(sharedButton, "pointerup", 100, 200);
   assert.ok(env2.animations.some((a) => a.target === env2.shot), "same-image commit animates fallback back to rest");
   assert.equal(env2.shotNext.hidden, true);
   assert.equal(env2.shotNext.classList.contains("is-pending"), false);
@@ -1085,14 +1091,15 @@ await (async () => {
   assert.equal(env.shot.classList.contains("is-pending"), true);
   const sceneHandler = env.sceneImgB.onload;
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(button, "pointermove", 100, 101);
+  env.pointer(button, "pointermove", 100, 100);
   assert.equal(env.sceneImgB.src, scenePrimary, "scrub skipped preview while primary scene load pending");
   assert.equal(env.sceneImgB.onload, sceneHandler, "primary scene listeners untouched");
   assert.equal(env.shotNext.classList.contains("is-pending"), false, "scrub skipped monitor preview while primary pending");
-  env.pointer(button, "pointercancel", 100, 101, { cancelable: false });
+  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
   assert.ok(env.animations.some((a) => a.target === env.sceneImgB || a.target === env.sceneImgA), "fallback offset animates back");
   await env.finishAnimations();
   assert.equal(env.sceneImgB.src, scenePrimary, "primary scene request preserved after snapback");
@@ -1105,7 +1112,7 @@ await (async () => {
   assert.equal(env.shot.classList.contains("is-pending"), false);
 
   // Ready-preview path: cancel cleans preview layers and keeps active images.
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
   const sceneActiveBefore = env.sceneImgB;
@@ -1140,13 +1147,14 @@ await (async () => {
   env2.fire(env2.sceneImgB, "load");
   env2.fire(env2.shot, "load");
   env2.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env2.sentence.querySelector(".title-viewport").clientHeight = 400;
   const commitButton = env2.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env2.pointer(commitButton, "pointerdown", 300, 100);
+  env2.pointer(commitButton, "pointerdown", 100, 300);
   env2.advance(10);
-  env2.pointer(commitButton, "pointermove", 150, 100);
+  env2.pointer(commitButton, "pointermove", 100, 150);
   // Preview files have started but not loaded; commit now.
   env2.animations.length = 0;
-  env2.pointer(commitButton, "pointerup", 150, 100);
+  env2.pointer(commitButton, "pointerup", 100, 150);
   assert.equal(commit, 1);
   assert.ok(env2.sceneImgA.src.includes("b-bg"), "primary load restarted on clean layer for target");
   assert.ok(env2.shotNext.src.includes("b-shot"));
@@ -1265,8 +1273,9 @@ await (async () => {
   assert.ok(env.shot.src.includes("a-shot"));
   assert.equal(env.shot.classList.contains("is-pending"), false);
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
   assert.equal(env.shotNext.classList.contains("is-pending"), false, "cached preview resolved synchronously");
@@ -1288,15 +1297,16 @@ await (async () => {
   const view = createView(env);
   view.render(snapshot());
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   assert.doesNotThrow(() => env.pointer(button, "pointermove", 100, 100));
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-50.0000%, 0, 0)");
+  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(0, -50.0000%, 0)");
   assert.ok(env.sceneImgA.src.includes("b-bg"));
   assert.ok(env.shotNext.src.includes("b-shot"));
-  assert.doesNotThrow(() => env.pointer(button, "pointermove", 500, 100));
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(50.0000%, 0, 0)");
+  assert.doesNotThrow(() => env.pointer(button, "pointermove", 100, 500));
+  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(0, 50.0000%, 0)");
   assert.ok(env.sceneImgA.src.includes("c-bg"), "opposite direction preview loaded cleanly");
   assert.ok(env.shotNext.src.includes("c-shot"), "opposite direction monitor preview loaded cleanly");
   assert.equal(env.sceneImgA.style.opacity, "0.5", "scene preview positioned for previous");
@@ -1304,7 +1314,7 @@ await (async () => {
   assert.equal(env.shotNext.style.transform, "translate3d(0, -50.000%, 0)");
   // Flip back to next direction again; cached sync callbacks must not recurse.
   assert.doesNotThrow(() => env.pointer(button, "pointermove", 100, 100));
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-50.0000%, 0, 0)");
+  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(0, -50.0000%, 0)");
   view.destroy();
 }
 
@@ -1316,15 +1326,16 @@ await (async () => {
   env.fire(env.sceneImgB, "load");
   env.fire(env.shot, "load");
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(220);
-  env.pointer(button, "pointermove", 260, 100);
+  env.pointer(button, "pointermove", 100, 260);
   assert.ok(env.sceneImgA.src.includes("b-bg"));
   assert.ok(env.shotNext.src.includes("b-shot"));
   assert.equal(env.shotNext.classList.contains("is-pending"), true);
   env.animations.length = 0;
-  env.pointer(button, "pointerup", 260, 100);
+  env.pointer(button, "pointerup", 100, 260);
   assert.ok(env.animations.length >= 3, "snapback animations running");
   const animCount = env.animations.length;
   const frontTransform = env.shot.style.transform;
@@ -1358,17 +1369,18 @@ await (async () => {
   env.fire(env.sceneImgB, "load");
   env.fire(env.shot, "load");
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(button, "pointermove", -100, 100);
+  env.pointer(button, "pointermove", 100, -100);
   const fullStyle = env.sceneImgB.style.transform;
   assert.ok(fullStyle.includes("translate3d(-2.000%, 0, 0)"));
   const scaleMatch = /scale\(([0-9.]+)\)/.exec(fullStyle);
   assert.ok(scaleMatch, "fallback has explicit scale");
   assert.ok(Number(scaleMatch[1]) >= 1.04, `fallback full-drag scale ${scaleMatch[1]} covers full translation`);
   env.animations.length = 0;
-  env.pointer(button, "pointercancel", -100, 100, { cancelable: false });
+  env.pointer(button, "pointercancel", 100, -100, { cancelable: false });
   const sceneSnap = env.animations.find((a) => a.target === env.sceneImgB);
   assert.ok(sceneSnap, "active scene snapback animation exists");
   const frames = sceneSnap.frames;
@@ -1440,8 +1452,9 @@ await (async () => {
   env.fire(env.sceneImgB, "load");
   assert.equal(env.sceneImgB.classList.contains("is-active"), true);
   env.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
   assert.ok(env.sceneImgA.src.includes("b-bg"));
@@ -1475,16 +1488,65 @@ await (async () => {
   view2.render(snapshot({ items: heroOnly, transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
   // Preview layer is A (the layer holding stale srcset); clear must happen before hero/fallback src assignment.
   env2.sentence.querySelector(".title-viewport").clientWidth = 400;
+  env2.sentence.querySelector(".title-viewport").clientHeight = 400;
   const button2 = env2.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env2.pointer(button2, "pointerdown", 300, 100);
+  env2.pointer(button2, "pointerdown", 100, 300);
   env2.advance(10);
-  env2.pointer(button2, "pointermove", 200, 100);
+  env2.pointer(button2, "pointermove", 100, 200);
   assert.equal(env2.sceneImgA.getAttribute("srcset"), null, "fallback/hero reuse also clears srcset");
   assert.equal(env2.sceneImgA.getAttribute("sizes"), null);
   assert.ok(env2.sceneImgA.src.includes("arcade-hero.webp"));
-  env2.pointer(button2, "pointercancel", 200, 100, { cancelable: false });
+  env2.pointer(button2, "pointercancel", 100, 200, { cancelable: false });
   await env2.finishAnimations();
   view2.destroy();
+})();
+
+// 27. Horizontal swipes hop without scrolling options; vertical rail window centers the selected option.
+await (async () => {
+  const env = createEnvironment();
+  const hops = [];
+  const steps = [];
+  const view = createView(env, {
+    onStep(direction) { steps.push(direction); return true; },
+    onHop(direction) { hops.push(direction); return true; },
+  });
+  view.render(snapshot());
+  const viewport = env.sentence.querySelector(".title-viewport");
+  viewport.clientWidth = 400;
+  viewport.clientHeight = 400;
+  env.pointer(env.stage, "pointerdown", 100, 300);
+  env.advance(10);
+  env.pointer(env.stage, "pointermove", 350, 300);
+  env.pointer(env.stage, "pointerup", 350, 300);
+  assert.deepEqual(hops, [-1], "right swipe hops previous");
+  assert.deepEqual(steps, [], "horizontal swipe never steps selection");
+  env.pointer(env.stage, "pointerdown", 350, 300);
+  env.advance(10);
+  env.pointer(env.stage, "pointermove", 50, 300);
+  env.pointer(env.stage, "pointerup", 50, 300);
+  assert.deepEqual(hops, [-1, 1], "left swipe hops next");
+  assert.deepEqual(steps, [], "horizontal swipe still never calls onStep");
+  view.destroy();
+
+  const railEnv = createEnvironment();
+  const selected = [];
+  const railView = createView(railEnv, { onSelect: (key) => selected.push(key) });
+  const eightLetters = ["A", "B", "C", "D", "E", "F", "G", "H"].map((key) => letterItem(key));
+  railView.render(snapshot({
+    level: "letter",
+    items: eightLetters,
+    selectedIndex: 0,
+    selectedKey: "A",
+    wheel: { level: "letter", path: "/mame", items: eightLetters, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  const buttons = railEnv.rail.querySelectorAll(".rail-item");
+  assert.equal(buttons.length, 5, "windowed rail shows five options");
+  assert.deepEqual(buttons.map((b) => b.getAttribute("data-key")), ["G", "H", "A", "B", "C"]);
+  assert.ok(railEnv.rail.classList.contains("is-windowed"));
+  assert.ok(buttons[2].classList.contains("is-selected"));
+  buttons[4].click();
+  assert.deepEqual(selected, ["C"], "tapping a vertical option selects its key");
+  railView.destroy();
 })();
 
 console.log("stage-motion tests passed");
