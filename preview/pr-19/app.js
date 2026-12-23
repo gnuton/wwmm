@@ -2392,6 +2392,27 @@
     metaEl.textContent = `${count.toLocaleString()} ${count === 1 ? "game" : "games"} · ${platformCount.toLocaleString()} ${platformCount === 1 ? "platform" : "platforms"} · catalog loaded`;
   }
 
+  async function loadFavoritePlatformCatalogs() {
+    const manifest = typeof Catalog.getManifest === "function" ? Catalog.getManifest() : null;
+    if (!manifest || !Array.isArray(manifest.platforms)) return [];
+    const platformIds = new Set();
+    for (const key of favoriteKeys) {
+      if (typeof key !== "string") continue;
+      const sep = key.indexOf(":");
+      if (sep > 0) platformIds.add(key.slice(0, sep));
+    }
+    const failures = [];
+    await Promise.all(Array.from(platformIds).filter((id) => Catalog.needsPlatformLoad(id)).map(async (id) => {
+      try {
+        await Catalog.loadPlatform(id);
+      } catch (error) {
+        failures.push(id);
+        console.warn(`Could not load catalog for favorite platform "${id}"`, error);
+      }
+    }));
+    return failures;
+  }
+
   async function init() {
     setGameActionsEnabled(false);
     bindInput();
@@ -2404,10 +2425,17 @@
       await Catalog.load();
       registry = window.PlatformRegistry.getCurrent();
       if (!registry) throw new Error("Platform registry is unavailable");
+      const favoriteLoadFailures = await loadFavoritePlatformCatalogs();
       menuStore = MenuStore.createStore(MenuStore.getDefaultStorage());
       stageView = createStageView();
       mountMenuRuntime({ initial: true });
-      if (!hasPendingCatalogLoads()) setStatus("");
+      if (!hasPendingCatalogLoads()) {
+        if (favoriteLoadFailures.length > 0) {
+          setStatus(`Could not load saved favorites for: ${favoriteLoadFailures.join(", ")}`);
+        } else {
+          setStatus("");
+        }
+      }
     } catch (e) {
       setStatus(`Catalog load failed: ${e.message || e}`);
       console.error(e);
