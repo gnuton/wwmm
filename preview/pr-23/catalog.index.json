@@ -1,0 +1,2100 @@
+{
+  "schemaVersion": 3,
+  "generatedAt": "2026-12-24T03:01:32.437Z",
+  "legalNotice": "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
+  "defaultPlatform": "mame",
+  "platforms": [
+    {
+      "id": "mame",
+      "order": 10,
+      "count": 1646,
+      "file": "catalog.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 19
+        },
+        {
+          "bucket": "A",
+          "count": 78
+        },
+        {
+          "bucket": "B",
+          "count": 122
+        },
+        {
+          "bucket": "C",
+          "count": 101
+        },
+        {
+          "bucket": "D",
+          "count": 110
+        },
+        {
+          "bucket": "E",
+          "count": 29
+        },
+        {
+          "bucket": "F",
+          "count": 55
+        },
+        {
+          "bucket": "G",
+          "count": 94
+        },
+        {
+          "bucket": "H",
+          "count": 46
+        },
+        {
+          "bucket": "I",
+          "count": 15
+        },
+        {
+          "bucket": "J",
+          "count": 30
+        },
+        {
+          "bucket": "K",
+          "count": 55
+        },
+        {
+          "bucket": "L",
+          "count": 45
+        },
+        {
+          "bucket": "M",
+          "count": 134
+        },
+        {
+          "bucket": "N",
+          "count": 30
+        },
+        {
+          "bucket": "O",
+          "count": 21
+        },
+        {
+          "bucket": "P",
+          "count": 104
+        },
+        {
+          "bucket": "Q",
+          "count": 8
+        },
+        {
+          "bucket": "R",
+          "count": 78
+        },
+        {
+          "bucket": "S",
+          "count": 230
+        },
+        {
+          "bucket": "T",
+          "count": 147
+        },
+        {
+          "bucket": "U",
+          "count": 16
+        },
+        {
+          "bucket": "V",
+          "count": 23
+        },
+        {
+          "bucket": "W",
+          "count": 34
+        },
+        {
+          "bucket": "X",
+          "count": 9
+        },
+        {
+          "bucket": "Y",
+          "count": 2
+        },
+        {
+          "bucket": "Z",
+          "count": 11
+        }
+      ]
+    },
+    {
+      "id": "nes",
+      "order": 20,
+      "count": 2462,
+      "file": "catalogs/nes.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 19
+        },
+        {
+          "bucket": "A",
+          "count": 107
+        },
+        {
+          "bucket": "B",
+          "count": 146
+        },
+        {
+          "bucket": "C",
+          "count": 127
+        },
+        {
+          "bucket": "D",
+          "count": 180
+        },
+        {
+          "bucket": "E",
+          "count": 27
+        },
+        {
+          "bucket": "F",
+          "count": 121
+        },
+        {
+          "bucket": "G",
+          "count": 118
+        },
+        {
+          "bucket": "H",
+          "count": 76
+        },
+        {
+          "bucket": "I",
+          "count": 52
+        },
+        {
+          "bucket": "J",
+          "count": 49
+        },
+        {
+          "bucket": "K",
+          "count": 99
+        },
+        {
+          "bucket": "L",
+          "count": 47
+        },
+        {
+          "bucket": "M",
+          "count": 221
+        },
+        {
+          "bucket": "N",
+          "count": 95
+        },
+        {
+          "bucket": "O",
+          "count": 20
+        },
+        {
+          "bucket": "P",
+          "count": 114
+        },
+        {
+          "bucket": "Q",
+          "count": 5
+        },
+        {
+          "bucket": "R",
+          "count": 109
+        },
+        {
+          "bucket": "S",
+          "count": 285
+        },
+        {
+          "bucket": "T",
+          "count": 279
+        },
+        {
+          "bucket": "U",
+          "count": 27
+        },
+        {
+          "bucket": "V",
+          "count": 12
+        },
+        {
+          "bucket": "W",
+          "count": 77
+        },
+        {
+          "bucket": "X",
+          "count": 6
+        },
+        {
+          "bucket": "Y",
+          "count": 22
+        },
+        {
+          "bucket": "Z",
+          "count": 22
+        }
+      ]
+    },
+    {
+      "id": "snes",
+      "order": 30,
+      "count": 3487,
+      "file": "catalogs/snes.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 10
+        },
+        {
+          "bucket": "A",
+          "count": 141
+        },
+        {
+          "bucket": "B",
+          "count": 170
+        },
+        {
+          "bucket": "C",
+          "count": 121
+        },
+        {
+          "bucket": "D",
+          "count": 179
+        },
+        {
+          "bucket": "E",
+          "count": 54
+        },
+        {
+          "bucket": "F",
+          "count": 164
+        },
+        {
+          "bucket": "G",
+          "count": 116
+        },
+        {
+          "bucket": "H",
+          "count": 127
+        },
+        {
+          "bucket": "I",
+          "count": 45
+        },
+        {
+          "bucket": "J",
+          "count": 129
+        },
+        {
+          "bucket": "K",
+          "count": 129
+        },
+        {
+          "bucket": "L",
+          "count": 87
+        },
+        {
+          "bucket": "M",
+          "count": 228
+        },
+        {
+          "bucket": "N",
+          "count": 128
+        },
+        {
+          "bucket": "O",
+          "count": 40
+        },
+        {
+          "bucket": "P",
+          "count": 210
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 133
+        },
+        {
+          "bucket": "S",
+          "count": 745
+        },
+        {
+          "bucket": "T",
+          "count": 258
+        },
+        {
+          "bucket": "U",
+          "count": 52
+        },
+        {
+          "bucket": "V",
+          "count": 21
+        },
+        {
+          "bucket": "W",
+          "count": 118
+        },
+        {
+          "bucket": "X",
+          "count": 14
+        },
+        {
+          "bucket": "Y",
+          "count": 42
+        },
+        {
+          "bucket": "Z",
+          "count": 23
+        }
+      ]
+    },
+    {
+      "id": "sega-md",
+      "order": 40,
+      "count": 1498,
+      "file": "catalogs/sega-md.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 8
+        },
+        {
+          "bucket": "A",
+          "count": 77
+        },
+        {
+          "bucket": "B",
+          "count": 87
+        },
+        {
+          "bucket": "C",
+          "count": 98
+        },
+        {
+          "bucket": "D",
+          "count": 70
+        },
+        {
+          "bucket": "E",
+          "count": 40
+        },
+        {
+          "bucket": "F",
+          "count": 60
+        },
+        {
+          "bucket": "G",
+          "count": 48
+        },
+        {
+          "bucket": "H",
+          "count": 26
+        },
+        {
+          "bucket": "I",
+          "count": 10
+        },
+        {
+          "bucket": "J",
+          "count": 47
+        },
+        {
+          "bucket": "K",
+          "count": 23
+        },
+        {
+          "bucket": "L",
+          "count": 39
+        },
+        {
+          "bucket": "M",
+          "count": 114
+        },
+        {
+          "bucket": "N",
+          "count": 57
+        },
+        {
+          "bucket": "O",
+          "count": 19
+        },
+        {
+          "bucket": "P",
+          "count": 100
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 64
+        },
+        {
+          "bucket": "S",
+          "count": 211
+        },
+        {
+          "bucket": "T",
+          "count": 170
+        },
+        {
+          "bucket": "U",
+          "count": 14
+        },
+        {
+          "bucket": "V",
+          "count": 21
+        },
+        {
+          "bucket": "W",
+          "count": 62
+        },
+        {
+          "bucket": "X",
+          "count": 7
+        },
+        {
+          "bucket": "Y",
+          "count": 8
+        },
+        {
+          "bucket": "Z",
+          "count": 15
+        }
+      ]
+    },
+    {
+      "id": "c64",
+      "order": 50,
+      "count": 6901,
+      "file": "catalogs/c64.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 75
+        },
+        {
+          "bucket": "A",
+          "count": 372
+        },
+        {
+          "bucket": "B",
+          "count": 481
+        },
+        {
+          "bucket": "C",
+          "count": 550
+        },
+        {
+          "bucket": "D",
+          "count": 424
+        },
+        {
+          "bucket": "E",
+          "count": 171
+        },
+        {
+          "bucket": "F",
+          "count": 296
+        },
+        {
+          "bucket": "G",
+          "count": 305
+        },
+        {
+          "bucket": "H",
+          "count": 243
+        },
+        {
+          "bucket": "I",
+          "count": 157
+        },
+        {
+          "bucket": "J",
+          "count": 119
+        },
+        {
+          "bucket": "K",
+          "count": 165
+        },
+        {
+          "bucket": "L",
+          "count": 204
+        },
+        {
+          "bucket": "M",
+          "count": 496
+        },
+        {
+          "bucket": "N",
+          "count": 125
+        },
+        {
+          "bucket": "O",
+          "count": 123
+        },
+        {
+          "bucket": "P",
+          "count": 477
+        },
+        {
+          "bucket": "Q",
+          "count": 68
+        },
+        {
+          "bucket": "R",
+          "count": 269
+        },
+        {
+          "bucket": "S",
+          "count": 852
+        },
+        {
+          "bucket": "T",
+          "count": 426
+        },
+        {
+          "bucket": "U",
+          "count": 57
+        },
+        {
+          "bucket": "V",
+          "count": 70
+        },
+        {
+          "bucket": "W",
+          "count": 259
+        },
+        {
+          "bucket": "X",
+          "count": 24
+        },
+        {
+          "bucket": "Y",
+          "count": 17
+        },
+        {
+          "bucket": "Z",
+          "count": 76
+        }
+      ]
+    },
+    {
+      "id": "dos",
+      "order": 60,
+      "count": 12105,
+      "file": "catalogs/dos.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 158
+        },
+        {
+          "bucket": "A",
+          "count": 763
+        },
+        {
+          "bucket": "B",
+          "count": 937
+        },
+        {
+          "bucket": "C",
+          "count": 1198
+        },
+        {
+          "bucket": "D",
+          "count": 937
+        },
+        {
+          "bucket": "E",
+          "count": 386
+        },
+        {
+          "bucket": "F",
+          "count": 500
+        },
+        {
+          "bucket": "G",
+          "count": 465
+        },
+        {
+          "bucket": "H",
+          "count": 508
+        },
+        {
+          "bucket": "I",
+          "count": 264
+        },
+        {
+          "bucket": "J",
+          "count": 238
+        },
+        {
+          "bucket": "K",
+          "count": 243
+        },
+        {
+          "bucket": "L",
+          "count": 537
+        },
+        {
+          "bucket": "M",
+          "count": 870
+        },
+        {
+          "bucket": "N",
+          "count": 246
+        },
+        {
+          "bucket": "O",
+          "count": 250
+        },
+        {
+          "bucket": "P",
+          "count": 692
+        },
+        {
+          "bucket": "Q",
+          "count": 118
+        },
+        {
+          "bucket": "R",
+          "count": 513
+        },
+        {
+          "bucket": "S",
+          "count": 1602
+        },
+        {
+          "bucket": "T",
+          "count": 680
+        }
+      ]
+    },
+    {
+      "id": "gb",
+      "order": 70,
+      "count": 1776,
+      "file": "catalogs/gb.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 17
+        },
+        {
+          "bucket": "A",
+          "count": 95
+        },
+        {
+          "bucket": "B",
+          "count": 152
+        },
+        {
+          "bucket": "C",
+          "count": 107
+        },
+        {
+          "bucket": "D",
+          "count": 90
+        },
+        {
+          "bucket": "K",
+          "count": 78
+        },
+        {
+          "bucket": "L",
+          "count": 74
+        },
+        {
+          "bucket": "M",
+          "count": 204
+        },
+        {
+          "bucket": "N",
+          "count": 87
+        },
+        {
+          "bucket": "O",
+          "count": 30
+        },
+        {
+          "bucket": "P",
+          "count": 212
+        },
+        {
+          "bucket": "Q",
+          "count": 10
+        },
+        {
+          "bucket": "R",
+          "count": 76
+        },
+        {
+          "bucket": "S",
+          "count": 254
+        },
+        {
+          "bucket": "T",
+          "count": 147
+        },
+        {
+          "bucket": "U",
+          "count": 21
+        },
+        {
+          "bucket": "V",
+          "count": 11
+        },
+        {
+          "bucket": "W",
+          "count": 62
+        },
+        {
+          "bucket": "X",
+          "count": 5
+        },
+        {
+          "bucket": "Y",
+          "count": 22
+        },
+        {
+          "bucket": "Z",
+          "count": 22
+        }
+      ]
+    },
+    {
+      "id": "gbc",
+      "order": 80,
+      "count": 2464,
+      "file": "catalogs/gbc.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 41
+        },
+        {
+          "bucket": "A",
+          "count": 92
+        },
+        {
+          "bucket": "B",
+          "count": 138
+        },
+        {
+          "bucket": "C",
+          "count": 126
+        },
+        {
+          "bucket": "D",
+          "count": 178
+        },
+        {
+          "bucket": "E",
+          "count": 40
+        },
+        {
+          "bucket": "F",
+          "count": 87
+        },
+        {
+          "bucket": "G",
+          "count": 133
+        },
+        {
+          "bucket": "H",
+          "count": 97
+        },
+        {
+          "bucket": "I",
+          "count": 22
+        },
+        {
+          "bucket": "J",
+          "count": 43
+        },
+        {
+          "bucket": "K",
+          "count": 75
+        },
+        {
+          "bucket": "L",
+          "count": 122
+        },
+        {
+          "bucket": "M",
+          "count": 190
+        },
+        {
+          "bucket": "N",
+          "count": 74
+        },
+        {
+          "bucket": "O",
+          "count": 24
+        },
+        {
+          "bucket": "P",
+          "count": 203
+        },
+        {
+          "bucket": "Q",
+          "count": 16
+        },
+        {
+          "bucket": "R",
+          "count": 108
+        },
+        {
+          "bucket": "S",
+          "count": 279
+        },
+        {
+          "bucket": "T",
+          "count": 160
+        },
+        {
+          "bucket": "U",
+          "count": 15
+        },
+        {
+          "bucket": "V",
+          "count": 14
+        },
+        {
+          "bucket": "W",
+          "count": 78
+        },
+        {
+          "bucket": "X",
+          "count": 25
+        },
+        {
+          "bucket": "Y",
+          "count": 37
+        },
+        {
+          "bucket": "Z",
+          "count": 47
+        }
+      ]
+    },
+    {
+      "id": "gba",
+      "order": 90,
+      "count": 2454,
+      "file": "catalogs/gba.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 114
+        },
+        {
+          "bucket": "A",
+          "count": 97
+        },
+        {
+          "bucket": "B",
+          "count": 159
+        },
+        {
+          "bucket": "C",
+          "count": 172
+        },
+        {
+          "bucket": "D",
+          "count": 56
+        },
+        {
+          "bucket": "I",
+          "count": 30
+        },
+        {
+          "bucket": "J",
+          "count": 40
+        },
+        {
+          "bucket": "K",
+          "count": 114
+        },
+        {
+          "bucket": "L",
+          "count": 56
+        },
+        {
+          "bucket": "M",
+          "count": 351
+        },
+        {
+          "bucket": "N",
+          "count": 61
+        },
+        {
+          "bucket": "O",
+          "count": 38
+        },
+        {
+          "bucket": "P",
+          "count": 211
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 99
+        },
+        {
+          "bucket": "S",
+          "count": 384
+        },
+        {
+          "bucket": "T",
+          "count": 273
+        },
+        {
+          "bucket": "U",
+          "count": 23
+        },
+        {
+          "bucket": "V",
+          "count": 14
+        },
+        {
+          "bucket": "W",
+          "count": 71
+        },
+        {
+          "bucket": "X",
+          "count": 10
+        },
+        {
+          "bucket": "Y",
+          "count": 48
+        },
+        {
+          "bucket": "Z",
+          "count": 30
+        }
+      ]
+    },
+    {
+      "id": "sms",
+      "order": 100,
+      "count": 447,
+      "file": "catalogs/sms.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 1
+        },
+        {
+          "bucket": "A",
+          "count": 47
+        },
+        {
+          "bucket": "B",
+          "count": 20
+        },
+        {
+          "bucket": "C",
+          "count": 26
+        },
+        {
+          "bucket": "D",
+          "count": 18
+        },
+        {
+          "bucket": "E",
+          "count": 7
+        },
+        {
+          "bucket": "F",
+          "count": 19
+        },
+        {
+          "bucket": "G",
+          "count": 34
+        },
+        {
+          "bucket": "H",
+          "count": 13
+        },
+        {
+          "bucket": "I",
+          "count": 2
+        },
+        {
+          "bucket": "J",
+          "count": 7
+        },
+        {
+          "bucket": "K",
+          "count": 7
+        },
+        {
+          "bucket": "L",
+          "count": 9
+        },
+        {
+          "bucket": "M",
+          "count": 31
+        },
+        {
+          "bucket": "N",
+          "count": 3
+        },
+        {
+          "bucket": "O",
+          "count": 9
+        },
+        {
+          "bucket": "P",
+          "count": 27
+        },
+        {
+          "bucket": "Q",
+          "count": 2
+        },
+        {
+          "bucket": "R",
+          "count": 17
+        },
+        {
+          "bucket": "S",
+          "count": 71
+        },
+        {
+          "bucket": "T",
+          "count": 38
+        },
+        {
+          "bucket": "U",
+          "count": 2
+        },
+        {
+          "bucket": "V",
+          "count": 2
+        },
+        {
+          "bucket": "W",
+          "count": 24
+        },
+        {
+          "bucket": "X",
+          "count": 3
+        },
+        {
+          "bucket": "Y",
+          "count": 2
+        },
+        {
+          "bucket": "Z",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "id": "gg",
+      "order": 110,
+      "count": 466,
+      "file": "catalogs/gg.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 1
+        },
+        {
+          "bucket": "A",
+          "count": 23
+        },
+        {
+          "bucket": "B",
+          "count": 20
+        },
+        {
+          "bucket": "C",
+          "count": 25
+        },
+        {
+          "bucket": "D",
+          "count": 27
+        },
+        {
+          "bucket": "E",
+          "count": 9
+        },
+        {
+          "bucket": "F",
+          "count": 18
+        },
+        {
+          "bucket": "G",
+          "count": 26
+        },
+        {
+          "bucket": "H",
+          "count": 11
+        },
+        {
+          "bucket": "I",
+          "count": 4
+        },
+        {
+          "bucket": "J",
+          "count": 17
+        },
+        {
+          "bucket": "K",
+          "count": 11
+        },
+        {
+          "bucket": "L",
+          "count": 5
+        },
+        {
+          "bucket": "M",
+          "count": 36
+        },
+        {
+          "bucket": "N",
+          "count": 21
+        },
+        {
+          "bucket": "O",
+          "count": 2
+        },
+        {
+          "bucket": "P",
+          "count": 40
+        },
+        {
+          "bucket": "Q",
+          "count": 1
+        },
+        {
+          "bucket": "R",
+          "count": 12
+        },
+        {
+          "bucket": "S",
+          "count": 72
+        },
+        {
+          "bucket": "T",
+          "count": 49
+        },
+        {
+          "bucket": "U",
+          "count": 2
+        },
+        {
+          "bucket": "V",
+          "count": 5
+        },
+        {
+          "bucket": "W",
+          "count": 19
+        },
+        {
+          "bucket": "X",
+          "count": 3
+        },
+        {
+          "bucket": "Y",
+          "count": 2
+        },
+        {
+          "bucket": "Z",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "pce",
+      "order": 120,
+      "count": 210,
+      "file": "catalogs/pce.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 1
+        },
+        {
+          "bucket": "A",
+          "count": 10
+        },
+        {
+          "bucket": "B",
+          "count": 20
+        },
+        {
+          "bucket": "C",
+          "count": 14
+        },
+        {
+          "bucket": "D",
+          "count": 21
+        },
+        {
+          "bucket": "E",
+          "count": 1
+        },
+        {
+          "bucket": "F",
+          "count": 16
+        },
+        {
+          "bucket": "G",
+          "count": 9
+        },
+        {
+          "bucket": "H",
+          "count": 5
+        },
+        {
+          "bucket": "I",
+          "count": 2
+        },
+        {
+          "bucket": "J",
+          "count": 6
+        },
+        {
+          "bucket": "K",
+          "count": 8
+        },
+        {
+          "bucket": "L",
+          "count": 3
+        },
+        {
+          "bucket": "M",
+          "count": 9
+        },
+        {
+          "bucket": "N",
+          "count": 11
+        },
+        {
+          "bucket": "O",
+          "count": 7
+        },
+        {
+          "bucket": "P",
+          "count": 10
+        },
+        {
+          "bucket": "R",
+          "count": 7
+        },
+        {
+          "bucket": "S",
+          "count": 21
+        },
+        {
+          "bucket": "T",
+          "count": 16
+        },
+        {
+          "bucket": "V",
+          "count": 5
+        },
+        {
+          "bucket": "W",
+          "count": 5
+        },
+        {
+          "bucket": "X",
+          "count": 1
+        },
+        {
+          "bucket": "Y",
+          "count": 1
+        },
+        {
+          "bucket": "Z",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ngp",
+      "order": 130,
+      "count": 114,
+      "file": "catalogs/ngp.json",
+      "letters": [
+        {
+          "bucket": "B",
+          "count": 8
+        },
+        {
+          "bucket": "C",
+          "count": 3
+        },
+        {
+          "bucket": "D",
+          "count": 10
+        },
+        {
+          "bucket": "E",
+          "count": 2
+        },
+        {
+          "bucket": "F",
+          "count": 5
+        },
+        {
+          "bucket": "G",
+          "count": 1
+        },
+        {
+          "bucket": "I",
+          "count": 1
+        },
+        {
+          "bucket": "K",
+          "count": 7
+        },
+        {
+          "bucket": "L",
+          "count": 1
+        },
+        {
+          "bucket": "M",
+          "count": 8
+        },
+        {
+          "bucket": "N",
+          "count": 15
+        },
+        {
+          "bucket": "O",
+          "count": 1
+        },
+        {
+          "bucket": "P",
+          "count": 31
+        },
+        {
+          "bucket": "R",
+          "count": 3
+        },
+        {
+          "bucket": "S",
+          "count": 17
+        },
+        {
+          "bucket": "T",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ws",
+      "order": 140,
+      "count": 359,
+      "file": "catalogs/ws.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 7
+        },
+        {
+          "bucket": "A",
+          "count": 7
+        },
+        {
+          "bucket": "B",
+          "count": 14
+        },
+        {
+          "bucket": "C",
+          "count": 15
+        },
+        {
+          "bucket": "D",
+          "count": 37
+        },
+        {
+          "bucket": "E",
+          "count": 3
+        },
+        {
+          "bucket": "F",
+          "count": 19
+        },
+        {
+          "bucket": "G",
+          "count": 14
+        },
+        {
+          "bucket": "H",
+          "count": 16
+        },
+        {
+          "bucket": "I",
+          "count": 6
+        },
+        {
+          "bucket": "J",
+          "count": 4
+        },
+        {
+          "bucket": "K",
+          "count": 18
+        },
+        {
+          "bucket": "L",
+          "count": 7
+        },
+        {
+          "bucket": "M",
+          "count": 25
+        },
+        {
+          "bucket": "N",
+          "count": 10
+        },
+        {
+          "bucket": "O",
+          "count": 7
+        },
+        {
+          "bucket": "P",
+          "count": 14
+        },
+        {
+          "bucket": "R",
+          "count": 16
+        },
+        {
+          "bucket": "S",
+          "count": 48
+        },
+        {
+          "bucket": "T",
+          "count": 27
+        },
+        {
+          "bucket": "U",
+          "count": 6
+        },
+        {
+          "bucket": "V",
+          "count": 4
+        },
+        {
+          "bucket": "W",
+          "count": 29
+        },
+        {
+          "bucket": "X",
+          "count": 2
+        },
+        {
+          "bucket": "Y",
+          "count": 3
+        },
+        {
+          "bucket": "Z",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "atari-2600",
+      "order": 150,
+      "count": 842,
+      "file": "catalogs/atari-2600.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 9
+        },
+        {
+          "bucket": "A",
+          "count": 69
+        },
+        {
+          "bucket": "B",
+          "count": 87
+        },
+        {
+          "bucket": "C",
+          "count": 73
+        },
+        {
+          "bucket": "D",
+          "count": 37
+        },
+        {
+          "bucket": "E",
+          "count": 16
+        },
+        {
+          "bucket": "F",
+          "count": 33
+        },
+        {
+          "bucket": "G",
+          "count": 32
+        },
+        {
+          "bucket": "H",
+          "count": 17
+        },
+        {
+          "bucket": "I",
+          "count": 15
+        },
+        {
+          "bucket": "J",
+          "count": 7
+        },
+        {
+          "bucket": "K",
+          "count": 15
+        },
+        {
+          "bucket": "L",
+          "count": 15
+        },
+        {
+          "bucket": "M",
+          "count": 62
+        },
+        {
+          "bucket": "N",
+          "count": 7
+        },
+        {
+          "bucket": "O",
+          "count": 17
+        },
+        {
+          "bucket": "P",
+          "count": 41
+        },
+        {
+          "bucket": "Q",
+          "count": 7
+        },
+        {
+          "bucket": "R",
+          "count": 42
+        },
+        {
+          "bucket": "S",
+          "count": 150
+        },
+        {
+          "bucket": "T",
+          "count": 38
+        },
+        {
+          "bucket": "U",
+          "count": 3
+        },
+        {
+          "bucket": "V",
+          "count": 14
+        },
+        {
+          "bucket": "W",
+          "count": 26
+        },
+        {
+          "bucket": "X",
+          "count": 4
+        },
+        {
+          "bucket": "Y",
+          "count": 2
+        },
+        {
+          "bucket": "Z",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "atari-5200",
+      "order": 160,
+      "count": 119,
+      "file": "catalogs/atari-5200.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 1
+        },
+        {
+          "bucket": "A",
+          "count": 9
+        },
+        {
+          "bucket": "B",
+          "count": 14
+        },
+        {
+          "bucket": "C",
+          "count": 7
+        },
+        {
+          "bucket": "D",
+          "count": 4
+        },
+        {
+          "bucket": "F",
+          "count": 4
+        },
+        {
+          "bucket": "G",
+          "count": 6
+        },
+        {
+          "bucket": "H",
+          "count": 1
+        },
+        {
+          "bucket": "J",
+          "count": 4
+        },
+        {
+          "bucket": "K",
+          "count": 5
+        },
+        {
+          "bucket": "L",
+          "count": 2
+        },
+        {
+          "bucket": "M",
+          "count": 15
+        },
+        {
+          "bucket": "P",
+          "count": 6
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 10
+        },
+        {
+          "bucket": "S",
+          "count": 16
+        },
+        {
+          "bucket": "T",
+          "count": 3
+        },
+        {
+          "bucket": "V",
+          "count": 1
+        },
+        {
+          "bucket": "W",
+          "count": 1
+        },
+        {
+          "bucket": "X",
+          "count": 3
+        },
+        {
+          "bucket": "Y",
+          "count": 1
+        },
+        {
+          "bucket": "Z",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "atari-7800",
+      "order": 170,
+      "count": 146,
+      "file": "catalogs/atari-7800.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 3
+        },
+        {
+          "bucket": "A",
+          "count": 7
+        },
+        {
+          "bucket": "B",
+          "count": 7
+        },
+        {
+          "bucket": "C",
+          "count": 12
+        },
+        {
+          "bucket": "D",
+          "count": 15
+        },
+        {
+          "bucket": "F",
+          "count": 8
+        },
+        {
+          "bucket": "G",
+          "count": 5
+        },
+        {
+          "bucket": "H",
+          "count": 2
+        },
+        {
+          "bucket": "I",
+          "count": 6
+        },
+        {
+          "bucket": "J",
+          "count": 4
+        },
+        {
+          "bucket": "K",
+          "count": 10
+        },
+        {
+          "bucket": "M",
+          "count": 14
+        },
+        {
+          "bucket": "N",
+          "count": 2
+        },
+        {
+          "bucket": "O",
+          "count": 2
+        },
+        {
+          "bucket": "P",
+          "count": 10
+        },
+        {
+          "bucket": "R",
+          "count": 6
+        },
+        {
+          "bucket": "S",
+          "count": 12
+        },
+        {
+          "bucket": "T",
+          "count": 14
+        },
+        {
+          "bucket": "W",
+          "count": 3
+        },
+        {
+          "bucket": "X",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "atari-lynx",
+      "order": 180,
+      "count": 121,
+      "file": "catalogs/atari-lynx.json",
+      "letters": [
+        {
+          "bucket": "A",
+          "count": 3
+        },
+        {
+          "bucket": "B",
+          "count": 15
+        },
+        {
+          "bucket": "C",
+          "count": 9
+        },
+        {
+          "bucket": "D",
+          "count": 6
+        },
+        {
+          "bucket": "E",
+          "count": 5
+        },
+        {
+          "bucket": "F",
+          "count": 3
+        },
+        {
+          "bucket": "G",
+          "count": 5
+        },
+        {
+          "bucket": "H",
+          "count": 4
+        },
+        {
+          "bucket": "I",
+          "count": 2
+        },
+        {
+          "bucket": "J",
+          "count": 3
+        },
+        {
+          "bucket": "K",
+          "count": 3
+        },
+        {
+          "bucket": "L",
+          "count": 8
+        },
+        {
+          "bucket": "M",
+          "count": 4
+        },
+        {
+          "bucket": "N",
+          "count": 3
+        },
+        {
+          "bucket": "P",
+          "count": 7
+        },
+        {
+          "bucket": "Q",
+          "count": 2
+        },
+        {
+          "bucket": "R",
+          "count": 9
+        },
+        {
+          "bucket": "S",
+          "count": 11
+        },
+        {
+          "bucket": "T",
+          "count": 8
+        },
+        {
+          "bucket": "V",
+          "count": 1
+        },
+        {
+          "bucket": "W",
+          "count": 3
+        },
+        {
+          "bucket": "X",
+          "count": 5
+        },
+        {
+          "bucket": "Z",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "virtual-boy",
+      "order": 190,
+      "count": 77,
+      "file": "catalogs/virtual-boy.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 4
+        },
+        {
+          "bucket": "B",
+          "count": 8
+        },
+        {
+          "bucket": "C",
+          "count": 2
+        },
+        {
+          "bucket": "E",
+          "count": 2
+        },
+        {
+          "bucket": "F",
+          "count": 6
+        },
+        {
+          "bucket": "G",
+          "count": 2
+        },
+        {
+          "bucket": "H",
+          "count": 5
+        },
+        {
+          "bucket": "I",
+          "count": 2
+        },
+        {
+          "bucket": "J",
+          "count": 2
+        },
+        {
+          "bucket": "M",
+          "count": 5
+        },
+        {
+          "bucket": "N",
+          "count": 3
+        },
+        {
+          "bucket": "P",
+          "count": 1
+        },
+        {
+          "bucket": "R",
+          "count": 3
+        },
+        {
+          "bucket": "S",
+          "count": 17
+        },
+        {
+          "bucket": "T",
+          "count": 4
+        },
+        {
+          "bucket": "V",
+          "count": 10
+        },
+        {
+          "bucket": "W",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "coleco",
+      "order": 200,
+      "count": 200,
+      "file": "catalogs/coleco.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 2
+        },
+        {
+          "bucket": "A",
+          "count": 10
+        },
+        {
+          "bucket": "B",
+          "count": 15
+        },
+        {
+          "bucket": "C",
+          "count": 15
+        },
+        {
+          "bucket": "D",
+          "count": 14
+        },
+        {
+          "bucket": "E",
+          "count": 4
+        },
+        {
+          "bucket": "F",
+          "count": 16
+        },
+        {
+          "bucket": "G",
+          "count": 6
+        },
+        {
+          "bucket": "H",
+          "count": 2
+        },
+        {
+          "bucket": "I",
+          "count": 2
+        },
+        {
+          "bucket": "J",
+          "count": 6
+        },
+        {
+          "bucket": "K",
+          "count": 2
+        },
+        {
+          "bucket": "L",
+          "count": 6
+        },
+        {
+          "bucket": "M",
+          "count": 17
+        },
+        {
+          "bucket": "N",
+          "count": 2
+        },
+        {
+          "bucket": "O",
+          "count": 3
+        },
+        {
+          "bucket": "P",
+          "count": 10
+        },
+        {
+          "bucket": "Q",
+          "count": 3
+        },
+        {
+          "bucket": "R",
+          "count": 7
+        },
+        {
+          "bucket": "S",
+          "count": 33
+        },
+        {
+          "bucket": "T",
+          "count": 10
+        },
+        {
+          "bucket": "U",
+          "count": 1
+        },
+        {
+          "bucket": "V",
+          "count": 5
+        },
+        {
+          "bucket": "W",
+          "count": 5
+        },
+        {
+          "bucket": "Y",
+          "count": 1
+        },
+        {
+          "bucket": "Z",
+          "count": 3
+        }
+      ]
+    }
+  ]
+}

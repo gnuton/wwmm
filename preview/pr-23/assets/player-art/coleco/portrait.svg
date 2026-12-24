@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 844" width="44" height="844" role="img" aria-label="ColecoVision side art (portrait)">
+<title>ColecoVision - portrait side art</title>
+<defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(320, 42%, 16%)"/>
+      <stop offset="0.35" stop-color="hsl(320, 34%, 10%)"/>
+      <stop offset="0.72" stop-color="hsl(195, 30%, 7%)"/>
+      <stop offset="1" stop-color="hsl(195, 28%, 4%)"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="hsl(320, 86%, 62%)" stop-opacity="0.44"/>
+      <stop offset="0.55" stop-color="hsl(195, 86%, 60%)" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="hsl(195, 86%, 60%)" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(320, 86%, 62%)"/>
+      <stop offset="1" stop-color="hsl(195, 86%, 60%)"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#faf5e9"/><stop offset="1" stop-color="#e2d6be"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(320, 86%, 62%)" stop-opacity="0.15"/>
+      <stop offset="0.22" stop-color="hsl(320, 86%, 62%)" stop-opacity="0.9"/>
+      <stop offset="0.5" stop-color="hsl(195, 86%, 60%)" stop-opacity="0.35"/>
+      <stop offset="0.78" stop-color="hsl(320, 86%, 62%)" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="hsl(195, 86%, 60%)" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="edgeGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="hsl(320, 86%, 62%)" stop-opacity="0"/>
+      <stop offset="1" stop-color="hsl(320, 86%, 62%)" stop-opacity="0.34"/>
+    </linearGradient>
+    <pattern id="pat" width="12" height="12" patternUnits="userSpaceOnUse"><g transform="scale(0.3)"><rect x="3" y="3" width="14" height="12" rx="2" fill="none" stroke="hsl(320, 86%, 62%)" stroke-width="1.6" opacity=".55"/><rect x="21" y="3" width="14" height="12" rx="2" fill="hsl(320, 86%, 62%)" opacity=".25"/><rect x="3" y="21" width="14" height="12" rx="2" fill="hsl(195, 86%, 60%)" opacity=".24"/><rect x="21" y="21" width="14" height="12" rx="2" fill="none" stroke="#f4efe3" stroke-width="1.6" opacity=".28"/></g></pattern>
+  </defs>
+<g>
+    <rect width="44" height="844" fill="url(#bg)"/>
+    <ellipse cx="22" cy="552" rx="30" ry="180" fill="url(#glow)"/>
+    <ellipse cx="22" cy="150" rx="24" ry="160" fill="url(#glow)" opacity="0.5"/>
+    <path d="M44 0 L25.52 0 L12.32 844 L44 844 Z" fill="url(#accent)" opacity="0.045"/>
+    <path d="M0 219.44 L44 151.92 L44 211 L0 278.52 Z" fill="url(#accent)" opacity="0.055"/>
+    <rect width="44" height="844" fill="url(#pat)" opacity="0.88"/>
+    <line x1="0" y1="261.64" x2="44" y2="227.88" stroke="hsl(320, 86%, 62%)" stroke-width="1" opacity="0.18"/>
+  </g>
+<g>
+    <rect x="3" y="5" width="38" height="834" rx="12" fill="none" stroke="hsl(320, 86%, 62%)" stroke-opacity="0.18" stroke-width="1.5"/>
+    <rect x="34" y="0" width="10" height="844" fill="url(#edgeGlow)"/>
+    <rect x="42" y="0" width="2" height="844" fill="url(#edge)"/>
+    <line x1="1.5" y1="16" x2="1.5" y2="828" stroke="hsl(195, 86%, 60%)" stroke-opacity="0.22" stroke-width="1.5"/>
+    <path d="M9 15 V9 H15" fill="none" stroke="hsl(195, 86%, 60%)" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9 829 V835 H15" fill="none" stroke="hsl(195, 86%, 60%)" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+<g>
+      <rect x="19" y="103" width="6" height="6" rx="1" transform="rotate(45 22 106)" fill="url(#accent)"/>
+      <line x1="22" y1="80" x2="22" y2="94" stroke="hsl(320, 86%, 62%)" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+      <line x1="22" y1="118" x2="22" y2="136" stroke="hsl(320, 86%, 62%)" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+      <circle cx="22" cy="72" r="1.6" fill="hsl(195, 86%, 60%)" opacity="0.75"/>
+    </g>
+<g>
+      <line x1="22" y1="362" x2="22" y2="370" stroke="hsl(320, 86%, 62%)" stroke-width="1.2" opacity="0.35"/>
+      <line x1="22" y1="494" x2="22" y2="534" stroke="hsl(320, 86%, 62%)" stroke-width="1.2" stroke-dasharray="2 5" opacity="0.32"/>
+    </g>
+<g>
+    <rect x="8" y="167" width="28" height="196" rx="13" fill="hsl(320, 86%, 62%)" opacity="0.08"/>
+    <rect x="11" y="170" width="22" height="190" rx="10" fill="url(#plate)" stroke="hsl(320, 55%, 38%)" stroke-opacity="0.44" stroke-width="1.2"/>
+    <rect x="12.5" y="171.5" width="19" height="187" rx="8.5" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1"/>
+    <rect x="15" y="168" width="14" height="3" rx="1.5" fill="url(#accent)"/>
+  <g transform="translate(22 265) rotate(-90)">
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3ODIgMjU2IiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJ4TWlkWU1pZCBtZWV0IiB2ZXJzaW9uPSIxLjEiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCB4MT0iMTciIHkxPSIxMjgiIHgyPSI3NjciIHkyPSIxMjgiIGlkPSJncmFkaWVudCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIHN0eWxlPSJzdG9wLWNvbG9yOiNmMDkwYTc7c3RvcC1vcGFjaXR5OjEiIG9mZnNldD0iMCIvPjxzdG9wIHN0eWxlPSJzdG9wLWNvbG9yOiNlZjdiNzU7c3RvcC1vcGFjaXR5OjEiIG9mZnNldD0iMC4xNDk0NzA3NiIvPjxzdG9wIHN0eWxlPSJzdG9wLWNvbG9yOiNlZTZlNWU7c3RvcC1vcGFjaXR5OjEiIG9mZnNldD0iMC4yNTYzODM2OSIvPjxzdG9wIHN0eWxlPSJzdG9wLWNvbG9yOiNmY2U3MmM7c3RvcC1vcGFjaXR5OjEiIG9mZnNldD0iMC41ODkzNzE0NCIvPjxzdG9wIHN0eWxlPSJzdG9wLWNvbG9yOiNhY2RlZTQ7c3RvcC1vcGFjaXR5OjEiIG9mZnNldD0iMC44MTMxMjc0NiIvPjxzdG9wIHN0eWxlPSJzdG9wLWNvbG9yOiNhM2RkZjI7c3RvcC1vcGFjaXR5OjEiIG9mZnNldD0iMSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxwYXRoIGQ9Im0gMTQyLjE4NzUsMTMyLjIxODc1IGMgMy43MTg0NSwyLjU5NTcxIDcuNzg2NDcsNC45MTM5OSAxMi41LDYuMjgxMjUgTCAxMzEuNTkzNzUsMTcyLjQ2ODc1IDExNC4wNjI1LDE0MCAxMzAsMTQwIGMgMy4yNTg1NywwIDYuODY0MDksLTAuNzc0OTEgOS41LC0zLjQwNjI1IDEuMjkyNzgsLTEuMjkwNTQgMi4xNDkyNiwtMi43ODY4MiAyLjY4NzUsLTQuMzc1IHogTSA0NSwxIEMgMjkuNDg4NjM0LDEgMTguMDEyMjM3LDcuNDA5Mjg5OSAxMC45Njg3NSwxNS43NSAzLjkyNTI2MzMsMjQuMDkwNzEgMSwzMy45NDA5OTkgMSw0MiBsIDAsNTUgMCwwLjAzMTI1IGMgMC4wMjY2NzgsOS45MDA0NyAzLjczMjQ3MjMsMjAuMDIxNzEgMTAuMjUsMjguMDMxMjUgNS44NDE4MjMsNy4xNzkxNSAxNC4yNzc0OCwxMi42NTE5IDI0LjI1LDEzLjcxODc1IGwgNjguMzc1LDExMy4zMTI1IDEuNzUsMi45MDYyNSAzLjM3NSwwIDQ0LDAgMy4zMTI1LDAgMS43ODEyNSwtMi44MTI1IEwgMjAzLDE4MC44MTI1IDIwMywyMzkgbCAwLDAuMDMxMiBjIDAuMDI3MiwzLjY1ODQ2IDAuNzkwMjksNy41Mjc3IDMuMzc1LDEwLjc4MTI1IEMgMjA4Ljk1OTcxLDI1My4wNjYwNSAyMTMuMzg5MywyNTUgMjE4LDI1NSBsIDE0NywwIGMgNS4zMzY5MywwLjAxMzYgMTAuNDg4NjQsLTEuNjU1NzIgMTUuMTI1LC0zLjg3NSAxLjM0ODEzLC0wLjY0NTMxIDIuNDkxMjIsLTEuNDMxNTcgMy43MTg3NSwtMi4xNTYyNSBDIDM4NS45NzUsMjUyLjEyNzc5IDM5MC4wOTcyMSwyNTUgMzk1LDI1NSBsIDM3LjkzNzUsMCBjIDAuMDIxMiwyZS00IDAuMDQxMywtMS4yZS00IDAuMDYyNSwwIDQuODU4OTMsMC4wMjg1IDkuMjc5NzQsLTEuOTk3NDYgMTIuMDMxMjUsLTUuMTI1IDAuNDA3OTgsLTAuNDYzNzQgMC43MjEzOCwtMC45NzQwNCAxLjA2MjUsLTEuNDY4NzUgQyA0NTIuNDY2MDgsMjUyLjE0NjA1IDQ2MC4yNDQyNCwyNTUgNDY4LDI1NSBsIDg0LDAgMC4zNzUsMCAwLjM0Mzc1LC0wLjAzMTIgYyAxMy43NzY5MywtMS42OTQgMTkuMjA3MjcsLTQuMzI4MSAyMi44NzUsLTYuNTkzNzUgQyA1NzguMzgxNTQsMjUyLjMxNDkyIDU4Mi4yNDkzMiwyNTUgNTg3LDI1NSBsIDM4LDAgYyAzLjQyNTkzLDAgNi4xOTk0NiwtMS4wMjMyMyA5LjQwNjI1LC0zLjIxODc1IEMgNjM3LjYxMzA0LDI0OS41ODU3MyA2NDEsMjQ1LjQzOTc3IDY0MSwyNDAgbCAwLC02MiAyNSwwIGMgMS41NTE4MSwwLjAwMyAzLjU5NzI0LDAuNjgxMTUgNC45Mzc1LDEuNzgxMjUgQyA2NzIuMjc3NzYsMTgwLjg4MTM1IDY3MywxODIuMDQ1NTkgNjczLDE4NCBsIDAsNTYgMCwwLjAzMTIgYyAwLjAyOSwzLjczNTAzIDEuNDA5NzIsNi40NzQ3MSAzLjc1LDkuMzQzNzUgMi4zNDAyOCwyLjg2OTA0IDYuMjU1MjIsNS42MjUgMTEuMjUsNS42MjUgbCAzOSwwIGMgNC4zNjcxMSwwIDcuNTg1OTMsLTIuMDc0MzMgMTAuMTg3NSwtNC42MjUgQyA3MzkuNzg5MDcsMjQ3LjgyNDMzIDc0MiwyNDQuNDgwMzMgNzQyLDI0MCBsIDAsLTc3IDAsLTAuMzc1IC0wLjA2MjUsLTAuMzc1IGMgLTAuNzExOTQsLTUuNjQzNDggLTEuMTgwNTQsLTEzLjAwMDc2IC02LjgxMjUsLTIyLjI1IGwgNC41NjI1LDAgYyAwLjEwNjQ1LDAuMDA2IDAuMjA2MjksLTAuMDA1IDAuMzEyNSwwIDExLjQ1NDgzLDAuNDkzNyAyMS41MTk2OSwtNS43NTg2NiAyOC43NSwtMTMuNTMxMjUgQyA3NzYuMDQ3MzUsMTE4LjYyNDA5IDc4MSwxMDkuMTg4MDQgNzgxLDEwMCBsIDAsLTU4IDAsLTAuMDMxMjUgQyA3ODAuOTc1OTYsMzIuNzY4MTAyIDc3Ny4xMTA0NywyMi44NjA0MjYgNzY5Ljg0Mzc1LDE0Ljg3NSA3NjIuNTc3MDMsNi44ODk1NzQxIDc1MS41OTA1MSwxIDczOCwxIEwgNjUzLDEgQyA2NDMuNzc2MDgsMSA2MzUuNzg0NzQsNC40NDczMTc4IDYyOS4zMTI1LDguODEyNSA2MjguODk1NjgsNy45NTIzMjQzIDYyOC41NDk1Myw3LjA4NjM5MSA2MjcuOTM3NSw2LjI1IDYyNS45NzIxNiwzLjU2NDIxMjYgNjIyLjM3MDIxLDEgNjE4LDEgbCAtODYsMCBjIC03Ljg0ODE4LDAgLTE0LjE3NTI3LDIuMjg2MTk5NiAtMTksNC45Njg3NSBMIDUxMywxIGwgLTYsMCAtMTM3LDAgLTYsMCAwLDYgMCw3MSAtMTksMCAtMC4wMzEyLDAgLTAuMDMxMiwwIGMgLTEuMTcyODIsMC4wMTQ2MyAtMy41NzYxLC0wLjUxNTc0MiAtNC45Njg3NSwtMS40Mzc1IEMgMzM4LjU3NjEsNzUuNjQwNzQyIDMzOCw3NS4wMjc5MTYgMzM4LDczIGwgMCwtNTggQyAzMzgsNi41Mjg4MzQ4IDMzMC41NzEwMSwxIDMyMywxIGwgLTM4LDAgYyAtNC40OTIxNCwwIC04LjIyMTY1LDIuMjU3MDk0NCAtMTAuNjg3NSw0Ljk2ODc1IC0wLjM3NDI4LDAuNDExNTkzMSAtMC41NzU0OSwwLjkwOTA4NTkgLTAuOTA2MjUsMS4zNDM3NSBDIDI2Ny45NTg4MSw0LjA0MDY5NzEgMjYxLjY3OTcxLDEgMjU0LDEgTCAxNjQsMSBDIDE1NS4wNDksMSAxNDcuODE2OTUsNC43MzQyMTUyIDE0Mi4xNTYyNSw4LjgxMjUgMTQxLjU2MzUxLDcuNDYyNzYwNSAxNDAuNjc5NTksNi4yNjk1NjIgMTM5LjU2MjUsNS4wOTM3NSAxMzcuNDI3MTcsMi44NDYxNzE3IDEzNC4wMDAwOSwxIDEzMCwxIEwgNDUsMSB6IiBzdHlsZT0iZmlsbDojZmZmZmZmO2ZpbGwtb3BhY2l0eToxO2ZpbGwtcnVsZTpub256ZXJvO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDoxMjttYXJrZXI6bm9uZSIvPjxwYXRoIGQ9Im0gMTM3LDIxIGMgNS4wMzg5NiwtNC44OTY5OTggMTQuODEyMzgsLTE0IDI3LC0xNCBsIDkwLDAgYyA4LjI2MDA3LDAgMTUuMTUyMDEsNC43MDkwNzYgMjIsOSAwLjMwNjU0LC00LjAxMzM5OCA0LjAyNTI4LC05IDksLTkgbCAzOCwwIGMgNC41NDEzMiwwIDksMy40Mzk3MDIgOSw4IGwgMCw1OCBjIDAsOC4wNzg3MjggOC4xMjQ5NywxMS4wNjA4MTQgMTMsMTEgbCAyNSwwIDAsLTc3IDEzNywwIDAsMTEgYyAzLjAzODE3LC0yLjkzODQyOCAxMC45MTIzMywtMTEgMjUsLTExIGwgODYsMCBjIDQuNDU0NjYsMCA2LjgwMTI5LDQuNzcyOTExIDcsOCBsIDAsNSBjIDUuOTk4NzIsLTYuMjgzNDkyIDE2LjQwMDcsLTEzIDI4LC0xMyBsIDg1LDAgYyAyMy43OTg2OSwwIDM2Ljk2MTEzLDIwLjEyMzY5OSAzNywzNSBsIDAsNTggYyAwLDEzLjM2ODAzIC0xNi43MzY5NSwzNC45ODUyOCAtMzUsMzQgbCAtMTcsMCBjIDEyLjI2OTU1LDEzLjI4OTcyIDExLjk3MDgxLDIwLjg0MTc1IDEzLDI5IGwgMCw3NyBjIDAsNC4yNjcwOCAtNS4wMDY5OCw5IC05LDkgbCAtMzksMCBjIC01LjYzMTYsMCAtOC45Nzc3MywtNi4xMzU1OCAtOSwtOSBsIDAsLTU2IGMgMCwtNy41ODg0NiAtNi45ODA2OSwtMTEuOTg4OTMgLTEzLC0xMiBsIC0zMSwwIDAsNjggYyAwLDYuMTgzMjMgLTcuMjU5NTksOSAtMTAsOSBsIC0zOCwwIGMgLTMuNTI0MTcsMCAtNy4yNzU1NCwtMy4xNzMzOCAtOSwtOSAtNi41MzEyMiwzLjEwNDE3IC02LjA3MDA1LDYuNTQ5NDMgLTI2LDkgbCAtODQsMCBjIC04LjM5OTczLDAgLTE5LjM3NTY1LC01LjIzMzA4IC0yNSwtMTAgMCw0Ljk5NTExIC0zLjI1NzYyLDEwLjA2NDU3IC0xMCwxMCBsIC0zOCwwIGMgLTYuNTM3NjIsMCAtOCwtNi40NzU5OCAtOCwtMTAgLTMuNzY0OTksNC41MjY4MyAtMTQuMTMyMjUsMTAuMDE5OTkgLTIyLDEwIGwgLTE0NywwIGMgLTYuNTA0NDksMCAtOC45NTg1OCwtNC40MTgwNCAtOSwtMTAgbCAwLC03OSAtNTYsODkgLTQ0LDAgTCAzOSwxMzMgQyAyMC4wNDM4MDEsMTMzIDcuMDQ0OTk5NCwxMTMuNjk5OTIgNyw5NyBMIDcsNDIgQyA3LDI5LjAwMDgxOCAxNy4xMzU1Myw3IDQ1LDcgbCA4NSwwIGMgNC41Nzg4LDAgNywzLjkxNjQ0NiA3LDYgeiBtIDI4LDExMyBjIC0xMS45MzU5OCwwIC0yMS40NTI4OSwtNi45NTA1NCAtMjgsLTE0IGwgMCw3IGMgLTAuMTIzMzksNC45NDA0OSAtMi4xOTg2Myw3IC03LDcgbCAtMjYsMCAyNyw1MCB6IiBzdHlsZT0iZmlsbDojMDAwMDAwO3N0cm9rZTpub25lIi8+PHBhdGggZD0ibSAzODYsMTMxIDAsMzEgLTg4LDAgYyAtMTAuMDU3OTQsMCAtOS40OTU3NywxMCAwLDEwIDAsMCAzOC42NjY2NywwIDU4LDAgNDUuMTg3MTksMCA0NS4xNzQ4Nyw2NyAwLDY3IC0zMC4zMzMzMywwIC05MSwwIC05MSwwIGwgMCwtMzAgYyAwLDAgNTgsMCA4NywwIDEwLjQxMjQ1LDAgOS43MDUwNCwtMTAgMCwtMTAgLTE4LDAgLTU0LDAgLTU0LDAgLTQ2LjQzNTI0LDAgLTQ2LjI3MDk0LC02OCAwLC02OCAyOS4zMzMzMywwIDg4LDAgODgsMCB6IG0gMjAyLDAgMTAzLDAgYyAxOC40ODY2NSwwIDM0Ljk1NzM2LDE0LjM1MzA4IDM1LDM0IGwgMCw3NCAtMzcsMCAwLC02NCBjIDAsLTEwLjY4MTIxIC02LjM1Mjg0LC0xMi44NDcwNiAtMTQsLTEzIGwgLTUwLDAgMCw3NyAtMzcsMCB6IG0gLTk3LDMwLjEyMDg1IGMgLTkuODMwNDEsMC4wNTggLTE0LDYuMjMwMSAtMTQsMTMuODc5MTUgbCAwLDIwIGMgMCw4LjMwODI1IDcuMTQzNzEsMTQgMTQsMTQgbCA0MSwwIGMgNC44NjEzOCwwIDEzLC0zLjI5MTMzIDEzLC0xNCBsIDAsLTIwIGMgMCwtNi43MjY1NyAtNC4wOTgwMywtMTQuMTczMzMgLTEzLC0xNC4xMjA4NSB6IE0gNDc3LDEzMSBsIDY5LDAgYyAyMS45MDExNiwwIDM2LDE0LjkxNjM1IDM2LDMzIGwgMCw0MCBjIDAsMjguMzY0MzMgLTI0LjUwNjI3LDM1IC0zNiwzNSBsIC02OSwwIGMgLTI1LjkxNzc5LDAgLTM3LC0yMC44NTMwOCAtMzcsLTM1IGwgMCwtNDAgYyAwLC0yMy4wMzA4OCAyMC42MTA3MSwtMzMgMzcsLTMzIHogbSAtODEsMCAzNywwIDAsMTA4IC0zNywwIHogbSAtMTc4LDAgMzcsMCAwLDEwOCAtMzcsMCB6IG0gLTE2OCwwIDQxLDAgNDAsNzAgNDcsLTcwIDM0LDAgLTY0LDEwOCAtMzMuNjE3NDUsMCB6IG0gMzMwLC0xMTQgMTE3LDAgMCwyNyAtODEsMCAwLDEwIDgxLDAgMCwyNyAtODEsMCBjIDAsOS45MjcxOTggNy4yOTE1MSwxNCAxNSwxNCBsIDY2LDAgMCwyOSAtODUsMCBjIC0xOS4wNDM4NSwwIC0zMi4xMzkyNywtMTUuODA4OTYgLTMyLjA5NTA5LC0zMyB6IG0gLTk0LDAgMzYsMCAwLDY0IGMgMCw5LjE5NDI4MSA2LjkyOTI4LDE0LjA5NTQzOSAxNSwxNCBsIDM5LDAgMCwyOSAtNTYsMCBjIC0xNS44OTkzMywwIC0zNCwtNy4xNDY4MiAtMzQsLTMzIHogbSAzMzIsLTAuMDAxOCAtODEsMCBjIC0yMy4zMDUyOSwwIC0zMi45NDY3MywyMS40Mzc0MDkgLTMzLDMzIGwgMCw0MCBjIDAsMjUuOTQxMjcgMjEuMzQwMzEsMzUuMTUxNyAzMywzNSBsIDgxLDAgMCwtMzAgLTYyLDAgYyAtNC40MTE2NywwIC0xNSwtMy4yNjY5MDIgLTE1LC0xMyBsIDAsLTIxIGMgMCwtMTAuMDAzNjA2IDcuNTMwNzQsLTE0IDE1LC0xNCBsIDYyLDAgeiBtIDU4LDMwLjEyMjY5MSBjIC05LjgzMDQxLDAuMDU3OTUgLTE0LDYuMjMwMTAzIC0xNCwxMy44NzkxNDkgbCAwLDIwIGMgMCw4LjMwODI1MiA3LjE0MzcxLDE0IDE0LDE0IGwgNDEsMCBjIDQuODYxMzgsMCAxMywtMy4yOTEzMyAxMywtMTQgbCAwLC0yMCBjIDAsLTYuNzI2NTcyIC00LjA5ODAzLC0xNC4xNzMzMjggLTEzLC0xNC4xMjA4NSB6IG0gLTE0LC0zMC4xMjA4NTEgNjksMCBjIDIxLjkwMTE2LDAgMzYsMTQuOTE2MzU2IDM2LDMzIGwgMCw0MCBDIDc2NywxMTguMzY0MzMgNzQyLjQ5MzczLDEyNSA3MzEsMTI1IGwgLTY5LDAgYyAtMjUuOTE3NzksMCAtMzcsLTIwLjg1MzA4IC0zNywtMzUuMDAwMDAzIGwgMCwtNDAgYyAwLC0yMy4wMzA4ODMgMjAuNjEwNzEsLTMzIDM3LC0zMyB6IE0gMTg4LDQ3LjEyMDg1MSBDIDE3OC4xNjk1OSw0Ny4xNzg4MDMgMTc0LDUzLjM1MDk1NCAxNzQsNjEgbCAwLDIwIGMgMCw4LjMwODI1MiA3LjE0MzcxLDE0IDE0LDE0IGwgNDEsMCBjIDQuODYxMzgsMCAxMywtMy4yOTEzMyAxMywtMTQgbCAwLC0yMCBjIDAsLTYuNzI2NTcyIC00LjA5ODAzLC0xNC4xNzMzMjggLTEzLC0xNC4xMjA4NSB6IE0gMTc0LDE3IGwgNjksMCBjIDIxLjkwMTE2LDAgMzYsMTQuOTE2MzU2IDM2LDMzIGwgMCw0MCBjIDAsMjguMzY0MzMgLTI0LjUwNjI3LDM1IC0zNiwzNSBsIC02OSwwIGMgLTI1LjkxNzc5LDAgLTM2LC0yMC44NTMwOCAtMzYsLTM1IGwgMCwtNDAgYyAwLC0yMy4wMzA4ODMgMTkuNjEwNzEsLTMzIDM2LC0zMyB6IG0gLTQzLDAgLTgxLDAgQyAyNi42OTQ3MDUsMTcgMTcuMDUzMjY2LDM4LjQzNzQwOSAxNyw1MCBsIDAsNDAgYyAwLDI1Ljk0MTI3IDIxLjM0MDMxMywzNS4xNTE3IDMzLDM1IGwgODEsMCAwLC0zMCAtNjMsMCBDIDYzLjU4ODMzMyw5NSA1Myw5MS43MzMwOTggNTMsODIgTCA1Myw2MSBDIDUzLDUwLjk5NjM5NCA2MC41MzA3MzgsNDcgNjgsNDcgbCA2MywwIHoiIHN0eWxlPSJmaWxsOnVybCgjZ3JhZGllbnQpO2ZpbGwtb3BhY2l0eToxO3N0cm9rZTpub25lIi8+PC9zdmc+" x="-88" y="-9" width="176" height="18" preserveAspectRatio="xMidYMid meet"/>
+    </g></g>
+<g>
+      <g transform="translate(22 424) rotate(-90)">
+        <text x="0" y="3.15" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="1.08" fill="#f4efe3" fill-opacity="0.95">COLECOVISION</text>
+      </g>
+      <circle cx="22" cy="376.04" r="1.6" fill="hsl(195, 86%, 60%)" opacity="0.75"/>
+      <circle cx="22" cy="471.96" r="1.6" fill="hsl(195, 86%, 60%)" opacity="0.75"/>
+    </g>
+<g>
+    <circle cx="22" cy="552" r="12" fill="none" stroke="hsl(320, 86%, 62%)" stroke-width="1" stroke-dasharray="1.5 5" opacity="0.5"/>
+    <circle cx="22" cy="552" r="14" fill="none" stroke="hsl(195, 86%, 60%)" stroke-width="1.4" stroke-dasharray="14 40" stroke-linecap="round" opacity="0.6" transform="rotate(-40 22 552)"/>
+    
+    <g transform="translate(11 541) scale(0.11)" stroke-linecap="round" stroke-linejoin="round">
+      
+    <g fill="none" stroke-width="6" stroke-linecap="round" opacity="0.75">
+      <path d="M14 62 C50 40 150 40 186 62" stroke="#ef4444"/>
+      <path d="M18 72 C54 52 146 52 182 72" stroke="#f97316"/>
+      <path d="M22 82 C58 64 142 64 178 82" stroke="#facc15"/>
+      <path d="M26 92 C62 76 138 76 174 92" stroke="#22c55e"/>
+      <path d="M30 102 C66 88 134 88 170 102" stroke="#38bdf8"/>
+    </g>
+    <rect x="26" y="62" width="148" height="54" rx="7" fill="#1b1e25" stroke="hsl(320, 86%, 62%)" stroke-width="3"/>
+    <rect x="82" y="54" width="36" height="12" rx="3" fill="#0b0e13" stroke="#f4efe3" stroke-opacity="0.35" stroke-width="2"/>
+    <rect x="34" y="70" width="132" height="7" rx="3.5" fill="#cbd5e1" opacity="0.55"/>
+    <rect x="38" y="88" width="22" height="5" rx="2.5" fill="#ef4444"/>
+    <rect x="62" y="88" width="22" height="5" rx="2.5" fill="#facc15"/>
+    <rect x="86" y="88" width="22" height="5" rx="2.5" fill="#38bdf8"/>
+    <circle cx="146" cy="98" r="4" fill="hsl(195, 86%, 60%)"/>
+    <rect x="48" y="120" width="104" height="66" rx="10" fill="#272b36" stroke="hsl(320, 86%, 62%)" stroke-width="2.5"/>
+    <g fill="#12151c" stroke="#f4efe3" stroke-opacity="0.25" stroke-width="1">
+      <rect x="60" y="130" width="11" height="9" rx="2"/>
+      <rect x="75" y="130" width="11" height="9" rx="2"/>
+      <rect x="90" y="130" width="11" height="9" rx="2"/>
+      <rect x="60" y="143" width="11" height="9" rx="2"/>
+      <rect x="75" y="143" width="11" height="9" rx="2"/>
+      <rect x="90" y="143" width="11" height="9" rx="2"/>
+      <rect x="60" y="156" width="11" height="9" rx="2"/>
+      <rect x="75" y="156" width="11" height="9" rx="2"/>
+      <rect x="90" y="156" width="11" height="9" rx="2"/>
+      <rect x="60" y="169" width="11" height="9" rx="2"/>
+      <rect x="75" y="169" width="11" height="9" rx="2"/>
+      <rect x="90" y="169" width="11" height="9" rx="2"/>
+    </g>
+    <circle cx="128" cy="138" r="13" fill="#12151c" stroke="hsl(320, 86%, 62%)" stroke-width="2"/>
+    <circle cx="128" cy="135" r="7" fill="hsl(195, 86%, 60%)" stroke="#f4efe3" stroke-opacity="0.4" stroke-width="1.5"/>
+    <rect x="116" y="160" width="24" height="8" rx="4" fill="hsl(320, 86%, 62%)"/>
+    <rect x="116" y="172" width="24" height="8" rx="4" fill="hsl(195, 86%, 60%)"/>
+    <path d="M24 30 h8 v8 h-8z" fill="hsl(320, 86%, 62%)" opacity="0.65"/>
+    <path d="M170 166 h8 v8 h-8z" fill="hsl(195, 86%, 60%)" opacity="0.6"/>
+    </g>
+  </g>
+<g>
+    <rect x="12" y="626" width="20" height="8" rx="4" fill="#0b0f16" fill-opacity="0.55" stroke="hsl(320, 86%, 62%)" stroke-opacity="0.35" stroke-width="1"/>
+  <rect x="14" y="628" width="2" height="4" rx="2" fill="#ef4444"/><rect x="17.5" y="628" width="2" height="4" rx="2" fill="#f97316"/><rect x="21" y="628" width="2" height="4" rx="2" fill="#facc15"/><rect x="24.5" y="628" width="2" height="4" rx="2" fill="#22c55e"/><rect x="28" y="628" width="2" height="4" rx="2" fill="#38bdf8"/></g>
+<g><rect x="13.68" y="693.6" width="1.65" height="14.4" rx="0.55" fill="hsl(195, 86%, 60%)" opacity="0.62"/><rect x="16.69" y="692" width="1.62" height="16" rx="0.54" fill="#f4efe3" opacity="0.44"/><rect x="19.93" y="698.4" width="1.14" height="9.6" rx="0.38" fill="#f4efe3" opacity="0.44"/><rect x="22.99" y="695" width="1.02" height="13" rx="0.34" fill="hsl(195, 86%, 60%)" opacity="0.62"/><rect x="25.5" y="694.2" width="2.01" height="13.8" rx="0.67" fill="#f4efe3" opacity="0.44"/><rect x="28.89" y="695.6" width="1.23" height="12.4" rx="0.41" fill="#f4efe3" opacity="0.44"/></g>
+<g>
+    <rect x="19" y="739" width="6" height="6" rx="0.75" transform="rotate(45 22 742)" fill="none" stroke="hsl(320, 86%, 62%)" stroke-width="1.5" opacity="0.55"/>
+    <circle cx="22" cy="742" r="0.96" fill="hsl(195, 86%, 60%)" opacity="0.8"/>
+  </g>
+</svg>
