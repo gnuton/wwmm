@@ -6,6 +6,8 @@
  * Usage:
  *   node scripts/harvest-hf.mjs --dataset org/name --dir nes \
  *     --extensions .nes --out sources/roms/hf-nes.txt
+ *   node scripts/harvest-hf.mjs --dataset org/name --dir . \
+ *     --extensions .gb --out sources/roms/hf-gb.txt
  */
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -48,11 +50,12 @@ function parseNextLink(header) {
 async function main() {
   const args = parseArgs(process.argv);
   const dataset = args.get("dataset");
-  const dir = args.get("dir");
+  const rawDir = args.get("dir");
+  const dir = rawDir === "." ? "" : rawDir;
   const extensionsArg = args.get("extensions");
   const outArg = args.get("out");
-  if (!dataset || !dir || !extensionsArg || !outArg) {
-    console.error("Usage: node scripts/harvest-hf.mjs --dataset org/name --dir <dir> --extensions .ext1,.ext2 --out <path>");
+  if (!dataset || dir === undefined || !extensionsArg || !outArg) {
+    console.error("Usage: node scripts/harvest-hf.mjs --dataset org/name --dir <dir|.> --extensions .ext1,.ext2 --out <path>");
     process.exit(1);
   }
   const extensions = extensionsArg
@@ -64,7 +67,9 @@ async function main() {
     process.exit(1);
   }
 
-  let url = `https://huggingface.co/api/datasets/${dataset}/tree/main/${encodeURIComponent(dir)}`;
+  let url = dir
+    ? `https://huggingface.co/api/datasets/${dataset}/tree/main/${encodeURIComponent(dir)}`
+    : `https://huggingface.co/api/datasets/${dataset}/tree/main`;
   const seenUrls = new Set();
   const items = [];
   let pages = 0;
