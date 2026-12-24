@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "platforms": [
+    {
+      "id": "mame",
+      "label": "Arcade / MAME",
+      "shortLabel": "Arcade",
+      "order": 10,
+      "aliases": ["arcade"],
+      "romExtensions": [".zip", ".7z"],
+      "defaultCore": "arcade",
+      "allowedCores": ["arcade", "fbneo"],
+      "localDirs": ["roms", "roms/mame"]
+    },
+    {
+      "id": "nes",
+      "label": "Nintendo Entertainment System",
+      "shortLabel": "NES",
+      "order": 20,
+      "aliases": ["famicom"],
+      "romExtensions": [".nes", ".zip"],
+      "defaultCore": "fceumm",
+      "allowedCores": ["fceumm", "nestopia"],
+      "localDirs": ["roms/nes"]
+    },
+    {
+      "id": "snes",
+      "label": "Super Nintendo Entertainment System",
+      "shortLabel": "SNES",
+      "order": 30,
+      "aliases": ["super-nintendo", "sfc"],
+      "romExtensions": [".sfc", ".smc", ".zip"],
+      "defaultCore": "snes9x",
+      "allowedCores": ["snes9x"],
+      "localDirs": ["roms/snes"]
+    },
+    {
+      "id": "sega-md",
+      "label": "Sega Mega Drive / Genesis",
+      "shortLabel": "Mega Drive",
+      "order": 40,
+      "aliases": ["megadrive", "genesis", "sega-genesis"],
+      "romExtensions": [".md", ".gen", ".bin", ".zip"],
+      "defaultCore": "genesis_plus_gx",
+      "allowedCores": ["genesis_plus_gx"],
+      "localDirs": ["roms/sega-md"]
+    },
+    {
+      "id": "c64",
+      "label": "Commodore 64",
+      "shortLabel": "C64",
+      "order": 50,
+      "aliases": ["commodore-64"],
+      "romExtensions": [".d64", ".t64", ".tap", ".crt", ".prg", ".zip"],
+      "defaultCore": "vice_x64sc",
+      "allowedCores": ["vice_x64sc", "vice_x64"],
+      "localDirs": ["roms/c64"]
+    },
+    {
+      "id": "dos",
+      "label": "DOS",
+      "shortLabel": "DOS",
+      "order": 60,
+      "aliases": ["ms-dos", "msdos", "dosbox"],
+      "romExtensions": [".zip", ".conf", ".dosz"],
+      "defaultCore": "dosbox_pure",
+      "allowedCores": ["dosbox_pure"],
+      "localDirs": ["roms/dos"]
+    },
+    {
+      "id": "gb",
+      "label": "Game Boy",
+      "shortLabel": "Game Boy",
+      "order": 70,
+      "aliases": ["gameboy", "game-boy", "dmg"],
+      "romExtensions": [".gb", ".zip"],
+      "defaultCore": "gambatte",
+      "allowedCores": ["gambatte"],
+      "localDirs": ["roms/gb"]
+    },
+    {
+      "id": "gbc",
+      "label": "Game Boy Color",
+      "shortLabel": "GBC",
+      "order": 80,
+      "aliases": ["gameboy-color", "game-boy-color", "cgb"],
+      "romExtensions": [".gbc", ".gb", ".zip"],
+      "defaultCore": "gambatte",
+      "allowedCores": ["gambatte"],
+      "localDirs": ["roms/gbc"]
+    },
+    {
+      "id": "gba",
+      "label": "Game Boy Advance",
+      "shortLabel": "GBA",
+      "order": 90,
+      "aliases": ["gameboy-advance", "game-boy-advance"],
+      "romExtensions": [".gba", ".zip"],
+      "defaultCore": "mgba",
+      "allowedCores": ["mgba"],
+      "localDirs": ["roms/gba"]
+    },
+    {
+      "id": "sms",
+      "label": "Sega Master System",
+      "shortLabel": "Master System",
+      "order": 100,
+      "aliases": ["mastersystem", "sega-master-system", "mark-iii"],
+      "romExtensions": [".sms", ".zip"],
+      "defaultCore": "smsplus",
+      "allowedCores": ["smsplus", "genesis_plus_gx"],
+      "localDirs": ["roms/sms"]
+    },
+    {
+      "id": "gg",
+      "label": "Sega Game Gear",
+      "shortLabel": "Game Gear",
+      "order": 110,
+      "aliases": ["gamegear", "game-gear", "sega-game-gear"],
+      "romExtensions": [".gg", ".zip"],
+      "defaultCore": "genesis_plus_gx",
+      "allowedCores": ["genesis_plus_gx"],
+      "localDirs": ["roms/gg"]
+    },
+    {
+      "id": "pce",
+      "label": "PC Engine / TurboGrafx-16",
+      "shortLabel": "PC Engine",
+      "order": 120,
+      "aliases": ["pc-engine", "turbografx", "turbografx-16", "tg16", "turbo-grafx"],
+      "romExtensions": [".pce", ".cue", ".ccd", ".iso", ".img", ".bin", ".chd", ".zip"],
+      "defaultCore": "mednafen_pce",
+      "allowedCores": ["mednafen_pce"],
+      "localDirs": ["roms/pce"]
+    },
+    {
+      "id": "ngp",
+      "label": "Neo Geo Pocket",
+      "shortLabel": "Neo Geo Pocket",
+      "order": 130,
+      "aliases": ["neo-geo-pocket", "neogeo-pocket", "ngpc", "neo-geo-pocket-color"],
+      "romExtensions": [".ngp", ".ngc", ".zip"],
+      "defaultCore": "mednafen_ngp",
+      "allowedCores": ["mednafen_ngp"],
+      "localDirs": ["roms/ngp"]
+    },
+    {
+      "id": "ws",
+      "label": "WonderSwan",
+      "shortLabel": "WonderSwan",
+      "order": 140,
+      "aliases": ["wonderswan", "wonderswan-color", "wsc", "bandai-wonderswan"],
+      "romExtensions": [".ws", ".wsc", ".zip"],
+      "defaultCore": "mednafen_wswan",
+      "allowedCores": ["mednafen_wswan"],
+      "localDirs": ["roms/ws"]
+    },
+    {
+      "id": "atari-2600",
+      "label": "Atari 2600",
+      "shortLabel": "Atari 2600",
+      "order": 150,
+      "aliases": ["atari2600", "2600"],
+      "romExtensions": [".a26", ".bin", ".zip"],
+      "defaultCore": "stella2014",
+      "allowedCores": ["stella2014"],
+      "localDirs": ["roms/atari-2600"]
+    },
+    {
+      "id": "atari-5200",
+      "label": "Atari 5200",
+      "shortLabel": "Atari 5200",
+      "order": 160,
+      "aliases": ["atari5200", "5200"],
+      "romExtensions": [".a52", ".bin", ".zip"],
+      "defaultCore": "a5200",
+      "allowedCores": ["a5200"],
+      "localDirs": ["roms/atari-5200"]
+    },
+    {
+      "id": "atari-7800",
+      "label": "Atari 7800",
+      "shortLabel": "Atari 7800",
+      "order": 170,
+      "aliases": ["atari7800", "7800"],
+      "romExtensions": [".a78", ".bin", ".zip"],
+      "defaultCore": "prosystem",
+      "allowedCores": ["prosystem"],
+      "localDirs": ["roms/atari-7800"]
+    },
+    {
+      "id": "atari-lynx",
+      "label": "Atari Lynx",
+      "shortLabel": "Atari Lynx",
+      "order": 180,
+      "aliases": ["atarilynx", "lynx"],
+      "romExtensions": [".lnx", ".bin", ".zip"],
+      "defaultCore": "handy",
+      "allowedCores": ["handy"],
+      "localDirs": ["roms/atari-lynx"]
+    },
+    {
+      "id": "virtual-boy",
+      "label": "Virtual Boy",
+      "shortLabel": "Virtual Boy",
+      "order": 190,
+      "aliases": ["virtualboy", "vb"],
+      "romExtensions": [".vb", ".vboy", ".bin", ".zip"],
+      "defaultCore": "beetle_vb",
+      "allowedCores": ["beetle_vb"],
+      "localDirs": ["roms/virtual-boy"]
+    },
+    {
+      "id": "coleco",
+      "label": "ColecoVision",
+      "shortLabel": "ColecoVision",
+      "order": 200,
+      "aliases": ["colecovision", "coleco-vision"],
+      "romExtensions": [".col", ".cv", ".bin", ".rom", ".zip"],
+      "defaultCore": "gearcoleco",
+      "allowedCores": ["gearcoleco"],
+      "localDirs": ["roms/coleco"]
+    },
+    {
+      "id": "scummvm",
+      "label": "ScummVM",
+      "shortLabel": "ScummVM",
+      "order": 210,
+      "aliases": ["scumm", "scumm-vm"],
+      "romExtensions": [".zip", ".scm"],
+      "defaultCore": "scummvm",
+      "allowedCores": ["scummvm"],
+      "localDirs": ["roms/scummvm"]
+    }
+  ]
+}
