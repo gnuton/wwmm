@@ -24,10 +24,12 @@ function loadStageView() {
     "letterIntroSequence",
     "resolveSwipeRelease",
     "platformDisplayLabel",
+    "platformLogoUrl",
     "hueForKey",
     "platformHue",
     "gameMeta",
     "neighborItems",
+    "wheelNeighborEntries",
     "gameBackgroundUrl",
     "gameShotUrl",
     "initialsFor",
@@ -44,10 +46,12 @@ const {
   resolveSwipeRelease,
   MOTION,
   platformDisplayLabel,
+  platformLogoUrl,
   hueForKey,
   platformHue,
   gameMeta,
   neighborItems,
+  wheelNeighborEntries,
   gameBackgroundUrl,
   gameShotUrl,
   initialsFor,
@@ -62,6 +66,37 @@ assert.equal(platformDisplayLabel({ key: "mame", label: "Arcade / MAME" }), "MAM
 assert.equal(platformDisplayLabel({ platformId: "nes", label: "Nintendo Entertainment System" }), "NES");
 assert.equal(platformDisplayLabel({ shortLabel: "Game Boy" }), "Game Boy");
 assert.equal(platformDisplayLabel(null), "Platform");
+
+// 1b. Platform logo mapping (ids/aliases/labels) and local SVG assets.
+assert.equal(platformLogoUrl("mame"), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl("arcade"), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl("Arcade / MAME"), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl({ platformId: "mame", label: "Arcade / MAME" }), "assets/logos/mame.svg");
+assert.equal(platformLogoUrl("nes"), "assets/logos/nes.svg");
+assert.equal(platformLogoUrl("famicom"), "assets/logos/nes.svg");
+assert.equal(platformLogoUrl({ platformId: "nes", label: "Nintendo Entertainment System" }), "assets/logos/nes.svg");
+assert.equal(platformLogoUrl("snes"), "assets/logos/snes.svg");
+assert.equal(platformLogoUrl("sfc"), "assets/logos/snes.svg");
+assert.equal(platformLogoUrl({ key: "snes" }), "assets/logos/snes.svg");
+assert.equal(platformLogoUrl("sega-md"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("genesis"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("megadrive"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl({ platformId: "genesis", label: "Genesis" }), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("Sega Mega Drive / Genesis"), "assets/logos/sega-md.svg");
+assert.equal(platformLogoUrl("c64"), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl("commodore-64"), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl({ label: "Commodore 64" }), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl({ platformId: "favorites", key: "__favorites__", label: "Favorites" }), null);
+assert.equal(platformLogoUrl({ key: "unknown", label: "Unknown System" }), null);
+assert.equal(platformLogoUrl(""), null);
+assert.equal(platformLogoUrl(null), null);
+for (const file of ["mame.svg", "nes.svg", "snes.svg", "sega-md.svg", "c64.svg"]) {
+  const source = readFileSync(new URL(`../assets/logos/${file}`, import.meta.url), "utf8");
+  assert.ok(source.length > 500, `${file} logo is non-empty`);
+  assert.match(source, /<svg\b/i, `${file} is an SVG image`);
+  assert.doesNotMatch(source, /<script\b|<foreignObject\b|javascript:/i, `${file} has no scripts`);
+  assert.doesNotMatch(source, /(?:xlink:)?href\s*=\s*["']https?:|url\(\s*["']?https?:/i, `${file} has no external dependencies`);
+}
 
 // 2. Deterministic game hue in 0..359.
 assert.equal(hueForKey("mame:batman"), hueForKey("mame:batman"));
@@ -107,6 +142,31 @@ assert.deepEqual(neighborItems(["a", "b", "c"], 2), { prev: "b", next: "a" });
 assert.deepEqual(neighborItems(["a", "b"], 0), { prev: "b", next: "b" });
 assert.deepEqual(neighborItems(["a"], 0), { prev: null, next: null });
 assert.deepEqual(neighborItems([], 0), { prev: null, next: null });
+
+// 5b. Multi-neighbour wheel entries: up to 10 above/below, farthest first above, nearest first below.
+{
+  const letters = Array.from({ length: 27 }, (_, i) => String.fromCharCode(65 + i));
+  const wide = wheelNeighborEntries(letters, 10, 10);
+  assert.equal(wide.prev.length, 10, "ten previous entries above");
+  assert.equal(wide.next.length, 10, "ten next entries below");
+  assert.equal(wide.prev[0].item, "A", "farthest previous is first in DOM order");
+  assert.equal(wide.prev[9].item, "J", "nearest previous is last in DOM order");
+  assert.equal(wide.next[0].item, "L", "nearest next is first in DOM order");
+  assert.equal(wide.next[9].item, "U", "farthest next is last in DOM order");
+  const five = wheelNeighborEntries(["a", "b", "c", "d", "e"], 0, 10);
+  assert.deepEqual(five.prev.map((e) => e.item), ["d", "e"]);
+  assert.deepEqual(five.next.map((e) => e.item), ["b", "c"]);
+  const four = wheelNeighborEntries(["a", "b", "c", "d"], 0, 10);
+  assert.deepEqual(four.prev.map((e) => e.item), ["d"]);
+  assert.deepEqual(four.next.map((e) => e.item), ["b", "c"]);
+  const two = wheelNeighborEntries(["a", "b"], 0, 10);
+  assert.deepEqual(two.prev, []);
+  assert.deepEqual(two.next.map((e) => e.item), ["b"]);
+  const narrow = wheelNeighborEntries(letters, 10, 1);
+  assert.equal(narrow.prev.length, 1);
+  assert.equal(narrow.next.length, 1);
+  assert.deepEqual(wheelNeighborEntries(["a"], 0, 10), { prev: [], next: [] });
+}
 
 // 6. Background and monitor image URL selection.
 assert.equal(gameBackgroundUrl({ imageTitle: "title.webp", image: "shot.webp" }), "title.webp");
@@ -156,6 +216,13 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.equal(resolveSwipeRelease({ dx: 10, dy: -10, width }).axis, "vertical", "diagonal favors vertical on tie");
   const clamped = resolveSwipeRelease({ dx: -9999, dy: 0, width });
   assert.equal(clamped.progress, 1);
+  const height = 400;
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -60, width, height }).commit, false, "short vertical drag below 25% height snaps back");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -60, width, height }).progress, 0.15, "vertical progress follows finger over viewport height");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -120, width, height }).commit, true, "25% vertical drag commits");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -120, width, height }).progress, 1, "committed vertical swipe targets next slot");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: 120, width, height }).direction, -1, "downward swipe selects previous");
+  assert.equal(resolveSwipeRelease({ dx: 0, dy: -30, width, height, velocityY: -0.5 }).commit, true, "fast vertical flick commits");
 }
 
 // 10. CSS/HTML guardrails: ghost token suppression, overlay animation off, eager monitor images.
@@ -177,6 +244,39 @@ assert.ok(MOTION.introMaxMs < 800);
   assert.equal(shots.length, 2, "two monitor image layers exist");
   for (const tag of shots) assert.match(tag, /loading="eager"/, "monitor layers are eager-loaded");
   assert.match(stylesSource, /\.monitor-shot\.is-pending\s*\{\s*visibility:\s*hidden;\s*\}/);
+  assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*flex-direction:\s*column/, "sentence wheel stacks neighbours and sentence vertically");
+  assert.match(stylesSource, /\.wheel-neighbor\s*\{[^}]*line-height:\s*1\.05/, "neighbour rows have compact line height");
+  assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*--wheel-neighbor-scale:/, "neighbour scale is a wheel variable");
+  assert.match(stylesSource, /\.wheel-ghost\s*\{[^}]*position:\s*fixed\s*!important/, "active-value ghost is detached for FLIP motion");
+  assert.match(stylesSource, /\.wheel-morph-ghost\s*\{[^}]*position:\s*fixed\s*!important/, "single-line morph ghost is detached for FLIP motion");
+  assert.match(stylesSource, /#stage\[data-level="platform"\] \.sentence\s*\{[^}]*flex-wrap:\s*nowrap/, "platform sentence keeps lead and logo on one line");
+  assert.match(stylesSource, /\.sentence-token\.is-platform\.has-platform-logo\s*\{[^}]*min-height:\s*\.68em/, "active platform logo row keeps a stable height");
+  assert.match(stageViewSource, /level === "platform" \? "short"/, "platform level uses a stable title-length bucket");
+  assert.doesNotMatch(stylesSource, /\.stage-rail|\.title-viewport|\.title-slot/, "old rail and title reel styles removed");
+  assert.doesNotMatch(stageViewSource, /function buildRail|function transitionTitle/, "old rail and title reel logic removed");
+  assert.match(stageViewSource, /function transitionWheel\(/, "wheel transition helper exists");
+  assert.match(indexSource, /id="sentence-wheel"/, "wheel wrapper exists in markup");
+  assert.match(indexSource, /id="wheel-prev-list"/, "previous neighbour list exists in markup");
+  assert.match(indexSource, /id="wheel-next-list"/, "next neighbour list exists in markup");
+  assert.doesNotMatch(indexSource, /id="stage-rail"/, "old rail markup removed");
+  assert.match(stylesSource, /\.wheel-side-item|\.wheel-neighbor\.is-distance-10/, "distance styling exists up to ten neighbours");
+  assert.match(stylesSource, /\.wheel-side\s*\{[^}]*overflow:\s*hidden/, "side lists clip scrolling tracks");
+  assert.match(indexSource, /class="stage-aside"/, "desktop aside wrapper exists");
+  assert.match(indexSource, /class="stage-details"/, "game info/actions are grouped under the visual");
+  assert.match(stylesSource, /\.stage-details\s*\{[^}]*flex-direction:\s*column/, "details stack under the visual on desktop");
+  assert.match(stylesSource, /\.stage-details \.stage-meta\s*\{[^}]*margin-top:\s*0/, "meta sits under the picture");
+  assert.match(stylesSource, /\.sentence-token\.is-active\s*\{[^}]*animation:\s*none/, "active token CSS animation does not fight wheel motion");
+  assert.match(stylesSource, /\.sentence-token\.is-done \.platform-logo\s*\{/, "platform breadcrumb logo is styled");
+  assert.doesNotMatch(stylesSource, /\.wheel-neighbor\s*\{[^}]*transition:[^}]*opacity/, "neighbour opacity is not transitioned during scrub");
+  assert.match(stylesSource, /\.sentence-wheel\s*\{[^}]*--wheel-indent:\s*0px/, "wheel indent CSS variable exists");
+  assert.match(stylesSource, /\.wheel-side\s*\{[^}]*padding-left:\s*var\(--wheel-indent/, "side wheel lists shift by the active indent");
+  assert.match(stylesSource, /\.wheel-neighbor-label\s*\{[^}]*text-overflow:\s*ellipsis/, "neighbour labels wrap in an ellipsis container");
+  assert.match(stylesSource, /\.sentence-token\.is-platform \.platform-logo\s*\{/, "active platform logo sizing exists");
+  assert.match(stylesSource, /\.wheel-neighbor \.platform-logo\s*\{/, "neighbour platform logo sizing exists");
+  assert.match(stylesSource, /\.sentence-token\.is-platform\.has-platform-logo\.is-active[\s\S]*?background:\s*none/, "active logo opts out of text gradient clipping");
+  assert.match(stageViewSource, /platformLogoUrl/, "stage view maps platform ids to local logos");
+  assert.match(stageViewSource, /--wheel-indent/, "stage view sets the dynamic wheel indent variable");
+  assert.match(stageViewSource, /addEventListener\("resize", handleViewportResize/, "wheel indent updates on window resize");
 }
 
 console.log("stage-view tests passed");

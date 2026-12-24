@@ -317,8 +317,15 @@ function createEnvironment() {
 
   const stage = make("section", { id: "stage", class: "stage", clientWidth: 1024 });
   launcher.appendChild(stage);
+  const wheel = make("div", { id: "sentence-wheel", class: "sentence-wheel", clientWidth: 400 });
+  wheel.clientHeight = 120;
+  wheel.offsetHeight = 120;
+  const wheelPrev = make("div", { id: "wheel-prev-list", class: "wheel-side wheel-prev-list" });
+  const wheelNext = make("div", { id: "wheel-next-list", class: "wheel-side wheel-next-list" });
   const sentence = make("h1", { id: "sentence", class: "sentence" });
-  const rail = make("div", { id: "stage-rail", class: "stage-rail" });
+  wheel.appendChild(wheelPrev);
+  wheel.appendChild(sentence);
+  wheel.appendChild(wheelNext);
   const meta = make("p", { id: "stage-meta", class: "stage-meta" });
   const actions = make("div", { id: "stage-actions", class: "stage-actions" });
   const visual = make("div", { id: "stage-visual", class: "stage-visual" });
@@ -340,8 +347,7 @@ function createEnvironment() {
   monitor.appendChild(caption);
   visual.appendChild(glyph);
   visual.appendChild(monitor);
-  stage.appendChild(sentence);
-  stage.appendChild(rail);
+  stage.appendChild(wheel);
   stage.appendChild(meta);
   stage.appendChild(actions);
   stage.appendChild(visual);
@@ -402,7 +408,9 @@ function createEnvironment() {
   env.root = launcher;
   env.stage = stage;
   env.sentence = sentence;
-  env.rail = rail;
+  env.wheel = wheel;
+  env.wheelPrev = wheelPrev;
+  env.wheelNext = wheelNext;
   env.meta = meta;
   env.actions = actions;
   env.glyph = glyph;
@@ -490,6 +498,26 @@ function letterItem(key, label = key) {
   return { kind: "category", key, label, targetPath: `/mame/${key}` };
 }
 
+function platformItem(key, label, platformLabel = label) {
+  return { kind: "platform", key, label: label || key, platformLabel: platformLabel || label || key, platformId: key };
+}
+
+function letterSnapshot(letters, selectedIndex = 0) {
+  return snapshot({
+    level: "letter",
+    items: letters,
+    selectedIndex,
+    selectedKey: letters[selectedIndex] ? letters[selectedIndex].key : null,
+    wheel: {
+      level: "letter",
+      path: "/mame",
+      items: letters,
+      platformId: "mame",
+      platformLabel: "Arcade / MAME",
+    },
+  });
+}
+
 const ITEMS = [gameItem("a", "Alpha"), gameItem("b", "Beta"), gameItem("c", "Gamma")];
 
 function snapshot(overrides = {}) {
@@ -518,6 +546,28 @@ function snapshot(overrides = {}) {
   };
 }
 
+function prevButtons(env) {
+  return env.wheelPrev.querySelectorAll(".wheel-neighbor");
+}
+
+function nextButtons(env) {
+  return env.wheelNext.querySelectorAll(".wheel-neighbor");
+}
+
+function nearestPrev(env) {
+  const buttons = prevButtons(env);
+  return buttons.length ? buttons[buttons.length - 1] : null;
+}
+
+function nearestNext(env) {
+  const buttons = nextButtons(env);
+  return buttons.length ? buttons[0] : null;
+}
+
+function sideTracks(env) {
+  return env.wheel.querySelectorAll(".wheel-side-track");
+}
+
 function createView(env, options = {}) {
   return env.StageView.createStageView({
     document: env.document,
@@ -526,99 +576,303 @@ function createView(env, options = {}) {
     onSelect: options.onSelect || (() => {}),
     onActivate: options.onActivate || (() => {}),
     onStep: options.onStep || (() => false),
+    onHop: options.onHop || (() => false),
     onGoTo: options.onGoTo || (() => {}),
   });
 }
 
-// 1. Rest title track: only current is accessible; neighbours are inert previews.
+function createLineMorphEnvironment() {
+  const env = createEnvironment();
+  const wrapLines = new Map([
+    ["Street Fighter II' Champion Edition", 2],
+  ]);
+  const activeFontSize = 80;
+  const activeLineHeight = 68.8;
+  const neighborFontSize = 26.4;
+  const neighborLineHeight = 27.72;
+  const isLongTitle = (text) => (wrapLines.get(text) || (String(text).length > 34 ? 2 : 1)) > 1;
+  const originalCreateElement = env.document.createElement.bind(env.document);
+  env.document.createElement = (tag) => {
+    const node = originalCreateElement(tag);
+    if (String(tag).toLowerCase() === "button") {
+      node.getBoundingClientRect = function getButtonRect() {
+        const isActive = this.classList.contains("is-active");
+        if (isActive) {
+          const height = isLongTitle(this.textContent) ? activeLineHeight * 2 : activeLineHeight;
+          return { left: 20, top: 80, width: 360, height, right: 380, bottom: 80 + height };
+        }
+        const inPrev = typeof this.closest === "function" && this.closest("#wheel-prev-list");
+        const top = inPrev ? 30 : 150;
+        return { left: 20, top, width: 360, height: 30, right: 380, bottom: top + 30 };
+      };
+    }
+    return node;
+  };
+  env.win.getComputedStyle = (element) => {
+    const active = !!(element && element.classList && (element.classList.contains("is-active") || element.classList.contains("wheel-ghost")));
+    const neighbor = !!(element && element.classList && element.classList.contains("wheel-neighbor"));
+    const fontSize = active ? activeFontSize : (neighbor ? neighborFontSize : 16);
+    const lineHeight = active ? activeLineHeight : (neighbor ? neighborLineHeight : 16);
+    return {
+      fontSize: `${fontSize}px`,
+      lineHeight: `${lineHeight}px`,
+      opacity: element && element.style && element.style.opacity ? element.style.opacity : "0.5",
+      transform: element && element.style && element.style.transform ? element.style.transform : "none",
+    };
+  };
+  env.wheel.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 320, right: 400, bottom: 320 });
+  return env;
+}
+
+
+// 1. Rest wheel shows previous/next around the active sentence and handles edge cases.
 {
   const env = createEnvironment();
   const view = createView(env);
   view.render(snapshot());
-  const viewport = env.sentence.querySelector(".title-viewport");
-  assert.ok(viewport, "title viewport mounted in sentence");
-  const prev = env.sentence.querySelector(".title-slot.is-prev");
-  const current = env.sentence.querySelector(".title-slot.is-current");
-  const next = env.sentence.querySelector(".title-slot.is-next");
-  assert.equal(prev.textContent, "Gamma");
-  assert.equal(current.textContent, "Alpha");
-  assert.equal(next.textContent, "Beta");
-  assert.ok(prev.querySelector(".title-preview"), "prev is preview span");
-  assert.equal(prev.querySelector("button"), null, "neighbour has no focusable button");
-  assert.equal(next.querySelector("button"), null, "neighbour has no focusable button");
-  assert.ok(current.querySelector("button"), "current has real button");
-  assert.equal(prev.getAttribute("aria-hidden"), "true");
-  assert.equal(next.getAttribute("aria-hidden"), "true");
-  assert.equal(viewport.getAttribute("aria-busy"), "false");
+  assert.equal(env.wheel.getAttribute("role"), "group");
+  assert.equal(env.wheel.getAttribute("aria-label"), "Game options");
+  assert.equal(env.wheel.dataset.hasNeighbors, "true");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
+  assert.equal(env.wheelPrev.hidden, false);
+  assert.equal(env.wheelNext.hidden, false);
+  assert.equal(nearestPrev(env).textContent, "Gamma");
+  assert.equal(nearestNext(env).textContent, "Beta");
+  assert.equal(nearestPrev(env).getAttribute("aria-label"), "Previous game: Gamma (3 of 3)");
+  assert.equal(nearestNext(env).getAttribute("aria-label"), "Next game: Beta (2 of 3)");
+  assert.equal(nearestPrev(env).getAttribute("disabled"), null);
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
   view.destroy();
+
+  const singleEnv = createEnvironment();
+  const singleView = createView(singleEnv);
+  singleView.render(snapshot({ items: [gameItem("a", "Alpha")], selectedIndex: 0, selectedKey: "a" }));
+  assert.equal(singleEnv.wheelPrev.hidden, true);
+  assert.equal(singleEnv.wheelNext.hidden, true);
+  assert.equal(singleEnv.wheel.dataset.hasNeighbors, "false");
+  singleView.destroy();
+
+  const platformEnv = createEnvironment();
+  const platformView = createView(platformEnv);
+  const platforms = [
+    platformItem("mame", "MAME", "Arcade / MAME"),
+    platformItem("nes", "NES"),
+    platformItem("snes", "SNES"),
+    platformItem("genesis", "Genesis"),
+    platformItem("c64", "Commodore 64"),
+  ];
+  platformView.render(snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex: 0,
+    selectedKey: "mame",
+    wheel: { level: "platform", path: "/", items: platforms },
+  }));
+  assert.deepEqual(prevButtons(platformEnv).map((b) => b.textContent), ["Genesis", "Commodore 64"], "previous platforms farthest first");
+  assert.deepEqual(nextButtons(platformEnv).map((b) => b.textContent), ["NES", "SNES"], "next platforms nearest first");
+  assert.equal(nearestPrev(platformEnv).textContent, "Commodore 64", "circular nearest previous platform");
+  assert.equal(nearestNext(platformEnv).textContent, "NES");
+  assert.equal(nearestPrev(platformEnv).getAttribute("aria-label"), "Previous platform: Commodore 64 (5 of 5)");
+  const activePlatform = platformEnv.sentence.querySelector("[data-active-value]");
+  assert.ok(activePlatform.querySelector(".platform-logo"), "active platform renders a logo image");
+  assert.equal(activePlatform.querySelector(".platform-logo").getAttribute("src"), "assets/logos/mame.svg");
+  assert.equal(activePlatform.querySelector(".sr-only").textContent, "MAME", "active platform logo keeps accessible name text");
+  assert.equal(activePlatform.textContent, "MAME", "active platform textContent still includes name");
+  assert.equal(activePlatform.getAttribute("aria-label"), "Browse MAME games");
+  assert.deepEqual(
+    [prevButtons(platformEnv)[0], prevButtons(platformEnv)[1], nextButtons(platformEnv)[0], nextButtons(platformEnv)[1]]
+      .map((b) => b.querySelector(".platform-logo") && b.querySelector(".platform-logo").getAttribute("src")),
+    ["assets/logos/sega-md.svg", "assets/logos/c64.svg", "assets/logos/nes.svg", "assets/logos/snes.svg"],
+    "platform wheel rows map aliases/ids to logo files",
+  );
+  assert.ok(prevButtons(platformEnv)[0].querySelector(".sr-only"), "platform wheel logo keeps sr-only name");
+  assert.equal(prevButtons(platformEnv).length, 2);
+  assert.ok(prevButtons(platformEnv).every((b) => !b.querySelector(".wheel-neighbor-label")), "logo rows do not add visible text labels");
+  platformView.destroy();
+
+  const fallbackEnv = createEnvironment();
+  const fallbackView = createView(fallbackEnv);
+  const fallbackPlatforms = [
+    platformItem("favorites", "Favorites"),
+    platformItem("mystery", "Mystery System"),
+  ];
+  fallbackView.render(snapshot({
+    level: "platform",
+    items: fallbackPlatforms,
+    selectedIndex: 0,
+    selectedKey: "favorites",
+    wheel: { level: "platform", path: "/", items: fallbackPlatforms },
+  }));
+  const fallbackActive = fallbackEnv.sentence.querySelector("[data-active-value]");
+  assert.equal(fallbackActive.querySelector(".platform-logo"), null, "favorites active token uses text/star fallback");
+  assert.ok(fallbackActive.querySelector(".platform-fallback-star"), "favorites fallback includes a star");
+  assert.ok(fallbackActive.textContent.includes("Favorites"), "favorites fallback keeps visible name");
+  const fallbackNext = nearestNext(fallbackEnv);
+  assert.equal(fallbackNext.querySelector(".platform-logo"), null, "unknown platform uses text fallback");
+  assert.equal(fallbackNext.textContent, "Mystery System");
+  assert.ok(fallbackNext.querySelector(".wheel-neighbor-label"), "text fallback is ellipsis-wrapped");
+  fallbackView.destroy();
+
+  const emptyEnv = createEnvironment();
+  const emptyView = createView(emptyEnv);
+  emptyView.render(snapshot({
+    level: "search",
+    items: [],
+    selectedIndex: -1,
+    selectedItem: null,
+    selectedKey: null,
+    isSearch: true,
+    searching: true,
+    query: "zzz",
+    transition: "search",
+    direction: 0,
+  }));
+  assert.equal(emptyEnv.sentence.textContent.includes("No matches"), true);
+  assert.equal(emptyEnv.wheelPrev.hidden, true);
+  assert.equal(emptyEnv.wheelNext.hidden, true);
+  emptyView.destroy();
+
+  const twoEnv = createEnvironment();
+  const twoView = createView(twoEnv);
+  const two = [gameItem("a", "Alpha"), gameItem("b", "Beta")];
+  twoView.render(snapshot({ items: two, selectedIndex: 0, selectedKey: "a" }));
+  assert.equal(twoEnv.wheelPrev.hidden, true, "two-item list hides duplicate previous label");
+  assert.equal(prevButtons(twoEnv).length, 0);
+  assert.equal(nearestNext(twoEnv).textContent, "Beta");
+  twoView.destroy();
 }
 
-// 2. Desktop one-slot transition preserves slots, animates in direction, then reindexes cleanly.
+// 2. Wheel move uses FLIP scale/translate, ghost cleanup and height tween.
 await (async () => {
   const env = createEnvironment();
   const view = createView(env);
   view.render(snapshot({ transition: "init" }));
   env.animations.length = 0;
   view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  const titleAnims = env.animations.filter((a) => a.target.classList.contains("title-track"));
-  assert.equal(titleAnims.length, 1, "title track animates once");
-  assert.ok(titleAnims[0].frames[1].transform.includes("-100"), "next exits toward -100%");
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Alpha", "slots stay stable during slide");
-  assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "true");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "true");
+  assert.equal(nearestPrev(env).textContent, "Alpha", "old active lands in previous slot");
+  assert.equal(nearestNext(env).textContent, "Gamma", "next-next enters below");
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing active value becomes a shrinking ghost");
+  assert.ok(ghostAnim.frames[0].transform.includes("scale(1)"));
+  assert.ok(ghostAnim.frames[1].transform.includes("scale(0.3600)"));
+  assert.ok(ghostAnim.frames[1].transform.includes("-56.00px"), "next step moves old active upward");
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("sentence-token") && a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming active value animates");
+  assert.ok(activeAnim.frames[0].transform.includes("56.00px"), "incoming starts below");
+  assert.ok(activeAnim.frames[0].transform.includes("scale(0.3600)"));
+  assert.ok(activeAnim.frames[1].transform.includes("scale(1)"));
+  const trackAnims = env.animations.filter((a) => a.target.classList.contains("wheel-side-track"));
+  assert.equal(trackAnims.length, 2, "both side tracks slide one row");
+  for (const trackAnim of trackAnims) {
+    assert.ok(trackAnim.frames[0].transform.includes("30.00px"), "track starts offset one row");
+    assert.ok(trackAnim.frames[1].transform.includes("0"));
+  }
+  assert.equal(nearestPrev(env).style.opacity, "0", "landing neighbour hidden under ghost");
   await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").querySelector("button").textContent, "Beta");
-  assert.equal(env.sentence.querySelector(".title-slot.is-prev").textContent, "Alpha");
-  assert.equal(env.sentence.querySelector(".title-slot.is-next").textContent, "Gamma");
-  assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
-  assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "false");
-  assert.ok(titleAnims[0].cancelled, "completed title animation is cancelled/cleaned up");
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0, "ghost removed after motion");
+  assert.equal(env.wheel.style.height || "", "", "wheel height cleared after motion");
+  assert.equal(nearestPrev(env).style.opacity || "", "", "landing neighbour restored");
+  for (const track of sideTracks(env)) assert.equal(track.style.transform || "", "");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Beta");
   view.destroy();
 })();
 
-// 3. Generic jump uses outgoing preview, incoming current, and resets without stale content.
+// 3. Backward wheel step mirrors direction and reduced motion cuts instantly.
+await (async () => {
+  const env = createEnvironment();
+  const view = createView(env);
+  view.render(snapshot({ selectedIndex: 1, selectedKey: "b" }));
+  env.animations.length = 0;
+  view.render(snapshot({ transition: "move", direction: -1, selectedIndex: 0, selectedKey: "a" }));
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim);
+  assert.ok(ghostAnim.frames[1].transform.includes("56.00px"), "previous step moves old active downward");
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("sentence-token") && a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim && activeAnim.frames[0].transform.includes("-56.00px"));
+  const trackAnim = env.animations.find((a) => a.target.classList.contains("wheel-side-track"));
+  assert.ok(trackAnim && trackAnim.frames[0].transform.includes("-30.00px"), "previous step slides tracks downward into place");
+  await env.finishAnimations();
+  view.destroy();
+
+  const reducedEnv = createEnvironment();
+  reducedEnv.document.documentElement.dataset.motion = "reduce";
+  const reducedView = createView(reducedEnv);
+  reducedView.render(snapshot());
+  reducedEnv.animations.length = 0;
+  reducedView.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  assert.equal(reducedEnv.animations.length, 0, "reduced motion uses an instant cut");
+  assert.equal(reducedEnv.wheel.querySelectorAll(".wheel-ghost").length, 0);
+  assert.equal(reducedEnv.sentence.querySelector("[data-active-value]").textContent, "Beta");
+  reducedView.destroy();
+})();
+
+// 4. Height changes animate from the prior wheel height.
 await (async () => {
   const env = createEnvironment();
   const view = createView(env);
   view.render(snapshot());
   env.animations.length = 0;
-  view.render(snapshot({ transition: "lateral", direction: 1, selectedIndex: 2, selectedKey: "c" }));
-  const anim = env.animations.find((a) => a.target.classList.contains("title-track"));
-  assert.ok(anim, "jump animates");
-  assert.ok(anim.frames[0].transform.includes("100."), "generic next jump starts with outgoing centered");
-  assert.equal(env.sentence.querySelector(".title-slot.is-prev").textContent, "Alpha", "outgoing old title is preview");
-  assert.equal(env.sentence.querySelector(".title-slot.is-next").textContent, "Alpha", "new neighbour preview");
+  const originalSetAttribute = env.stage.setAttribute.bind(env.stage);
+  env.stage.setAttribute = (name, value) => {
+    originalSetAttribute(name, value);
+    if (name === "data-title-length") env.wheel.offsetHeight = 180;
+  };
+  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  const heightAnim = env.animations.find((a) => a.target === env.wheel && a.frames.some((f) => f.height));
+  assert.ok(heightAnim, "wheel height tween created");
+  assert.equal(heightAnim.frames[0].height, "120px");
+  assert.equal(heightAnim.frames[1].height, "180px");
   await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").querySelector("button").textContent, "Gamma");
-  assert.equal(env.sentence.querySelector(".title-slot.is-prev").textContent, "Beta");
-  assert.equal(env.sentence.querySelector(".title-slot.is-next").textContent, "Alpha");
+  assert.equal(env.wheel.style.height || "", "");
   view.destroy();
 })();
 
-// 4. Reduced motion cuts instantly, skips intro and never invokes WAAPI.
+// 5. Neighbour clicks route select with direction and focus returns to the stage.
 {
   const env = createEnvironment();
-  env.document.documentElement.dataset.motion = "reduce";
-  const view = createView(env);
-  view.render(snapshot({ selectedIndex: 1, selectedKey: "b" }));
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 2, selectedKey: "c" }));
-  assert.equal(env.animations.length, 0, "no animations under reduced motion");
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Gamma");
-  const letterSnap = snapshot({ level: "letter", items: [letterItem("A"), letterItem("B"), letterItem("C")], selectedIndex: 0, selectedKey: "A" });
-  view.render(letterSnap);
-  assert.equal(view.startLetterIntro(letterSnap), false, "intro skipped under reduced motion");
-  assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null);
-  view.render(snapshot({ selectedIndex: 0, selectedKey: "a" }));
-  const reducedButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(reducedButton, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(reducedButton, "pointermove", 100, 100);
-  assert.equal(env.stage.classList.contains("is-dragging"), false, "reduced motion does not scrub");
-  assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
-  env.pointer(reducedButton, "pointerup", 100, 100);
+  const selected = [];
+  const view = createView(env, { onSelect: (key, dir) => selected.push([key, dir]) });
+  view.render(snapshot());
+  nearestNext(env).click();
+  nearestPrev(env).click();
+  assert.deepEqual(selected, [["b", 1], ["c", -1]]);
+  assert.equal(env.document.activeElement, env.stage);
   view.destroy();
 }
 
-// 5. Scrub progress follows finger, commit handoff continues from current progress, snapback cancels cleanly.
+// 6. Vertical drag on a neighbour/drum steps; horizontal swipe hops without stepping.
+await (async () => {
+  const env = createEnvironment();
+  const steps = [];
+  const hops = [];
+  const view = createView(env, {
+    onStep: (dir) => { steps.push(dir); return true; },
+    onHop: (dir) => { hops.push(dir); return true; },
+  });
+  const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
+  view.render(letterSnapshot(letters, 0));
+  const nextButton = nearestNext(env);
+  assert.ok(nextButton);
+  env.pointer(nextButton, "pointerdown", 100, 300);
+  assert.equal(env.captured.size, 0, "pointerdown does not capture before slop");
+  env.advance(10);
+  env.pointer(nextButton, "pointermove", 100, 220);
+  assert.ok(env.captured.has(1), "vertical drag captures pointer after slop");
+  env.pointer(nextButton, "pointerup", 100, 220);
+  assert.deepEqual(steps, [1], "vertical drag on neighbour steps selection");
+  assert.deepEqual(hops, []);
+
+  env.pointer(env.wheel, "pointerdown", 100, 300);
+  env.advance(10);
+  env.pointer(env.wheel, "pointermove", 380, 300);
+  env.pointer(env.wheel, "pointerup", 380, 300);
+  assert.deepEqual(hops, [-1], "right swipe hops previous");
+  assert.deepEqual(steps, [1], "horizontal swipe never steps");
+  view.destroy();
+})();
+
+// 7. Vertical scrub previews the next game scaling in, snapback cancels, commit hands off.
 await (async () => {
   const env = createEnvironment();
   const calls = [];
@@ -631,157 +885,138 @@ await (async () => {
     },
   });
   view.render(snapshot());
-  const viewport = env.sentence.querySelector(".title-viewport");
-  viewport.clientWidth = 400;
-  const titleButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(titleButton, "pointerdown", 300, 100);
+  env.wheel.clientHeight = 400;
+  const active = env.sentence.querySelector("[data-active-value]");
+  env.pointer(active, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(titleButton, "pointermove", 200, 102);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-25.0000%, 0, 0)");
+  env.pointer(active, "pointermove", 100, 200);
+  assert.equal(active.style.transform, "translate3d(0.00px, -14.00px, 0) scale(0.8400)");
+  assert.equal(active.style.opacity, "0.875");
+  assert.equal(nearestNext(env).style.transform, "translate3d(0.00px, -14.00px, 0) scale(1.4444)");
+  assert.equal(nearestNext(env).style.opacity, "0.625");
+  assert.equal(nearestPrev(env).style.opacity, "0.375");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "true");
   assert.ok(env.stage.classList.contains("is-dragging"));
-  assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "true");
   env.animations.length = 0;
   env.advance(10);
-  env.pointer(titleButton, "pointerup", 200, 102);
-  assert.deepEqual(calls, [1], "commit routes one step");
-  const anim = env.animations.find((a) => a.target.classList.contains("title-track"));
-  assert.ok(anim, "handoff animates from drag progress");
-  assert.ok(anim.frames[0].transform.includes("-25"), "starts at handoff progress without snapping");
-  assert.ok(anim.frames[1].transform.includes("-100"), "continues to next slot");
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Alpha", "slots untouched during handoff");
+  env.pointer(active, "pointerup", 100, 200);
+  assert.deepEqual(calls, [1]);
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("sentence-token") && a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "commit animates the new active value");
+  assert.ok(activeAnim.frames[0].transform.includes("42.00px"), "handoff starts from scrub progress");
+  assert.ok(activeAnim.frames[0].transform.includes("scale(0.5200)"));
+  assert.equal(activeAnim.frames[0].opacity, "0.625");
+  assert.ok(activeAnim.frames[1].transform.includes("scale(1)"));
   await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").querySelector("button").textContent, "Beta");
-  assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Beta");
   assert.equal(env.stage.classList.contains("is-dragging"), false);
   view.destroy();
+
+  const snapEnv = createEnvironment();
+  const snapCalls = [];
+  const snapView = createView(snapEnv, { onStep: (d) => { snapCalls.push(d); return true; } });
+  snapView.render(snapshot());
+  snapEnv.wheel.clientHeight = 400;
+  const snapActive = snapEnv.sentence.querySelector("[data-active-value]");
+  snapEnv.pointer(snapActive, "pointerdown", 100, 300);
+  snapEnv.advance(220);
+  snapEnv.pointer(snapActive, "pointermove", 100, 240);
+  assert.equal(snapActive.style.transform, "translate3d(0.00px, -8.40px, 0) scale(0.9040)");
+  snapEnv.animations.length = 0;
+  snapEnv.pointer(snapActive, "pointerup", 100, 240);
+  assert.deepEqual(snapCalls, [], "below threshold does not commit");
+  assert.ok(snapEnv.animations.length >= 1, "snapback animates");
+  await snapEnv.finishAnimations();
+  await snapEnv.finishAnimations();
+  assert.equal(snapActive.style.transform || "", "");
+  assert.equal(snapActive.style.opacity || "", "");
+  assert.equal(nearestNext(snapEnv).style.transform || "", "");
+  assert.equal(nearestNext(snapEnv).style.opacity || "", "");
+  assert.equal(nearestPrev(snapEnv).style.opacity || "", "");
+  assert.equal(snapEnv.wheel.getAttribute("aria-busy"), "false");
+  snapView.destroy();
+
+  const cancelEnv = createEnvironment();
+  const cancelCalls = [];
+  const cancelView = createView(cancelEnv, { onStep: (d) => { cancelCalls.push(d); return true; } });
+  cancelView.render(snapshot());
+  cancelEnv.wheel.clientHeight = 400;
+  const cancelActive = cancelEnv.sentence.querySelector("[data-active-value]");
+  cancelEnv.pointer(cancelActive, "pointerdown", 100, 300);
+  cancelEnv.advance(10);
+  cancelEnv.pointer(cancelActive, "pointermove", 100, 100);
+  cancelEnv.pointer(cancelActive, "pointercancel", 100, 100, { cancelable: false });
+  assert.deepEqual(cancelCalls, []);
+  assert.equal(cancelEnv.wheel.getAttribute("aria-busy"), "true");
+  await cancelEnv.finishAnimations();
+  await cancelEnv.finishAnimations();
+  assert.equal(cancelEnv.wheel.getAttribute("aria-busy"), "false");
+  cancelView.destroy();
 })();
 
-// 6. Slow short drag snaps back; pointercancel snaps back; interactive controls do not scrub.
-await (async () => {
-  const env = createEnvironment();
-  const calls = [];
-  const view = createView(env, { onStep: (direction) => { calls.push(direction); return true; } });
-  view.render(snapshot());
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(220);
-  env.pointer(button, "pointermove", 250, 100);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-12.5000%, 0, 0)");
-  env.animations.length = 0;
-  env.pointer(button, "pointerup", 250, 100);
-  assert.deepEqual(calls, [], "below threshold does not commit");
-  const snap = env.animations.find((a) => a.target.classList.contains("title-track"));
-  assert.ok(snap && snap.frames[1].transform.includes("0.0000%"), "snapback target is rest");
-  await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Alpha");
-  assert.equal(env.stage.classList.contains("is-dragging"), false);
-
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(button, "pointermove", 100, 100);
-  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
-  assert.deepEqual(calls, [], "cancel never commits");
-  assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "true");
-  await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "false");
-
-  const railButton = env.rail.querySelector(".rail-item") || env.rail.querySelector("button");
-  env.pointer(railButton, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(railButton, "pointermove", 100, 100);
-  assert.equal(env.stage.classList.contains("is-dragging"), false, "rail buttons remain excluded");
-  view.destroy();
-})();
-
-// 7. Single-item game wheel disables scrub; title previews remain hidden.
+// 8. Single-item game wheel disables neighbour navigation and scrub.
 {
   const env = createEnvironment();
   const calls = [];
   const view = createView(env, { onStep: (dir) => { calls.push(dir); return false; } });
-  const single = [gameItem("a", "Alpha")];
-  view.render(snapshot({ items: single, selectedIndex: 0, selectedKey: "a" }));
-  assert.equal(env.sentence.querySelector(".title-slot.is-prev").hidden, true);
-  assert.equal(env.sentence.querySelector(".title-slot.is-next").hidden, true);
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  view.render(snapshot({ items: [gameItem("a", "Alpha")], selectedIndex: 0, selectedKey: "a" }));
+  assert.equal(env.wheelPrev.hidden, true);
+  assert.equal(env.wheelNext.hidden, true);
+  assert.equal(nearestPrev(env), null);
+  assert.equal(nearestNext(env), null);
+  const button = env.sentence.querySelector("[data-active-value]");
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
   env.pointer(button, "pointermove", 100, 100);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
+  assert.equal(button.style.transform || "", "");
   assert.equal(env.stage.classList.contains("is-dragging"), false);
   env.pointer(button, "pointerup", 100, 100);
   assert.deepEqual(calls, []);
   view.destroy();
 }
 
-// 8. Letter intro plays C -> B -> A visually, keeps real A state, and interrupts cleanly.
-{
+// 9. Letter intro/roll overlays work without a rail and wheel neighbours stay in sync.
+await (async () => {
   const env = createEnvironment();
   const view = createView(env);
   const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
-  const snap = snapshot({
-    level: "letter",
-    items: letters,
-    selectedIndex: 0,
-    selectedKey: "A",
-    wheel: { level: "letter", path: "/mame", items: letters, platformId: "mame", platformLabel: "Arcade / MAME" },
-  });
+  const snap = letterSnapshot(letters, 0);
   view.render(snap);
+  assert.equal(nearestPrev(env).textContent, "C");
+  assert.equal(nearestNext(env).textContent, "B");
   const realLetter = env.sentence.querySelector(".sentence-letter-reel").childNodes
     .find((node) => node.classList.contains("sentence-token") && !node.classList.contains("letter-intro-overlay"));
   assert.equal(realLetter.textContent, "A");
   assert.equal(view.startLetterIntro(snap), true);
   assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "C");
   assert.equal(env.glyph.querySelector(".stage-glyph-intro").textContent, "C");
-  const railA = env.rail.querySelectorAll(".rail-item").find((b) => b.getAttribute("data-key") === "A");
-  const railC = env.rail.querySelectorAll(".rail-item").find((b) => b.getAttribute("data-key") === "C");
-  assert.ok(railA.classList.contains("is-selected"));
-  assert.equal(railA.getAttribute("aria-pressed"), "true", "real aria state stays on A");
-  assert.ok(railC.classList.contains("is-intro-preview"));
-  assert.equal(realLetter.textContent, "A", "real sentence token text never changes");
-  view.render({ ...snap, transition: "refresh", direction: 0 });
-  assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "C", "same-context refresh preserves intro");
-  assert.ok(env.rail.classList.contains("is-intro-active"));
+  assert.ok(env.wheel.classList.contains("is-intro-active"));
   env.advance(120);
   assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "B");
   assert.equal(env.glyph.querySelector(".stage-glyph-intro").textContent, "B");
-  assert.ok(env.rail.querySelectorAll(".rail-item").find((b) => b.getAttribute("data-key") === "B").classList.contains("is-intro-preview"));
   env.advance(260);
   assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "A");
   env.advance(260);
-  assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null, "overlays removed after intro");
-  assert.equal(env.rail.classList.contains("is-intro-active"), false);
-  assert.equal(env.rail.querySelectorAll(".is-intro-preview").length, 0);
-
-  assert.equal(view.startLetterIntro(snap), true);
-  assert.ok(env.sentence.querySelector(".letter-intro-overlay"));
-  assert.equal(view.finishIntro(), true);
-  assert.equal(view.finishIntro(), false);
   assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null);
-  assert.equal(env.sentence.querySelector(".sentence-letter-reel").classList.contains("is-intro-active"), false);
+  assert.equal(env.wheel.classList.contains("is-intro-active"), false);
+  assert.equal(view.finishIntro(), false);
+  view.render(letterSnapshot(letters, 1));
+  assert.equal(nearestPrev(env).textContent, "A");
+  assert.equal(nearestNext(env).textContent, "C");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "B");
+  await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
   view.destroy();
-}
+})();
 
-// 9. Later letter navigation reuses the roll; search typing cancels title motion without sliding.
-await (async () => {
+// 10. Search typing cuts the wheel without sliding; neighbours follow the ranked results.
+{
   const env = createEnvironment();
   const view = createView(env);
-  const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
-  const aSnap = snapshot({ level: "letter", items: letters, selectedIndex: 0, selectedKey: "A", transition: "init" });
-  view.render(aSnap);
-  view.render(snapshot({ level: "letter", items: letters, selectedIndex: 1, selectedKey: "B", transition: "move", direction: 1 }));
-  assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "A", "roll starts from previous letter");
-  env.advance(90);
-  assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "B");
-  await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null);
-
-  view.render(snapshot({ transition: "init" }));
+  view.render(snapshot());
   env.animations.length = 0;
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  assert.ok(env.animations.some((a) => a.target.classList.contains("title-track")), "title transition active");
-  env.animations.length = 0;
-  const searchSnap = snapshot({
+  view.render(snapshot({
     level: "search",
     transition: "search",
     direction: 0,
@@ -791,55 +1026,37 @@ await (async () => {
     selectedIndex: 2,
     selectedKey: "c",
     wheel: { level: "game", path: "/search", items: ITEMS, platformId: "mame", platformLabel: "Arcade / MAME" },
-  });
-  view.render(searchSnap);
-  assert.equal(env.animations.filter((a) => a.target.classList.contains("title-track")).length, 0, "search typing does not slide title");
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Gamma");
-  assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
+  }));
+  assert.equal(env.animations.filter((a) => a.target.classList.contains("wheel-ghost")).length, 0);
+  assert.equal(env.animations.length, 0, "search typing performs an instant wheel cut");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Gamma");
+  assert.equal(nearestPrev(env).textContent, "Beta");
+  assert.equal(nearestNext(env).textContent, "Alpha");
   view.destroy();
-})();
+}
 
-// 10. Destroy while scrub/intro active clears DOM, timers, listeners and active handles.
+// 11. Focus on the active value is restored across rebuilds and never stolen from the stage.
 {
   const env = createEnvironment();
   const view = createView(env);
-  const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
-  const snap = snapshot({ level: "letter", items: letters, selectedIndex: 0, selectedKey: "A" });
-  view.render(snap);
-  view.startLetterIntro(snap);
   view.render(snapshot());
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(button, "pointermove", 100, 100);
+  const firstButton = env.sentence.querySelector("[data-active-value]");
+  firstButton.focus();
+  assert.equal(env.document.activeElement, firstButton);
+  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  const nextButton = env.sentence.querySelector("[data-active-value]");
+  assert.equal(env.document.activeElement, nextButton, "focus follows the active title button");
+  assert.equal(nextButton.textContent, "Beta");
+  env.finishAnimations();
+  env.stage.focus();
+  assert.equal(env.document.activeElement, env.stage);
+  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 2, selectedKey: "c" }));
+  assert.equal(env.document.activeElement, env.stage, "stage focus is not replaced by the active value");
+  await env.finishAnimations();
   view.destroy();
-  assert.equal(env.stage.classList.contains("is-dragging"), false);
-  assert.equal(env.animations.filter((a) => !a.cancelled).length, 0, "active animations cancelled on destroy");
-  assert.equal(env.timers.size, 0, "timers cleared on destroy");
-  const viewport = env.sentence.querySelector(".title-viewport");
-  assert.equal(viewport.getAttribute("aria-busy"), "false", "destroy resets aria-busy");
-  assert.equal(viewport.style.height || "", "", "destroy clears title height");
-  assert.equal(env.sentence.querySelector(".title-track").style.transform || "", "");
-  assert.equal(env.sceneImgA.classList.contains("is-motion"), false);
-  assert.equal(env.shotNext.classList.contains("is-pending"), false);
 }
 
-// 10b. Destroy during an active intro removes overlays and timers cleanly.
-{
-  const env = createEnvironment();
-  const view = createView(env);
-  const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
-  const snap = snapshot({ level: "letter", items: letters, selectedIndex: 0, selectedKey: "A" });
-  view.render(snap);
-  assert.equal(view.startLetterIntro(snap), true);
-  assert.ok(env.sentence.querySelector(".letter-intro-overlay"));
-  view.destroy();
-  assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null);
-  assert.equal(env.timers.size, 0);
-  assert.equal(env.sentence.querySelector(".sentence-letter-reel").classList.contains("is-intro-active"), false);
-}
-
-// 11. Scene and monitor previews follow scrub when neighbour images are ready, and snap back cleanly.
+// 12. Scene and monitor previews follow vertical scrub and snap back cleanly.
 await (async () => {
   const env = createEnvironment();
   const view = createView(env, { onStep: () => false });
@@ -848,12 +1065,12 @@ await (async () => {
   env.fire(env.shot, "load");
   assert.equal(env.sceneImgB.classList.contains("is-active"), true);
   assert.equal(env.shot.hidden, false);
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  env.pointer(button, "pointerdown", 300, 100);
+  env.wheel.clientHeight = 400;
+  const button = env.sentence.querySelector("[data-active-value]");
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(button, "pointermove", 100, 101);
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-50.0000%, 0, 0)");
+  env.pointer(button, "pointermove", 100, 100);
+  assert.equal(button.style.transform, "translate3d(0.00px, -28.00px, 0) scale(0.6800)");
   assert.ok(env.sceneImgA.src.includes("b-bg"), "incoming scene prepared for next item");
   assert.ok(env.shotNext.src.includes("b-shot"), "incoming shot prepared for next item");
   env.fire(env.sceneImgA, "load");
@@ -864,12 +1081,13 @@ await (async () => {
   assert.notEqual(env.sceneImgA.style.opacity, "");
   assert.notEqual(env.sceneImgB.style.opacity, "");
   env.animations.length = 0;
-  env.pointer(button, "pointercancel", 100, 101, { cancelable: false });
+  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
   assert.ok(env.animations.some((a) => a.target === env.shot), "monitor snaps back");
   assert.ok(env.animations.some((a) => a.target === env.sceneImgA), "scene snaps back");
   await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-viewport").getAttribute("aria-busy"), "false");
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Alpha");
+  await env.finishAnimations();
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
   assert.equal(env.shot.hidden, false);
   assert.equal(env.shotNext.hidden, true);
   assert.equal(env.sceneImgB.classList.contains("is-active"), true);
@@ -877,46 +1095,69 @@ await (async () => {
   view.destroy();
 })();
 
-// 12. Failed incoming monitor image keeps current frame until error then shows NO SIGNAL state.
-{
+// 13. Failed incoming monitor keeps the missing state; cached previews can flip direction cleanly.
+await (async () => {
+  const failEnv = createEnvironment();
+  const failView = createView(failEnv);
+  failView.render(snapshot());
+  failEnv.fire(failEnv.shot, "load");
+  failEnv.fire(failEnv.sceneImgB, "load");
+  failView.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  assert.ok(failEnv.shotNext.src.includes("b-shot"));
+  failEnv.fire(failEnv.shotNext, "error");
+  assert.ok(failEnv.monitor.classList.contains("is-missing"));
+  assert.equal(failEnv.shot.hidden, true);
+  assert.equal(failEnv.shotNext.hidden, true);
+  failView.destroy();
+
   const env = createEnvironment();
+  for (const node of [env.sceneImgA, env.sceneImgB, env.shot, env.shotNext]) {
+    node.complete = true;
+    node.naturalWidth = 100;
+  }
   const view = createView(env);
   view.render(snapshot());
-  env.fire(env.shot, "load");
-  env.fire(env.sceneImgB, "load");
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  env.wheel.clientHeight = 400;
+  const button = env.sentence.querySelector("[data-active-value]");
+  env.pointer(button, "pointerdown", 100, 300);
+  assert.equal(env.captured.size, 0, "pointerdown must not capture before drag slop");
+  env.advance(10);
+  env.pointer(button, "pointermove", 100, 100);
+  assert.ok(env.captured.has(1), "pointer captured after vertical drag lock");
+  assert.ok(env.sceneImgA.src.includes("b-bg"));
   assert.ok(env.shotNext.src.includes("b-shot"));
-  env.fire(env.shotNext, "error");
-  assert.ok(env.monitor.classList.contains("is-missing"));
-  assert.equal(env.shot.hidden, true);
-  assert.equal(env.shotNext.hidden, true);
+  env.pointer(button, "pointermove", 100, 500);
+  assert.ok(env.sceneImgA.src.includes("c-bg"), "opposite direction preview loaded cleanly");
+  assert.ok(env.shotNext.src.includes("c-shot"));
+  assert.equal(env.shot.style.transform, "translate3d(0, 50.000%, 0)");
+  assert.equal(env.shotNext.style.transform, "translate3d(0, -50.000%, 0)");
+  assert.doesNotThrow(() => env.pointer(button, "pointermove", 100, 100));
+  assert.ok(env.sceneImgA.src.includes("b-bg"));
   view.destroy();
-}
+})();
 
-// 13. Pointer capture is deferred until horizontal drag: taps/clicks reach title button, drags suppress click-through.
+// 14. Drag click-through is suppressed; normal clicks work after the suppression window.
 await (async () => {
   const env = createEnvironment();
   let activated = 0;
-  const view = createView(env, { onActivate: () => { activated += 1; } });
+  const view = createView(env, {
+    onActivate: () => { activated += 1; },
+    onStep: () => true,
+  });
   view.render(snapshot());
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  assert.equal(env.captured.size, 0, "pointerdown must not capture/retarget the click");
-  assert.equal(env.stage.classList.contains("is-dragging"), false);
-  env.pointer(button, "pointerup", 300, 100);
+  env.wheel.clientHeight = 400;
+  const button = env.sentence.querySelector("[data-active-value]");
+  env.pointer(button, "pointerdown", 100, 300);
+  env.pointer(button, "pointerup", 100, 300);
   env.dispatch(button, "click", {});
   assert.equal(activated, 1, "tap/click reaches title button");
-  env.pointer(button, "pointerdown", 300, 100);
+  env.pointer(button, "pointerdown", 100, 300);
   env.advance(220);
-  env.pointer(button, "pointermove", 250, 101);
-  assert.ok(env.captured.has(1), "pointer captured after horizontal drag lock");
-  assert.equal(env.stage.classList.contains("is-dragging"), true);
-  env.dispatch(button, "lostpointercapture", { pointerId: 1, cancelable: false });
-  assert.equal(env.stage.classList.contains("is-dragging"), true, "capture-transfer lost event from old target is ignored");
-  env.pointer(button, "pointerup", 250, 101);
+  env.pointer(button, "pointermove", 100, 250);
+  env.pointer(button, "pointerup", 100, 250);
   env.dispatch(button, "click", {});
   assert.equal(activated, 1, "drag click-through is suppressed");
+  await env.finishAnimations();
   await env.finishAnimations();
   env.advance(500);
   env.dispatch(button, "click", {});
@@ -924,249 +1165,24 @@ await (async () => {
   view.destroy();
 })();
 
-// 14. Monitor return navigation, rapid navigation and same-image scrub commit stay in sync without stale layers.
-await (async () => {
-  const env = createEnvironment();
-  const view = createView(env);
-  view.render(snapshot());
-  env.fire(env.shot, "load");
-  assert.equal(env.shot.hidden, false);
-  assert.ok(env.shot.src.includes("a-shot"));
-  assert.equal(env.shot.classList.contains("is-pending"), false);
-
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  assert.equal(env.shotNext.classList.contains("is-pending"), true);
-  assert.equal(env.shotNext.hidden, false, "pending layer stays laid out (visibility hidden), not display:none");
-  assert.ok(env.shotNext.src.includes("b-shot"));
-  env.fire(env.shotNext, "load");
-  assert.ok(env.animations.some((a) => a.target === env.shotNext));
-  await env.finishAnimations();
-  assert.equal(env.shotNext.hidden, false);
-  assert.ok(env.shotNext.src.includes("b-shot"));
-  assert.equal(env.shot.hidden, true);
-
-  view.render(snapshot({ transition: "move", direction: -1, selectedIndex: 0, selectedKey: "a" }));
-  assert.equal(env.shot.classList.contains("is-pending"), true);
-  env.fire(env.shot, "load");
-  await env.finishAnimations();
-  assert.equal(env.shot.hidden, false);
-  assert.ok(env.shot.src.includes("a-shot"));
-  assert.equal(env.shotNext.hidden, true);
-  assert.equal(env.shotNext.classList.contains("is-pending"), false);
-
-  // Rapid B -> C before B's image load completes: old listeners are removed, C wins.
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  const staleShotHandler = env.shotNext.onload;
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 2, selectedKey: "c" }));
-  assert.ok(env.shotNext.src.includes("c-shot"));
-  assert.notEqual(env.shotNext.onload, staleShotHandler, "old pending handler detached");
-  env.fire(env.shotNext, "load");
-  await env.finishAnimations();
-  assert.ok(env.shotNext.src.includes("c-shot"));
-  assert.equal(env.shotNext.hidden, false);
-  assert.equal(env.shot.hidden, true);
-
-  // Same-image scrub commit clears the fallback offset smoothly and never exposes a stale incoming layer.
-  const sharedItems = [gameItem("a", "Alpha"), gameItem("b", "Beta")].map((item, index) => ({
-    ...item,
-    game: {
-      ...item.game,
-      image: "assets/shared-shot.png",
-      imageTitle: `assets/${index}-bg.webp`,
-    },
-  }));
-  const env2 = createEnvironment();
-  let view2 = null;
-  view2 = createView(env2, {
-    onStep(direction) {
-      view2.render(snapshot({
-        items: sharedItems,
-        transition: "move",
-        direction,
-        selectedIndex: 1,
-        selectedKey: "b",
-      }));
-      return true;
-    },
-  });
-  view2.render(snapshot({ items: sharedItems, selectedIndex: 0, selectedKey: "a" }));
-  env2.fire(env2.shot, "load");
-  env2.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const sharedButton = env2.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env2.pointer(sharedButton, "pointerdown", 300, 100);
-  env2.advance(10);
-  env2.pointer(sharedButton, "pointermove", 200, 100);
-  assert.equal(env2.shot.style.transform, "translate3d(0, -1.500%, 0)");
-  env2.animations.length = 0;
-  env2.pointer(sharedButton, "pointerup", 200, 100);
-  assert.ok(env2.animations.some((a) => a.target === env2.shot), "same-image commit animates fallback back to rest");
-  assert.equal(env2.shotNext.hidden, true);
-  assert.equal(env2.shotNext.classList.contains("is-pending"), false);
-  await env2.finishAnimations();
-  assert.equal(env2.shot.hidden, false);
-  assert.equal(env2.shot.style.transform || "", "");
-  assert.equal(env2.shotNext.hidden, true);
-  assert.equal(env2.shot.classList.contains("is-motion"), false);
-  view.destroy();
-  view2.destroy();
-})();
-
-// 15. Direction-0 scene/monitor swaps are instant cuts with no WAAPI animations even when images load later.
+// 15. Cancel and destroy clean up ghosts, animations, styles and timers.
 {
   const env = createEnvironment();
   const view = createView(env);
   view.render(snapshot());
-  env.fire(env.sceneImgB, "load");
-  env.fire(env.shot, "load");
   env.animations.length = 0;
-  view.render(snapshot({
-    level: "search",
-    transition: "search",
-    direction: 0,
-    isSearch: true,
-    searching: true,
-    query: "beta",
-    selectedIndex: 1,
-    selectedKey: "b",
-    wheel: { level: "game", path: "/search", items: ITEMS, platformId: "mame", platformLabel: "Arcade / MAME" },
-  }));
-  env.fire(env.sceneImgA, "load");
-  env.fire(env.shotNext, "load");
-  assert.equal(env.animations.length, 0, "direction 0 load callbacks trigger no animations");
-  assert.equal(env.sceneImgA.classList.contains("is-active"), true);
-  assert.equal(env.sceneImgA.classList.contains("is-motion"), false);
-  assert.equal(env.sceneImgA.style.opacity || "", "");
-  assert.equal(env.sceneImgA.style.transform || "", "");
-  assert.equal(env.sceneImgB.hidden, true);
-  assert.equal(env.shotNext.hidden, false);
-  assert.equal(env.shotNext.classList.contains("is-pending"), false);
-  assert.equal(env.shot.hidden, true);
-  assert.equal(env.monitor.classList.contains("is-missing"), false);
+  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  assert.ok(env.wheel.querySelector(".wheel-ghost"), "ghost present during motion");
+  view.cancelMotion();
+  assert.equal(env.wheel.querySelector(".wheel-ghost"), null);
+  assert.equal(env.animations.filter((a) => !a.cancelled).length, 0);
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.wheel.style.height || "", "");
   view.destroy();
+  assert.equal(env.timers.size, 0, "timers cleared on destroy");
 }
 
-// 16. Title length class change starts the height tween from prior font metrics, not the new ones.
-{
-  const env = createEnvironment();
-  const view = createView(env);
-  const longTitle = "Alpha Extremely Long Wrapping Title For Height Measurement";
-  const items = [gameItem("a", longTitle), gameItem("b", "Beta"), gameItem("c", "Gamma")];
-  view.render(snapshot({ items, selectedIndex: 0, selectedKey: "a" }));
-  const viewport = env.sentence.querySelector(".title-viewport");
-  const nextSlot = env.sentence.querySelector(".title-slot.is-next");
-  viewport.offsetHeight = 300;
-  nextSlot.offsetHeight = 120;
-  const originalSetAttribute = env.stage.setAttribute.bind(env.stage);
-  let sawTitleClass = null;
-  env.stage.setAttribute = (name, value) => {
-    originalSetAttribute(name, value);
-    if (name === "data-title-length" && value === "short") {
-      sawTitleClass = env.stage.getAttribute("data-title-length");
-      viewport.offsetHeight = 120; // simulate CSS font-size shrinking old content immediately
-    }
-  };
-  env.animations.length = 0;
-  view.render(snapshot({ items, transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  assert.equal(sawTitleClass, "short");
-  const heightAnim = env.animations.find((a) => a.target === viewport && a.frames.some((f) => f.height));
-  assert.ok(heightAnim, "height tween created when title-length changes");
-  assert.equal(heightAnim.frames[0].height, "300px", "starts at prior geometry");
-  assert.equal(heightAnim.frames[1].height, "120px", "ends at measured new geometry");
-  view.destroy();
-}
-
-// 17. Pending primary loads survive scrub snapback, and commit hands off without corrupting listeners.
-await (async () => {
-  const env = createEnvironment();
-  const view = createView(env);
-  view.render(snapshot());
-  const scenePrimary = env.sceneImgB.src;
-  assert.ok(scenePrimary.includes("a-bg"));
-  assert.equal(env.shot.classList.contains("is-pending"), true);
-  const sceneHandler = env.sceneImgB.onload;
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(button, "pointermove", 100, 101);
-  assert.equal(env.sceneImgB.src, scenePrimary, "scrub skipped preview while primary scene load pending");
-  assert.equal(env.sceneImgB.onload, sceneHandler, "primary scene listeners untouched");
-  assert.equal(env.shotNext.classList.contains("is-pending"), false, "scrub skipped monitor preview while primary pending");
-  env.pointer(button, "pointercancel", 100, 101, { cancelable: false });
-  assert.ok(env.animations.some((a) => a.target === env.sceneImgB || a.target === env.sceneImgA), "fallback offset animates back");
-  await env.finishAnimations();
-  assert.equal(env.sceneImgB.src, scenePrimary, "primary scene request preserved after snapback");
-  assert.equal(env.sceneImgB.onload, sceneHandler);
-  env.fire(env.sceneImgB, "load");
-  assert.equal(env.sceneImgB.classList.contains("is-active"), true, "deferred primary scene load still completes");
-  env.fire(env.shot, "load");
-  assert.equal(env.shot.hidden, false);
-  assert.ok(env.shot.src.includes("a-shot"));
-  assert.equal(env.shot.classList.contains("is-pending"), false);
-
-  // Ready-preview path: cancel cleans preview layers and keeps active images.
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(button, "pointermove", 100, 100);
-  const sceneActiveBefore = env.sceneImgB;
-  const previewScene = env.sceneImgA;
-  const previewShot = env.shotNext;
-  assert.ok(previewScene.src.includes("b-bg"));
-  assert.ok(previewShot.src.includes("b-shot"));
-  assert.equal(previewShot.classList.contains("is-pending"), true);
-  env.animations.length = 0;
-  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
-  assert.ok(env.animations.some((a) => a.target === sceneActiveBefore), "unready preview snapback animates active scene");
-  assert.ok(env.animations.some((a) => a.target === env.shot), "unready preview snapback animates active monitor");
-  await env.finishAnimations();
-  assert.equal(sceneActiveBefore.classList.contains("is-active"), true);
-  assert.equal(previewScene.hidden, true);
-  assert.equal(previewShot.hidden, true);
-  assert.equal(previewShot.classList.contains("is-pending"), false);
-  view.destroy();
-
-  // Commit while previews are still pending: primary load starts fresh, active offset releases smoothly.
-  const env2 = createEnvironment();
-  let view2 = null;
-  let commit = 0;
-  view2 = createView(env2, {
-    onStep(direction) {
-      commit += 1;
-      view2.render(snapshot({ transition: "move", direction, selectedIndex: 1, selectedKey: "b" }));
-      return true;
-    },
-  });
-  view2.render(snapshot());
-  env2.fire(env2.sceneImgB, "load");
-  env2.fire(env2.shot, "load");
-  env2.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const commitButton = env2.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env2.pointer(commitButton, "pointerdown", 300, 100);
-  env2.advance(10);
-  env2.pointer(commitButton, "pointermove", 150, 100);
-  // Preview files have started but not loaded; commit now.
-  env2.animations.length = 0;
-  env2.pointer(commitButton, "pointerup", 150, 100);
-  assert.equal(commit, 1);
-  assert.ok(env2.sceneImgA.src.includes("b-bg"), "primary load restarted on clean layer for target");
-  assert.ok(env2.shotNext.src.includes("b-shot"));
-  assert.equal(env2.shotNext.classList.contains("is-pending"), true);
-  assert.ok(env2.animations.some((a) => a.target === env2.sceneImgB), "scene fallback release animates while target loads");
-  assert.ok(env2.animations.some((a) => a.target === env2.shot), "monitor fallback release animates while target loads");
-  env2.fire(env2.sceneImgA, "load");
-  env2.fire(env2.shotNext, "load");
-  await env2.finishAnimations();
-  await env2.finishAnimations();
-  assert.equal(env2.sceneImgA.classList.contains("is-active"), true);
-  assert.equal(env2.shotNext.hidden, false);
-  assert.ok(env2.shotNext.src.includes("b-shot"));
-  assert.equal(env2.shot.hidden, true);
-  assert.equal(env2.sceneImgA.style.opacity || "", "");
-  assert.equal(env2.sceneImgA.style.transform || "", "");
-  view2.destroy();
-})();
-
-// 18. Scene keyframes rest on scale 1 and cleanup clears inline styles before removing motion guards.
+// 16. Scene swaps keep vertical pan, scale 1 at rest and clear inline styles before motion guards.
 await (async () => {
   const env = createEnvironment();
   const view = createView(env);
@@ -1179,312 +1195,405 @@ await (async () => {
   const outgoing = env.animations.find((a) => a.target === env.sceneImgB);
   const incoming = env.animations.find((a) => a.target === env.sceneImgA);
   assert.ok(outgoing && incoming, "scene swap animates both layers");
-  for (const anim of [outgoing, incoming]) {
-    assert.ok(!anim.frames[0].transform.includes("1.04"), "start frame does not pop scale");
-    assert.ok(!anim.frames[anim.frames.length - 1].transform.includes("1.04"), "end frame does not pop scale");
-    const mid = anim.frames.find((frame) => frame.offset === 0.5);
-    assert.ok(mid && mid.transform.includes("scale(1.04"), "overscan happens mid-motion only");
-  }
-  assert.ok(outgoing.frames[0].transform.includes("scale(1.0000)"));
+  assert.ok(outgoing.frames[0].transform.includes("translate3d(0,"), "scene pan is vertical");
+  const mid = outgoing.frames.find((frame) => frame.offset === 0.5);
+  assert.ok(mid && mid.transform.includes("scale(1.04"), "overscan happens mid-motion only");
   assert.ok(incoming.frames[incoming.frames.length - 1].transform.includes("scale(1.0000)"));
-  const cleanupOps = [];
-  const originalRemove = env.sceneImgA.classList.remove.bind(env.sceneImgA.classList);
-  env.sceneImgA.classList.remove = (...names) => {
-    if (names.includes("is-motion")) {
-      cleanupOps.push({ opacity: env.sceneImgA.style.opacity || "", transform: env.sceneImgA.style.transform || "" });
-    }
-    return originalRemove(...names);
-  };
   await env.finishAnimations();
-  assert.ok(cleanupOps.length >= 1);
-  assert.equal(cleanupOps[0].opacity, "", "inline opacity cleared before motion class removal");
-  assert.equal(cleanupOps[0].transform, "", "inline transform cleared before motion class removal");
-  view.destroy();
-})();
-
-// 19. Single-layer monitor fallback keeps current shot visible while loading next.
-{
-  const env = createEnvironment();
-  env.shotNext.parentNode.removeChild(env.shotNext);
-  const view = createView(env);
-  view.render(snapshot());
-  env.fire(env.shot, "load");
-  assert.equal(env.shot.hidden, false);
-  assert.ok(env.shot.src.includes("a-shot"));
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  assert.equal(env.shot.hidden, false, "current shot stays visible while replacement loads");
-  assert.equal(env.shot.classList.contains("is-pending"), false);
-  assert.ok(env.shot.src.includes("b-shot"));
-  env.fire(env.shot, "load");
-  assert.equal(env.shot.hidden, false);
-  assert.ok(env.shot.src.includes("b-shot"));
-  assert.equal(env.monitor.classList.contains("is-missing"), false);
-  view.destroy();
-}
-
-// 20. Focus on replaced title button is restored; same-context refresh never steals another focus.
-{
-  const env = createEnvironment();
-  const view = createView(env);
-  view.render(snapshot());
-  const firstButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  firstButton.focus();
-  assert.equal(env.document.activeElement, firstButton);
-  view.render(snapshot({ transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
   await env.finishAnimations();
-  const nextButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  assert.equal(env.document.activeElement, nextButton, "focus follows new title button after settle");
-  assert.equal(nextButton.textContent, "Beta");
-  nextButton.focus();
-  view.render(snapshot({
-    level: "search",
-    transition: "search",
-    direction: 0,
-    isSearch: true,
-    searching: true,
-    query: "gamma",
-    selectedIndex: 2,
-    selectedKey: "c",
-    wheel: { level: "game", path: "/search", items: ITEMS, platformId: "mame", platformLabel: "Arcade / MAME" },
-  }));
-  const searchButton = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  assert.equal(env.document.activeElement, searchButton, "direction-0 replacement restores focus immediately");
-  view.destroy();
-}
-
-// 21. Cached monitor load registers no stale cleanup; scrub monitor previews still start.
-await (async () => {
-  const env = createEnvironment();
-  env.shot.complete = true;
-  env.shot.naturalWidth = 100;
-  env.shotNext.complete = true;
-  env.shotNext.naturalWidth = 100;
-  const view = createView(env);
-  view.render(snapshot());
-  assert.equal(env.shot.hidden, false, "cached initial monitor load completed synchronously");
-  assert.ok(env.shot.src.includes("a-shot"));
-  assert.equal(env.shot.classList.contains("is-pending"), false);
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(button, "pointermove", 100, 100);
-  assert.equal(env.shotNext.classList.contains("is-pending"), false, "cached preview resolved synchronously");
-  assert.equal(env.shotNext.hidden, false, "monitor preview visible despite cached initial load");
-  assert.equal(env.shot.style.transform, "translate3d(0, -50.000%, 0)");
-  assert.equal(env.shotNext.style.transform, "translate3d(0, 50.000%, 0)");
-  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
-  await env.finishAnimations();
-  view.destroy();
-})();
-
-// 22. Cached preview reentrancy: flipping swipe direction never queues stale progress or recurses.
-{
-  const env = createEnvironment();
-  for (const node of [env.sceneImgA, env.sceneImgB, env.shot, env.shotNext]) {
-    node.complete = true;
-    node.naturalWidth = 100;
-  }
-  const view = createView(env);
-  view.render(snapshot());
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  assert.doesNotThrow(() => env.pointer(button, "pointermove", 100, 100));
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-50.0000%, 0, 0)");
-  assert.ok(env.sceneImgA.src.includes("b-bg"));
-  assert.ok(env.shotNext.src.includes("b-shot"));
-  assert.doesNotThrow(() => env.pointer(button, "pointermove", 500, 100));
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(50.0000%, 0, 0)");
-  assert.ok(env.sceneImgA.src.includes("c-bg"), "opposite direction preview loaded cleanly");
-  assert.ok(env.shotNext.src.includes("c-shot"), "opposite direction monitor preview loaded cleanly");
-  assert.equal(env.sceneImgA.style.opacity, "0.5", "scene preview positioned for previous");
-  assert.equal(env.shot.style.transform, "translate3d(0, 50.000%, 0)");
-  assert.equal(env.shotNext.style.transform, "translate3d(0, -50.000%, 0)");
-  // Flip back to next direction again; cached sync callbacks must not recurse.
-  assert.doesNotThrow(() => env.pointer(button, "pointermove", 100, 100));
-  assert.equal(env.sentence.querySelector(".title-track").style.transform, "translate3d(-50.0000%, 0, 0)");
-  view.destroy();
-}
-
-// 23. Preview load finishing during snapback must not reveal incoming layers or start visuals.
-await (async () => {
-  const env = createEnvironment();
-  const view = createView(env);
-  view.render(snapshot());
-  env.fire(env.sceneImgB, "load");
-  env.fire(env.shot, "load");
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(220);
-  env.pointer(button, "pointermove", 260, 100);
-  assert.ok(env.sceneImgA.src.includes("b-bg"));
-  assert.ok(env.shotNext.src.includes("b-shot"));
-  assert.equal(env.shotNext.classList.contains("is-pending"), true);
-  env.animations.length = 0;
-  env.pointer(button, "pointerup", 260, 100);
-  assert.ok(env.animations.length >= 3, "snapback animations running");
-  const animCount = env.animations.length;
-  const frontTransform = env.shot.style.transform;
-  env.fire(env.sceneImgA, "load");
-  env.fire(env.shotNext, "load");
-  assert.equal(env.animations.length, animCount, "preview load during snapback starts no new animations");
-  assert.equal(env.sceneImgA.hidden, true, "incoming scene stays hidden during snapback");
-  assert.equal(env.sceneImgA.style.opacity || "", "");
   assert.equal(env.sceneImgA.style.transform || "", "");
-  assert.equal(env.shotNext.hidden, true, "incoming monitor stays hidden during snapback");
-  assert.equal(env.shotNext.classList.contains("is-pending"), false);
-  assert.equal(env.shotNext.style.transform || "", "");
-  assert.equal(env.shot.hidden, false);
-  assert.equal(env.shot.style.transform, frontTransform, "active monitor snapback state untouched");
-  assert.equal(env.sceneImgB.classList.contains("is-active"), true);
-  await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".title-slot.is-current").textContent, "Alpha");
-  assert.equal(env.sceneImgB.classList.contains("is-active"), true);
-  assert.equal(env.sceneImgA.hidden, true);
-  assert.equal(env.shot.hidden, false);
-  assert.equal(env.shotNext.hidden, true);
-  assert.equal(env.shot.style.transform || "", "");
   view.destroy();
 })();
 
-// 24. Scene fallback overscan is monotonic and covers full drag/release start; snapback ends at rest.
-await (async () => {
+// 17. Non-regular transitions (push/pop) do not spin the wheel.
+{
   const env = createEnvironment();
   const view = createView(env);
   view.render(snapshot());
-  env.fire(env.sceneImgB, "load");
-  env.fire(env.shot, "load");
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
-  env.advance(10);
-  env.pointer(button, "pointermove", -100, 100);
-  const fullStyle = env.sceneImgB.style.transform;
-  assert.ok(fullStyle.includes("translate3d(-2.000%, 0, 0)"));
-  const scaleMatch = /scale\(([0-9.]+)\)/.exec(fullStyle);
-  assert.ok(scaleMatch, "fallback has explicit scale");
-  assert.ok(Number(scaleMatch[1]) >= 1.04, `fallback full-drag scale ${scaleMatch[1]} covers full translation`);
   env.animations.length = 0;
-  env.pointer(button, "pointercancel", -100, 100, { cancelable: false });
-  const sceneSnap = env.animations.find((a) => a.target === env.sceneImgB);
-  assert.ok(sceneSnap, "active scene snapback animation exists");
-  const frames = sceneSnap.frames;
-  assert.ok(frames[0].transform.includes("scale(1.0450)"), "release starts from full overscan");
-  assert.ok(frames[frames.length - 1].transform.includes("scale(1)"), "release ends at rest scale");
-  const mid = frames.find((frame) => frame.offset === 0.5);
-  assert.ok(mid && mid.transform.includes("scale(1.0225)"), "overscan decreases monotonically with pan");
+  view.render(snapshot({ transition: "push", direction: 1, selectedIndex: 1, selectedKey: "b" }));
+  assert.equal(env.animations.filter((a) => a.target.classList.contains("wheel-ghost")).length, 0);
+  assert.equal(env.animations.length, 0);
+  view.destroy();
+}
+
+// 18. Desktop letter wheel renders many neighbours above and below with distance classes.
+{
+  const env = createEnvironment();
+  const view = createView(env);
+  const letters = Array.from({ length: 27 }, (_, i) => {
+    const key = String.fromCharCode(65 + i);
+    return letterItem(key);
+  });
+  view.render(letterSnapshot(letters, 10));
+  const prev = prevButtons(env);
+  const next = nextButtons(env);
+  assert.equal(prev.length, 9, "desktop shows multiple previous neighbours");
+  assert.equal(next.length, 9, "desktop shows multiple next neighbours");
+  assert.deepEqual(prev.map((b) => b.textContent), ["B", "C", "D", "E", "F", "G", "H", "I", "J"]);
+  assert.deepEqual(next.map((b) => b.textContent), ["L", "M", "N", "O", "P", "Q", "R", "S", "T"]);
+  assert.ok(prev[0].classList.contains("is-distance-9"), "farthest previous is first");
+  assert.ok(prev[prev.length - 1].classList.contains("is-distance-1"), "nearest previous is last");
+  assert.ok(next[0].classList.contains("is-distance-1"), "nearest next is first");
+  assert.ok(next[next.length - 1].classList.contains("is-distance-9"), "farthest next is last");
+  assert.ok(prev[0].querySelector(".wheel-neighbor-label"), "letter rows keep text in ellipsis wrapper");
+  view.destroy();
+}
+
+// 19. Dynamic wheel indent follows active value x, updates on resize, and cleans up.
+{
+  const env = createEnvironment();
+  const resizeListeners = [];
+  env.win.addEventListener = (type, handler) => {
+    if (type === "resize") resizeListeners.push(handler);
+  };
+  env.win.removeEventListener = (type, handler) => {
+    if (type !== "resize") return;
+    const index = resizeListeners.indexOf(handler);
+    if (index >= 0) resizeListeners.splice(index, 1);
+  };
+  const view = createView(env);
+  const platforms = [platformItem("mame", "MAME"), platformItem("nes", "NES"), platformItem("snes", "SNES")];
+  view.render(snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex: 0,
+    selectedKey: "mame",
+    wheel: { level: "platform", path: "/", items: platforms },
+  }));
+  assert.equal(env.wheel.style["--wheel-indent"], "0px", "missing layout rects fall back to zero indent");
+  assert.equal(resizeListeners.length, 1, "resize listener registered");
+  const active = env.sentence.querySelector("[data-active-value]");
+  active.getBoundingClientRect = () => ({ left: 250, top: 110, width: 120, height: 40, right: 370, bottom: 150 });
+  env.wheel.getBoundingClientRect = () => ({ left: 70, top: 60, width: 500, height: 220, right: 570, bottom: 280 });
+  resizeListeners[0]();
+  assert.equal(env.wheel.style["--wheel-indent"], "180px", "resize aligns wheel rows to active value left edge");
+
+  const originalCreateElement = env.document.createElement;
+  env.document.createElement = (tag) => {
+    const node = originalCreateElement(tag);
+    if (tag === "button") {
+      node.getBoundingClientRect = () => ({ left: 205, top: 100, width: 110, height: 40, right: 315, bottom: 140 });
+    }
+    return node;
+  };
+  view.render(snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex: 1,
+    selectedKey: "nes",
+    wheel: { level: "platform", path: "/", items: platforms },
+  }));
+  assert.equal(env.wheel.style["--wheel-indent"], "135px", "render re-measures and sets indent");
+  env.document.createElement = originalCreateElement;
+  const nextActive = env.sentence.querySelector("[data-active-value]");
+  nextActive.getBoundingClientRect = () => ({ left: 20, top: 110, width: 120, height: 40, right: 140, bottom: 150 });
+  env.wheel.getBoundingClientRect = () => ({ left: 70, top: 60, width: 500, height: 220, right: 570, bottom: 280 });
+  resizeListeners[0]();
+  assert.equal(env.wheel.style["--wheel-indent"], "0px", "indent clamps non-negative when active left is left of wheel");
+  view.destroy();
+  assert.equal(resizeListeners.length, 0, "resize listener removed on destroy");
+}
+
+// 20. Platform wheel moves still animate logo tokens/ghosts cleanly.
+await (async () => {
+  const env = createEnvironment();
+  const view = createView(env);
+  const platforms = [
+    platformItem("mame", "MAME", "Arcade / MAME"),
+    platformItem("nes", "NES"),
+    platformItem("snes", "SNES"),
+  ];
+  const platformSnapshot = (selectedIndex, selectedKey, extra = {}) => snapshot({
+    level: "platform",
+    items: platforms,
+    selectedIndex,
+    selectedKey,
+    wheel: { level: "platform", path: "/", items: platforms },
+    ...extra,
+  });
+  view.render(platformSnapshot(0, "mame"));
+  env.animations.length = 0;
+  view.render(platformSnapshot(1, "nes", { transition: "move", direction: 1 }));
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing platform logo token becomes a ghost");
+  assert.ok(ghostAnim.target.querySelector(".platform-logo"), "ghost retains its logo image");
+  assert.equal(ghostAnim.target.querySelector(".platform-logo").getAttribute("src"), "assets/logos/mame.svg");
+  assert.ok(ghostAnim.frames[1].transform.includes("scale(0.3600)"));
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("sentence-token") && a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming platform logo token animates");
+  assert.equal(activeAnim.target.querySelector(".platform-logo").getAttribute("src"), "assets/logos/nes.svg");
+  assert.equal(activeAnim.target.textContent, "NES");
+  const tracks = env.animations.filter((a) => a.target.classList.contains("wheel-side-track"));
+  assert.equal(tracks.length, 2, "platform wheel side tracks still slide");
   await env.finishAnimations();
-  assert.equal(env.sceneImgB.style.transform || "", "");
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0, "logo ghost removed after motion");
+  assert.equal(env.sentence.querySelector("[data-active-value]").querySelector(".platform-logo").getAttribute("src"), "assets/logos/nes.svg");
+  assert.equal(env.wheel.style["--wheel-indent"], "0px");
   view.destroy();
 })();
 
-// 25. Low-frame-rate letter roll keeps overlay until incoming animation actually completes.
-await (async () => {
+// 19. Platform breadcrumb in letter/game levels keeps the logo instead of reverting to text.
+{
   const env = createEnvironment();
   const view = createView(env);
   const letters = [letterItem("A"), letterItem("B"), letterItem("C")];
-  view.render(snapshot({ level: "letter", items: letters, selectedIndex: 0, selectedKey: "A", transition: "init" }));
-  view.render(snapshot({ level: "letter", items: letters, selectedIndex: 1, selectedKey: "B", transition: "move", direction: 1 }));
-  // Switch timer is delayed to t=160 (instead of 90) under a low frame budget.
-  env.advance(160);
-  assert.equal(env.sentence.querySelector(".letter-intro-sentence").textContent, "B");
-  // Past the old fixed 200ms cleanup deadline, overlay must remain while incoming animation runs.
-  env.advance(100);
-  assert.ok(env.sentence.querySelector(".letter-intro-overlay"), "roll overlay not removed early by fixed timer");
+  view.render(letterSnapshot(letters, 0));
+  const platformDone = env.sentence.querySelectorAll(".sentence-token.is-done")
+    .find((button) => button.getAttribute("data-token") === "platform");
+  assert.ok(platformDone, "platform breadcrumb rendered");
+  const logo = platformDone.querySelector(".platform-logo");
+  assert.ok(logo, "platform breadcrumb uses logo");
+  assert.equal(logo.getAttribute("src"), "assets/logos/mame.svg");
+  assert.equal(platformDone.getAttribute("aria-label"), "Go back to MAME");
+  assert.ok(platformDone.textContent.includes("MAME"), "accessible platform name remains");
+  assert.ok(platformDone.querySelector(".sentence-done-sep"), "comma separator remains");
+  view.destroy();
+}
+
+// 21. Platform wheel sentence sizing is stable regardless of platform label length.
+{
+  const env = createEnvironment();
+  const view = createView(env);
+  const platforms = [
+    platformItem("mame", "MAME", "Arcade / MAME"),
+    platformItem("nes", "NES", "Nintendo Entertainment System"),
+    platformItem("snes", "SNES", "Super Nintendo Entertainment System"),
+    platformItem("genesis", "Genesis", "Sega Mega Drive / Genesis"),
+    platformItem("c64", "Commodore 64", "Commodore 64"),
+  ];
+  const lengths = [];
+  for (let index = 0; index < platforms.length; index += 1) {
+    const item = platforms[index];
+    view.render(snapshot({
+      level: "platform",
+      items: platforms,
+      selectedIndex: index,
+      selectedKey: item.key,
+      wheel: { level: "platform", path: "/", items: platforms },
+    }));
+    lengths.push(env.stage.dataset.titleLength);
+    assert.equal(env.sentence.querySelector("[data-active-value]").querySelector(".platform-logo") !== null, true);
+  }
+  assert.deepEqual(lengths, ["short", "short", "short", "short", "short"],
+    "platform selections keep one stable title-length bucket so the wheel font never jumps");
+  view.destroy();
+}
+
+// 22. Long wrapped title -> single-line neighbour collapses its lines and fades into the landing row.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env);
+  const items = [
+    gameItem("long", "Street Fighter II' Champion Edition"),
+    gameItem("a", "Alpha"),
+    gameItem("b", "Beta"),
+  ];
+  const searchSnapshot = (selectedIndex, extra = {}) => snapshot({
+    level: "search",
+    items,
+    selectedIndex,
+    selectedKey: items[selectedIndex].key,
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+    ...extra,
+  });
+  view.render(searchSnapshot(0));
+  env.animations.length = 0;
+  view.render(searchSnapshot(1, { transition: "move", direction: 1 }));
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing wrapped title becomes a ghost");
+  assert.equal(ghostAnim.target.style.fontSize, "80px", "outgoing ghost keeps its pre-transition font size");
+  assert.match(ghostAnim.frames[0].clipPath, /inset\(0px 0px 0(?:\.00)?%/);
+  assert.match(ghostAnim.frames[1].clipPath, /inset\(0px 0px 50\.00%/);
+  assert.equal(ghostAnim.frames[1].opacity, "0", "wrapped ghost fades out as the single-line row fades in");
+  const landingAnim = env.animations.find((a) => a.target.classList.contains("wheel-neighbor") && a.frames.some((f) => f.opacity));
+  assert.ok(landingAnim, "single-line landing row crossfades in under the collapsing ghost");
+  assert.equal(landingAnim.frames[0].opacity, "0");
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming single-line active value animates");
+  assert.equal(activeAnim.frames[0].clipPath, undefined, "single-line incoming active value is not clipped");
   await env.finishAnimations();
-  assert.equal(env.sentence.querySelector(".letter-intro-overlay"), null, "roll cleans up when incoming animation completes");
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
+  assert.equal(env.wheel.querySelectorAll(".wheel-morph-ghost").length, 0);
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
   view.destroy();
 })();
 
-// 26. Scene loads/previews clear responsive srcset/sizes so game art is not shadowed by stale hero srcset.
+// 23. Single-line neighbour -> long wrapped title expands lines while the single-line ghost bridges in.
 await (async () => {
-  const env = createEnvironment();
-  assert.ok(env.sceneImgA.srcset.includes("arcade-hero-960"), "initial optimized hero srcset present before reuse");
-  assert.equal(env.sceneImgA.sizes, "100vw");
-  let rawSceneASrc = env.sceneImgA.src;
-  env.sceneImgA.complete = true;
-  env.sceneImgA.naturalWidth = 389;
-  Object.defineProperty(env.sceneImgA, "src", {
-    configurable: true,
-    get() { return rawSceneASrc; },
-    set(value) {
-      rawSceneASrc = String(value);
-      // Model Chromium: with srcset still present, currentSrc/complete stay on the hero;
-      // once srcset is cleared, assigning src makes the new image pending.
-      if (env.sceneImgA.srcset) {
-        env.sceneImgA.complete = true;
-        env.sceneImgA.naturalWidth = 389;
-      } else {
-        env.sceneImgA.complete = false;
-        env.sceneImgA.naturalWidth = 0;
-      }
+  const env = createLineMorphEnvironment();
+  const view = createView(env);
+  const items = [
+    gameItem("a", "Alpha"),
+    gameItem("long", "Street Fighter II' Champion Edition"),
+    gameItem("b", "Beta"),
+  ];
+  const searchSnapshot = (selectedIndex, extra = {}) => snapshot({
+    level: "search",
+    items,
+    selectedIndex,
+    selectedKey: items[selectedIndex].key,
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+    ...extra,
+  });
+  view.render(searchSnapshot(0));
+  env.animations.length = 0;
+  view.render(searchSnapshot(1, { transition: "move", direction: 1 }));
+  const active = env.sentence.querySelector("[data-active-value]");
+  const activeAnim = env.animations.find((a) => a.target === active);
+  assert.ok(activeAnim, "incoming wrapped active title animates");
+  assert.equal(activeAnim.frames[0].opacity, "0");
+  assert.match(activeAnim.frames[0].clipPath, /inset\(0px 0px 50\.00%/);
+  assert.equal(activeAnim.frames[1].opacity, "1");
+  assert.match(activeAnim.frames[1].clipPath, /inset\(0px 0px 0px 0px\)/);
+  const morphAnim = env.animations.find((a) => a.target.classList.contains("wheel-morph-ghost"));
+  assert.ok(morphAnim, "old single-line neighbour row becomes a morph ghost");
+  assert.equal(morphAnim.target.textContent, "Street Fighter II' Champion Edition");
+  assert.equal(morphAnim.frames[0].opacity, "0.5");
+  assert.equal(morphAnim.frames[1].opacity, "0");
+  assert.match(morphAnim.frames[1].transform, /scale\(1\)/);
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "outgoing single-line active value still animates");
+  assert.equal(ghostAnim.frames[0].clipPath, undefined, "single-line outgoing ghost is not clipped");
+  await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost").length, 0);
+  assert.equal(env.wheel.querySelectorAll(".wheel-morph-ghost").length, 0);
+  assert.equal(active.style.clipPath || "", "", "active clip is cleared after motion");
+  assert.equal(active.style.transform || "", "");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Street Fighter II' Champion Edition");
+  view.destroy();
+})();
+
+// 24. Multi-line scrub collapses the active title and snapback restores its full layout.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env, { onStep: () => false });
+  const items = [
+    gameItem("long", "Street Fighter II' Champion Edition"),
+    gameItem("a", "Alpha"),
+    gameItem("b", "Beta"),
+  ];
+  view.render(snapshot({
+    level: "search",
+    items,
+    selectedIndex: 0,
+    selectedKey: "long",
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  env.wheel.clientHeight = 400;
+  const active = env.sentence.querySelector("[data-active-value]");
+  env.pointer(active, "pointerdown", 100, 300);
+  env.advance(10);
+  env.pointer(active, "pointermove", 100, 200);
+  assert.match(active.style.clipPath, /^inset\(0px 0px \d/);
+  assert.notEqual(active.style.clipPath, "inset(0px 0px 0px 0px)");
+  env.animations.length = 0;
+  env.pointer(active, "pointercancel", 100, 200, { cancelable: false });
+  const snapAnim = env.animations.find((a) => a.target === active);
+  assert.ok(snapAnim, "multi-line scrub snapback animates active title");
+  assert.match(snapAnim.frames[0].clipPath, /^inset\(0px 0px \d/);
+  assert.equal(snapAnim.frames[1].clipPath, "inset(0px 0px 0px 0px)");
+  await env.finishAnimations();
+  await env.finishAnimations();
+  assert.equal(active.style.clipPath || "", "", "snapback clears clip");
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  view.destroy();
+})();
+
+// 25. Scrubbing a wrapped title into a single-line neighbour hands off without restarting from scratch.
+await (async () => {
+  const env = createLineMorphEnvironment();
+  const view = createView(env, {
+    onStep(direction) {
+      view.render(snapshot({
+        level: "search",
+        items: [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")],
+        selectedIndex: 1,
+        selectedKey: "a",
+        isSearch: true,
+        searching: true,
+        transition: "move",
+        direction,
+        wheel: { level: "game", path: "/search", items: [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")], platformId: "mame", platformLabel: "Arcade / MAME" },
+      }));
+      return true;
     },
   });
-  function effectiveSceneSrc(img) {
-    const candidates = (img.srcset || "").trim();
-    if (candidates) return candidates.split(",")[0].trim().split(/\s+/)[0];
-    return img.src || img.getAttribute("src") || "";
-  }
-  env.sceneImgB.setAttribute("srcset", "assets/arcade-hero-960.webp 960w");
-  env.sceneImgB.setAttribute("sizes", "50vw");
-  env.sceneImgB.srcset = "assets/arcade-hero-960.webp 960w";
-  env.sceneImgB.sizes = "50vw";
-  const view = createView(env);
-  view.render(snapshot());
-  assert.ok(env.sceneImgB.src.includes("a-bg"));
-  assert.equal(env.sceneImgB.getAttribute("srcset"), null, "primary scene load clears srcset");
-  assert.equal(env.sceneImgB.getAttribute("sizes"), null, "primary scene load clears sizes");
-  env.fire(env.sceneImgB, "load");
-  assert.equal(env.sceneImgB.classList.contains("is-active"), true);
-  env.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button = env.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env.pointer(button, "pointerdown", 300, 100);
+  const items = [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")];
+  view.render(snapshot({
+    level: "search",
+    items,
+    selectedIndex: 0,
+    selectedKey: "long",
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items, platformId: "mame", platformLabel: "Arcade / MAME" },
+  }));
+  env.wheel.clientHeight = 400;
+  const active = env.sentence.querySelector("[data-active-value]");
+  env.pointer(active, "pointerdown", 100, 300);
   env.advance(10);
-  env.pointer(button, "pointermove", 100, 100);
-  assert.ok(env.sceneImgA.src.includes("b-bg"));
-  assert.equal(env.sceneImgA.getAttribute("srcset"), null, "srcset cleared before assigning preview src");
-  assert.equal(env.sceneImgA.getAttribute("sizes"), null, "sizes cleared before assigning preview src");
-  assert.equal(env.sceneImgA.srcset, "");
-  assert.equal(env.sceneImgA.sizes, "");
-  assert.ok(effectiveSceneSrc(env.sceneImgA).includes("b-bg"), "effective preview source is game art, not hero candidate");
-  assert.equal(env.sceneImgA.complete, false, "cleared responsive image loads as pending, not stale hero");
-  assert.equal(env.sceneImgB.style.opacity, "1", "pending preview uses active fallback, not stale ready hero");
-  assert.equal(env.sceneImgA.style.opacity || "", "", "unready preview stays unpositioned");
-  env.fire(env.sceneImgA, "load");
-  assert.equal(env.sceneImgB.style.opacity, "0.5", "loaded preview starts crossfade at current progress");
-  assert.equal(env.sceneImgA.style.opacity, "0.5");
-  env.pointer(button, "pointercancel", 100, 100, { cancelable: false });
+  env.pointer(active, "pointermove", 100, 200);
+  assert.match(active.style.clipPath, /^inset\(0px 0px \d/);
+  env.animations.length = 0;
+  env.pointer(active, "pointerup", 100, 200);
+  const ghostAnim = env.animations.find((a) => a.target.classList.contains("wheel-ghost"));
+  assert.ok(ghostAnim, "wrapped ghost animates on scrub commit");
+  assert.match(ghostAnim.frames[0].clipPath, /inset\(0px 0px 12\.50% 0px\)/);
+  assert.equal(ghostAnim.frames[0].opacity, "0.875", "ghost starts at the scrub handoff opacity");
+  const activeAnim = env.animations.find((a) => a.target.classList.contains("is-active") && !a.target.classList.contains("wheel-ghost"));
+  assert.ok(activeAnim, "incoming active title animates on scrub commit");
+  assert.equal(activeAnim.frames[0].clipPath, undefined, "single-line commit does not clip the incoming title");
   await env.finishAnimations();
+  assert.equal(env.wheel.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length, 0);
+  assert.equal(env.wheel.getAttribute("aria-busy"), "false");
+  assert.equal(env.sentence.querySelector("[data-active-value]").textContent, "Alpha");
   view.destroy();
-
-  // Return/fallback to hero clears stale responsive attributes on whatever layer receives it.
-  const env2 = createEnvironment();
-  env2.sceneImgA.setAttribute("srcset", "assets/arcade-hero-960.webp 960w");
-  env2.sceneImgA.setAttribute("sizes", "100vw");
-  env2.sceneImgA.srcset = "assets/arcade-hero-960.webp 960w";
-  env2.sceneImgA.sizes = "100vw";
-  const view2 = createView(env2);
-  view2.render(snapshot());
-  env2.fire(env2.sceneImgB, "load");
-  // Force a hero/fallback assignment onto layer A by making the next game's candidates fail to hero.
-  const heroOnly = [gameItem("a", "Alpha"), gameItem("b", "Beta", "assets/arcade-hero.webp")];
-  heroOnly[1].game.imageTitle = "assets/arcade-hero.webp";
-  view2.render(snapshot({ items: heroOnly, transition: "move", direction: 1, selectedIndex: 1, selectedKey: "b" }));
-  // Preview layer is A (the layer holding stale srcset); clear must happen before hero/fallback src assignment.
-  env2.sentence.querySelector(".title-viewport").clientWidth = 400;
-  const button2 = env2.sentence.querySelector(".title-slot.is-current").querySelector("button");
-  env2.pointer(button2, "pointerdown", 300, 100);
-  env2.advance(10);
-  env2.pointer(button2, "pointermove", 200, 100);
-  assert.equal(env2.sceneImgA.getAttribute("srcset"), null, "fallback/hero reuse also clears srcset");
-  assert.equal(env2.sceneImgA.getAttribute("sizes"), null);
-  assert.ok(env2.sceneImgA.src.includes("arcade-hero.webp"));
-  env2.pointer(button2, "pointercancel", 200, 100, { cancelable: false });
-  await env2.finishAnimations();
-  view2.destroy();
 })();
+
+// 26. Reduced motion cuts line morphs instantly and cancellation cleans up morph layers.
+{
+  const items = [gameItem("long", "Street Fighter II' Champion Edition"), gameItem("a", "Alpha"), gameItem("b", "Beta")];
+  const makeSnap = (levelItems, selectedIndex, extra = {}) => snapshot({
+    level: "search",
+    items: levelItems,
+    selectedIndex,
+    selectedKey: levelItems[selectedIndex].key,
+    isSearch: true,
+    searching: true,
+    wheel: { level: "game", path: "/search", items: levelItems, platformId: "mame", platformLabel: "Arcade / MAME" },
+    ...extra,
+  });
+  const reducedEnv = createLineMorphEnvironment();
+  reducedEnv.document.documentElement.dataset.motion = "reduce";
+  const reducedView = createView(reducedEnv);
+  reducedView.render(makeSnap(items, 0));
+  reducedEnv.animations.length = 0;
+  reducedView.render(makeSnap(items, 1, { transition: "move", direction: 1 }));
+  assert.equal(reducedEnv.animations.length, 0, "reduced motion cuts wrapped-to-single transitions instantly");
+  assert.equal(reducedEnv.wheel.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length, 0);
+  assert.equal(reducedEnv.sentence.querySelector("[data-active-value]").style.clipPath || "", "");
+  reducedView.destroy();
+
+  const cancelEnv = createLineMorphEnvironment();
+  const cancelView = createView(cancelEnv);
+  cancelView.render(makeSnap(items, 1));
+  cancelEnv.animations.length = 0;
+  cancelView.render(makeSnap(items, 0, { transition: "move", direction: -1 }));
+  assert.ok(cancelEnv.wheel.querySelector(".wheel-morph-ghost"), "morph ghost present during wrapped transition");
+  cancelView.cancelMotion();
+  assert.equal(cancelEnv.wheel.querySelectorAll(".wheel-ghost, .wheel-morph-ghost").length, 0);
+  assert.equal(cancelEnv.sentence.querySelector("[data-active-value]").style.clipPath || "", "");
+  assert.equal(cancelEnv.wheel.getAttribute("aria-busy"), "false");
+  cancelView.destroy();
+}
 
 console.log("stage-motion tests passed");

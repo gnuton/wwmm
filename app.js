@@ -1976,6 +1976,10 @@
           if (!controller) return false;
           return controller.moveBy(delta);
         },
+        onHop: (direction) => {
+          if (!controller) return false;
+          return controller.hop(direction);
+        },
         onGoTo: (path) => {
           if (!controller) return;
           const result = controller.goTo(path);

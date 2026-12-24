@@ -47,26 +47,33 @@
 
     <section id="stage" class="stage" tabindex="0" aria-label="Arcade launcher">
       <div class="stage-copy">
-        <h1 id="sentence" class="sentence" aria-live="off"></h1>
-        <div id="stage-rail" class="stage-rail" role="group" aria-label="Options" hidden></div>
-        <p id="stage-meta" class="stage-meta"></p>
-        <div id="stage-actions" class="stage-actions" hidden>
-          <button class="play-cta" id="play-btn" type="button"><span>Play</span><span class="play-cta-key" aria-hidden="true">↵</span></button>
-          <button class="favorite-cta" id="favorite-btn" type="button" aria-pressed="false" title="Save this ROM locally on this device"><span class="favorite-cta-icon" id="favorite-btn-icon" aria-hidden="true">☆</span><span id="favorite-btn-label">Favorite</span></button>
-          <label class="file-link" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually"><span>Pick ROM file…</span><input id="play-rom-input" type="file" accept=".zip,.7z" hidden></label>
-          <span class="action-note" id="preview-note">No ROMs bundled. Use files you own.</span>
+        <div id="sentence-wheel" class="sentence-wheel">
+          <div id="wheel-prev-list" class="wheel-side wheel-prev-list" role="presentation"></div>
+          <h1 id="sentence" class="sentence" aria-live="off"></h1>
+          <div id="wheel-next-list" class="wheel-side wheel-next-list" role="presentation"></div>
         </div>
       </div>
-      <div id="stage-visual" class="stage-visual" aria-hidden="true">
-        <div id="stage-glyph" class="stage-glyph" hidden></div>
-        <figure id="game-monitor" class="game-monitor" hidden>
-          <div class="monitor-screen">
-            <img id="game-shot" class="monitor-shot" alt="" loading="eager" referrerpolicy="no-referrer">
-            <img id="game-shot-next" class="monitor-shot" alt="" aria-hidden="true" hidden loading="eager" referrerpolicy="no-referrer">
-            <div class="monitor-glass" aria-hidden="true"></div>
+      <div class="stage-aside">
+        <div id="stage-visual" class="stage-visual" aria-hidden="true">
+          <div id="stage-glyph" class="stage-glyph" hidden></div>
+          <figure id="game-monitor" class="game-monitor" hidden>
+            <div class="monitor-screen">
+              <img id="game-shot" class="monitor-shot" alt="" loading="eager" referrerpolicy="no-referrer">
+              <img id="game-shot-next" class="monitor-shot" alt="" aria-hidden="true" hidden loading="eager" referrerpolicy="no-referrer">
+              <div class="monitor-glass" aria-hidden="true"></div>
+            </div>
+            <figcaption class="monitor-caption"><span id="monitor-caption">In-game</span><span id="monitor-count" class="monitor-count"></span></figcaption>
+          </figure>
+        </div>
+        <div class="stage-details">
+          <p id="stage-meta" class="stage-meta"></p>
+          <div id="stage-actions" class="stage-actions" hidden>
+            <button class="play-cta" id="play-btn" type="button"><span>Play</span><span class="play-cta-key" aria-hidden="true">↵</span></button>
+            <button class="favorite-cta" id="favorite-btn" type="button" aria-pressed="false" title="Save this ROM locally on this device"><span class="favorite-cta-icon" id="favorite-btn-icon" aria-hidden="true">☆</span><span id="favorite-btn-label">Favorite</span></button>
+            <label class="file-link" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually"><span>Pick ROM file…</span><input id="play-rom-input" type="file" accept=".zip,.7z" hidden></label>
+            <span class="action-note" id="preview-note">No ROMs bundled. Use files you own.</span>
           </div>
-          <figcaption class="monitor-caption"><span id="monitor-caption">In-game</span><span id="monitor-count" class="monitor-count"></span></figcaption>
-        </figure>
+        </div>
       </div>
     </section>
 
