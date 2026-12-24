@@ -417,6 +417,25 @@
         "boxartsDir": "Named_Boxarts",
         "mapFile": "sources/thumbnails/coleco.tsv"
       }
+    },
+    {
+      "platform": "scummvm",
+      "type": "archive-zip",
+      "item": "The_Complete_ScummVM_Collection_v2",
+      "archiveFile": "The_Complete_ScummVM Collection v2.0.zip",
+      "folder": "Working",
+      "listFile": "sources/roms/ia-scummvm.tsv",
+      "urlBase": "https://archive.org/download/The_Complete_ScummVM_Collection_v2/The_Complete_ScummVM%20Collection%20v2.0.zip/",
+      "sourceUrl": "https://archive.org/details/The_Complete_ScummVM_Collection_v2",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["scummvm", "adventure", "archive-org"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/ScummVM",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/scummvm.tsv"
+      }
     }
   ]
 }

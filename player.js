@@ -5,6 +5,12 @@
   // FBNeo mouse/trackball device selection needs EmulatorJS 4.3+ and the
   // matching core build, currently published on the nightly CDN.
   const EJS_CDN_NIGHTLY = "https://cdn.emulatorjs.org/nightly/data/";
+  // EmulatorJS has no ScummVM core on its CDN. This self-hosted data tree on
+  // GitHub Pages carries the EmulatorJS runtime, the ScummVM wasm core, its
+  // report, and the on-demand ScummVM engine-data files (see README). The
+  // supporting files live in the gh-pages branch under scummvm-core/ and are
+  // preserved by the Pages deploy workflow.
+  const SCUMMVM_EJS_DATA = "https://gnuton.github.io/wwmm/scummvm-core/data/";
   const MOUSE_TRACKBALL_OPTION = "controller-port-device-p1";
   const MOUSE_TRACKBALL_DEVICE_ID = "773"; // FBNeo RETROMOUSE_BALL ("Mouse (ball only)")
   const LOCK_MOUSE_OPTION = "lockMouse";
@@ -16,6 +22,24 @@
 
   function isDosGame(game) {
     return !!(game && game.core === "dosbox_pure");
+  }
+
+  function isScummvmGame(game) {
+    return !!(game && (game.core === "scummvm" || game.platform === "scummvm"));
+  }
+
+  function isThreadedCoreGame(game) {
+    return isDosGame(game) || isScummvmGame(game);
+  }
+
+  function getScummvmDataUrl() {
+    try {
+      if (typeof window.WWWMAME_SCUMMVM_DATA_URL === "string" && window.WWWMAME_SCUMMVM_DATA_URL.trim() !== "") {
+        const custom = window.WWWMAME_SCUMMVM_DATA_URL.trim();
+        return custom.endsWith("/") ? custom : `${custom}/`;
+      }
+    } catch (_) { /* ignore */ }
+    return SCUMMVM_EJS_DATA;
   }
 
   function hasCrossOriginIsolation() {
@@ -486,10 +510,69 @@
     if (backBtn) backBtn.addEventListener("click", backToLibrary);
   }
 
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
+    }[char]));
+  }
+
+  function buildScummvmLaunchConfig() {
+    return {
+      ok: true,
+      controls: { 0: {}, 1: {}, 2: {}, 3: {} },
+      players: [{ player: 1, index: 0, method: "trackball", layout: null }],
+      mappingClass: "fbneo-generic",
+      presetName: "gamepad",
+      trackball: { enabled: false },
+      touch: { enabled: false },
+      defaultOptions: { [LOCK_MOUSE_OPTION]: "enabled" },
+    };
+  }
+
+  function renderScummvmControlsCard(mode, loadingText) {
+    const active = activeGame || (pendingLaunch && pendingLaunch.game) || {};
+    const title = active.title || "ScummVM game";
+    const showLoading = mode === "loading";
+    el.controlsCard.innerHTML = `
+      <div class="gc-card" data-mode="${escapeHtml(mode)}">
+        <div class="gc-head">
+          <div>
+            <div class="gc-eyebrow">How to play</div>
+            <h2 class="gc-title">${escapeHtml(title)}</h2>
+            <div class="gc-badges"><span class="gc-badge gc-badge-muted">ScummVM</span></div>
+          </div>
+        </div>
+        <p class="gc-status-line">Point-and-click adventure game running in ScummVM.</p>
+        <ul class="gc-notes">
+          <li>Move the pointer and click to interact with the scene.</li>
+          <li>Use the game's own menus to save and load progress.</li>
+          <li>Keyboard and gamepad controls depend on the game; change them in EmulatorJS's settings if needed.</li>
+        </ul>
+        <div class="gc-footer">
+          <div class="gc-footer-left">
+            ${showLoading
+              ? `<div class="gc-loading-inline"><span class="gc-spinner" aria-hidden="true"></span><span id="gc-loading-text">${escapeHtml(loadingText || "Loading game…")}</span></div>`
+              : `<div class="gc-loading-inline is-idle">${escapeHtml("Press Close to return to the game.")}</div>`}
+          </div>
+          <div class="gc-footer-right">
+            ${mode === "modal" ? `<button type="button" class="hud-btn" id="gc-close-btn">Close</button>` : `<button type="button" class="hud-btn" id="gc-hide-btn">Hide controls</button>`}
+            <button type="button" class="hud-btn" id="gc-back-btn">Back to library</button>
+          </div>
+        </div>
+      </div>`;
+    bindCardButtons(mode);
+    return null;
+  }
+
   function renderControlsCard(mode, loadingText) {
-    if (!el.controlsOverlay || !el.controlsCard || !window.GameControls) return null;
+    if (!el.controlsOverlay || !el.controlsCard) return null;
     disposeCardInput();
     const active = activeGame || (pendingLaunch && pendingLaunch.game) || {};
+    if (isScummvmGame(active)) {
+      activeControlsModel = null;
+      return renderScummvmControlsCard(mode, loadingText);
+    }
+    if (!window.GameControls) return null;
     // Non-arcade ids can collide with MAME ids (e.g. NES "contra" vs arcade
     // "contra"); namespace them so GameControls.getModel cannot resolve a MAME
     // entry, falling back to the generic model instead.
@@ -652,7 +735,10 @@
     try { if (window.GameControls && window.GameControls.load) await window.GameControls.load(); } catch (_) {}
 
     // Open the pre-game player setup sheet. Do NOT load emulator/ROM until Start game.
-    showInputSetupForLaunch();
+    // ScummVM is mouse/keyboard driven and has no arcade control metadata, so it
+    // skips the arcade input-setup flow and starts with core defaults.
+    if (isScummvmGame(launchGame)) startPendingLaunch(buildScummvmLaunchConfig());
+    else showInputSetupForLaunch();
   }
 
   function startPendingLaunch(config) {
@@ -662,30 +748,44 @@
       return;
     }
     const { game, romSource } = pendingLaunch;
-    if (isDosGame(game) && !hasCrossOriginIsolation()) {
-      // DOSBox Pure needs wasm threads + SharedArrayBuffer. The service worker
-      // adds COOP/COEP to same-origin responses, so reload once to make the
-      // next navigation cross-origin isolated on static hosts.
-      const reloadKey = "wwwmame.coiReloadAttempted";
+    const scummvm = isScummvmGame(game);
+    const reloadKey = "wwwmame.coiReloadAttempted";
+    const isolated = hasCrossOriginIsolation();
+    if (isolated) {
+      try { window.sessionStorage.removeItem(reloadKey); } catch (_) {}
+    } else if (isThreadedCoreGame(game)) {
+      // Threaded cores (DOSBox Pure, ScummVM) need wasm threads +
+      // SharedArrayBuffer. The service worker adds COOP/COEP to same-origin
+      // responses, so reload once to make the next navigation cross-origin
+      // isolated on static hosts.
       let alreadyReloaded = false;
       try { alreadyReloaded = window.sessionStorage.getItem(reloadKey) === "1"; } catch (_) {}
       const canUseServiceWorker = typeof navigator !== "undefined"
         && navigator.serviceWorker
         && typeof navigator.serviceWorker.register === "function";
       if (!alreadyReloaded && canUseServiceWorker && window.isSecureContext !== false) {
-        try { window.sessionStorage.setItem(reloadKey, "1"); } catch (_) {}
-        showLoading("Preparing DOS emulation", "Reloading once to enable cross-origin isolation for DOSBox…");
+        showLoading(
+          scummvm ? "Preparing ScummVM" : "Preparing DOS emulation",
+          "Reloading once to enable cross-origin isolation for wasm threads…"
+        );
         window.setTimeout(async () => {
           try {
             await navigator.serviceWorker.register("./sw.js");
             await navigator.serviceWorker.ready;
-          } catch (_) { /* reload will show the isolation error if registration failed */ }
-          window.location.reload();
+            try { window.sessionStorage.setItem(reloadKey, "1"); } catch (_) {}
+            window.location.reload();
+          } catch (_) {
+            try { window.sessionStorage.removeItem(reloadKey); } catch (_) {}
+            hideControlsUi();
+            showError(`${scummvm ? "ScummVM" : "DOS emulation"} requires the service worker for cross-origin isolation, but registration failed. Serve the app over HTTPS (or localhost) and reload.`);
+          }
         }, 50);
         return;
       }
+      // Consume the one-shot reload flag so a later user attempt retries.
+      try { window.sessionStorage.removeItem(reloadKey); } catch (_) {}
       hideControlsUi();
-      showError("DOS emulation requires cross-origin isolation (SharedArrayBuffer). Reload the page, or serve it with COOP/COEP headers in a secure context.");
+      showError(`${scummvm ? "ScummVM" : "DOS emulation"} requires cross-origin isolation (SharedArrayBuffer). Reload the page, or serve it with COOP/COEP headers in a secure context.`);
       return;
     }
     started = true; // real launch starts now (loader will be appended)
@@ -721,9 +821,9 @@
     const touchEnabled = !!touch.enabled && touch.settings != null;
     const touchPresetId = touchEnabled && touch.presetId ? String(touch.presetId) : null;
     const cdnName = arcade ? ((trackball.cdn) || config.cdn || (trackballEnabled ? "nightly" : "stable")) : "stable";
-    const ejsCdn = cdnName === "nightly" ? EJS_CDN_NIGHTLY : EJS_CDN;
+    const ejsCdn = scummvm ? getScummvmDataUrl() : (cdnName === "nightly" ? EJS_CDN_NIGHTLY : EJS_CDN);
     const defaultOptions = Object.assign({}, config.defaultOptions || {});
-    if (!arcade) {
+    if (!arcade && !scummvm) {
       for (const key of Object.keys(defaultOptions)) {
         if (key === LOCK_MOUSE_OPTION || /^controller-port-device-p\d+$/.test(key)) delete defaultOptions[key];
       }
@@ -741,11 +841,11 @@
         });
     activeLaunchConfig = effectiveConfig;
     updateCoinHint(effectiveConfig, game);
-    showControlsCard("loading", "Loading emulator and ROM…");
+    showControlsCard("loading", scummvm ? "Loading ScummVM game…" : "Loading emulator and ROM…");
 
     window.EJS_player = "#game";
     window.EJS_core = game.core;
-    if (isDosGame(game)) window.EJS_threads = true;
+    if (isThreadedCoreGame(game)) window.EJS_threads = true;
     else {
       try { delete window.EJS_threads; } catch (_) { window.EJS_threads = false; }
     }
@@ -759,7 +859,13 @@
     window.EJS_wwwmameMappingClass = mappingClass;
     window.EJS_wwwmameTrackball = trackballEnabled;
     window.EJS_wwwmameTouchPreset = touchPresetId;
-    window.EJS_defaultControls = config.controls;
+    if (scummvm) {
+      // EmulatorJS replaces its built-in defaultControllers when this is set;
+      // leave keyboard/gamepad defaults untouched for ScummVM.
+      try { delete window.EJS_defaultControls; } catch (_) { window.EJS_defaultControls = undefined; }
+    } else {
+      window.EJS_defaultControls = config.controls;
+    }
     window.EJS_defaultOptions = Object.keys(defaultOptions).length > 0 ? defaultOptions : undefined;
     try {
       if (touchEnabled) {
@@ -822,7 +928,12 @@
     script.src = ejsCdn + "loader.js";
     script.async = true;
     script.dataset.ejsLoader = "1";
-    script.onerror = () => { showError("Failed to load EmulatorJS from CDN. Check your internet connection."); hideControlsUi(); };
+    script.onerror = () => {
+      showError(scummvm
+        ? `Failed to load the ScummVM EmulatorJS runtime from ${ejsCdn}. Check the self-hosted data tree (see README).`
+        : "Failed to load EmulatorJS from CDN. Check your internet connection.");
+      hideControlsUi();
+    };
     document.body.appendChild(script);
 
     loadHintTimer = window.setTimeout(() => {

@@ -1,5 +1,5 @@
-// Bump this whenever cached assets change (previous: arcade-launcher-v24).
-const CACHE_NAME = 'arcade-launcher-v25';
+// Bump this whenever cached assets change (previous: arcade-launcher-v25).
+const CACHE_NAME = 'arcade-launcher-v26';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -12,10 +12,11 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Add cross-origin isolation headers to same-origin responses so DOSBox Pure
-// can use SharedArrayBuffer/wasm threads on static hosts (e.g. GitHub Pages)
-// that cannot set COOP/COEP headers directly. `credentialless` keeps existing
-// cross-origin artwork/ROM/CDN requests working without CORP headers.
+// Add cross-origin isolation headers to same-origin responses so threaded
+// cores (DOSBox Pure, ScummVM) can use SharedArrayBuffer/wasm threads on static
+// hosts (e.g. GitHub Pages) that cannot set COOP/COEP headers directly.
+// `credentialless` keeps existing cross-origin artwork/ROM/CDN requests working
+// without CORP headers.
 function withCrossOriginIsolation(response) {
   if (!response || response.status === 0) return response;
   const headers = new Headers(response.headers);
@@ -33,7 +34,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   // Same-origin: network-first with cache fallback. Cross-origin: network-only.
   // Skip ROM files and explicit no-store requests so favorites are not duplicated in Cache Storage.
-  if (url.origin !== self.location.origin || event.request.cache === 'no-store' || /\/roms(?:\/|$)/.test(url.pathname)) {
+  // Skip the self-hosted EmulatorJS/ScummVM data tree: its large core and
+  // engine-data files use EmulatorJS's own IndexedDB cache and the HTTP cache.
+  if (
+    url.origin !== self.location.origin
+    || event.request.cache === 'no-store'
+    || /\/roms(?:\/|$)/.test(url.pathname)
+    || /\/scummvm-core(?:\/|$)/.test(url.pathname)
+  ) {
     event.respondWith(fetch(event.request));
     return;
   }

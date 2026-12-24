@@ -220,6 +220,17 @@
       "defaultCore": "gearcoleco",
       "allowedCores": ["gearcoleco"],
       "localDirs": ["roms/coleco"]
+    },
+    {
+      "id": "scummvm",
+      "label": "ScummVM",
+      "shortLabel": "ScummVM",
+      "order": 210,
+      "aliases": ["scumm", "scumm-vm"],
+      "romExtensions": [".zip", ".scm"],
+      "defaultCore": "scummvm",
+      "allowedCores": ["scummvm"],
+      "localDirs": ["roms/scummvm"]
     }
   ]
 }

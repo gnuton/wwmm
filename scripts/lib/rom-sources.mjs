@@ -189,6 +189,157 @@ export function parseTosecTsv(text) {
   return rows;
 }
 
+// --- Internet Archive zip-view sources -------------------------------------
+//
+// Archive.org serves individual members of a large uploaded zip through URLs of
+// the form /download/<item>/<archive>.zip/<encoded member path>. The item's
+// zip-view listing (?limit=10 returns the complete table) carries each member's
+// path and uncompressed byte size, which is all the catalog needs.
+
+export const ARCHIVE_ZIP_TSV_HEADER = "zipPath\ttitle\tsizeBytes";
+// EmulatorJS buffers a downloaded ROM/archive into one ArrayBuffer; V8 caps a
+// typed array at 2 GiB, so larger zips cannot be loaded remotely in the browser.
+export const MAX_ARCHIVE_ZIP_BYTES = 2 * 1024 * 1024 * 1024;
+
+function decodeHtmlEntities(value) {
+  return String(value)
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'");
+}
+
+export function extractArchiveZipViewRows(html) {
+  if (typeof html !== "string" || html === "") return [];
+  const rows = [];
+  const seen = new Set();
+  const rowPattern = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+  for (const match of html.matchAll(rowPattern)) {
+    const row = match[1];
+    const anchor = /<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/i.exec(row);
+    if (!anchor) continue;
+    const href = decodeHtmlEntities(anchor[1] !== undefined ? anchor[1] : anchor[2]).trim();
+    const label = decodeHtmlEntities(anchor[3].replace(/<[^>]*>/g, "")).trim();
+    // archive.org omits the closing </td> on size cells, so do not require it.
+    const sizeMatch = /<td\b[^>]*id\s*=\s*["']size["'][^>]*>\s*(\d+)/i.exec(row);
+    if (!sizeMatch) continue;
+    const sizeBytes = Number(sizeMatch[1]);
+    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) continue;
+
+    // The decoded href path after the archive's ".zip/" is the member path
+    // inside the archive, including any nested folders. Fall back to the link
+    // label when a listing uses a different href shape.
+    let zipPath = "";
+    const hrefNoQuery = href.split(/[?#]/)[0];
+    const markerIndex = hrefNoQuery.toLowerCase().lastIndexOf(".zip/");
+    if (markerIndex !== -1) {
+      try {
+        zipPath = decodeURIComponent(hrefNoQuery.slice(markerIndex + ".zip/".length));
+      } catch {
+        zipPath = "";
+      }
+    }
+    if (!zipPath) zipPath = label;
+    zipPath = zipPath.replace(/^\/+/, "");
+    if (!/\.zip$/i.test(zipPath)) continue;
+    if (seen.has(zipPath)) continue;
+    seen.add(zipPath);
+    rows.push({ zipPath, sizeBytes });
+  }
+  return rows;
+}
+
+function normalizeArchiveFolder(folder) {
+  return String(folder === null || folder === undefined ? "" : folder)
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "");
+}
+
+// Match the requested folder at the archive root or under the archive's own
+// top-level wrapper folder (listings include that wrapper folder name). Nested
+// folders below the requested folder are allowed; a same-named folder deeper
+// inside an unrelated directory is not.
+export function archivePathMatchesFolder(zipPath, folder) {
+  const normalized = normalizeArchiveFolder(folder);
+  if (!normalized) return true;
+  const clean = typeof zipPath === "string" ? zipPath.replace(/^\/+/, "") : "";
+  const parts = clean.split("/").filter(Boolean);
+  if (parts.length < 2) return false;
+  const dir = parts.slice(0, -1);
+  const wanted = normalized.split("/").filter(Boolean);
+  if (dir.length < wanted.length) return false;
+  const atRoot = wanted.every((segment, index) => dir[index] === segment);
+  const underWrapper = dir.length >= wanted.length + 1
+    && wanted.every((segment, index) => dir[index + 1] === segment);
+  return atRoot || underWrapper;
+}
+
+export function pickArchiveZipGames(rawRows, options = {}) {
+  if (!Array.isArray(rawRows)) return [];
+  const folder = normalizeArchiveFolder(options && options.folder);
+  const byPath = new Map();
+
+  for (const raw of rawRows) {
+    if (!raw || typeof raw !== "object") continue;
+    const zipPath = typeof raw.zipPath === "string" ? raw.zipPath.replace(/^\/+/, "") : "";
+    const rawSize = Number(raw.sizeBytes);
+    if (!zipPath || !Number.isFinite(rawSize) || rawSize <= 0) continue;
+    // Match the requested folder either from the archive root or below the
+    // archive's own top-level folder (listings include the wrapper folder name).
+    if (!archivePathMatchesFolder(zipPath, folder)) continue;
+    if (!/\.zip$/i.test(zipPath)) continue;
+    const basename = zipPath.slice(zipPath.lastIndexOf("/") + 1);
+    const title = basename.replace(/\.zip$/i, "").replace(/\s+/g, " ").trim();
+    if (!title || !/[\p{L}\p{N}]/u.test(title)) continue;
+    if (!byPath.has(zipPath)) byPath.set(zipPath, { zipPath, title, sizeBytes: rawSize });
+  }
+
+  return Array.from(byPath.values()).sort((a, b) => (
+    compareStrings(a.title.toLowerCase(), b.title.toLowerCase())
+    || compareStrings(a.zipPath, b.zipPath)
+  ));
+}
+
+export function formatArchiveZipTsv(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const lines = [ARCHIVE_ZIP_TSV_HEADER];
+  for (const row of list) {
+    const data = row || {};
+    const size = Number(data.sizeBytes);
+    lines.push([
+      sanitizeTsvField(data.zipPath),
+      sanitizeTsvField(data.title),
+      Number.isFinite(size) && size > 0 ? String(Math.trunc(size)) : "",
+    ].join("\t"));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function parseArchiveZipTsv(text) {
+  const source = typeof text === "string" ? text : "";
+  const rows = [];
+  let sawHeader = false;
+  for (const rawLine of source.split(/\r?\n/)) {
+    const line = rawLine.replace(/^\uFEFF/, "");
+    if (line.trim() === "") continue;
+    if (!sawHeader) {
+      sawHeader = true;
+      if (line === ARCHIVE_ZIP_TSV_HEADER) continue;
+    }
+    const cols = line.split("\t");
+    const sizeText = (cols[2] ?? "").trim();
+    const sizeBytes = /^\d+$/.test(sizeText) ? Number(sizeText) : 0;
+    rows.push({
+      zipPath: cols[0] ?? "",
+      title: cols[1] ?? "",
+      sizeBytes,
+    });
+  }
+  return rows;
+}
+
 export function parseHfTreeFiles(items, dir, extensions) {
   if (!Array.isArray(items)) return [];
   const rawDir = String(dir === null || dir === undefined ? "" : dir).trim();

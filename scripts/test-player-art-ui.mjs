@@ -148,9 +148,9 @@ test('styles.css defines responsive player art layer, wings, canvas inset and tr
 });
 
 test('sw.js cache version bumped', () => {
-  assert.match(swSource, /CACHE_NAME\s*=\s*['"]arcade-launcher-v25['"]/);
-  assert.doesNotMatch(swSource, /CACHE_NAME\s*=\s*['"]arcade-launcher-v24['"]/);
-  assert.match(swSource, /previous:\s*arcade-launcher-v24/);
+  assert.match(swSource, /CACHE_NAME\s*=\s*['"]arcade-launcher-v26['"]/);
+  assert.doesNotMatch(swSource, /CACHE_NAME\s*=\s*['"]arcade-launcher-v25['"]/);
+  assert.match(swSource, /previous:\s*arcade-launcher-v25/);
 });
 
 test('player-art.js exposes mount/unmount/getCurrent and builds a resilient layer', () => {

@@ -101,18 +101,18 @@ console.log('ok - VARIANTS and MEDIA constants match responsive spec');
 
 // ---- platform table / ordering ----
 const expectedIds = platforms.map((platform) => platform.id);
-assert.equal(expectedIds.length, 20);
+assert.equal(expectedIds.length, 21);
 assert.deepEqual(core.platformIds(), expectedIds);
 assert.deepEqual(core.platformIds(), [
   'mame', 'nes', 'snes', 'sega-md', 'c64', 'dos', 'gb', 'gbc', 'gba', 'sms',
   'gg', 'pce', 'ngp', 'ws', 'atari-2600', 'atari-5200', 'atari-7800', 'atari-lynx',
-  'virtual-boy', 'coleco',
+  'virtual-boy', 'coleco', 'scummvm',
 ]);
 // platformIds returns a fresh array each call.
 const idsA = core.platformIds();
 idsA.push('mutated');
-assert.equal(core.platformIds().length, 20);
-console.log('ok - platformIds returns 20 canonical ids in platforms.json order');
+assert.equal(core.platformIds().length, 21);
+console.log('ok - platformIds returns 21 canonical ids in platforms.json order');
 
 // ---- normalizeId / aliases ----
 assert.equal(core.normalizeId('  MaMe  '), 'mame');
@@ -129,6 +129,7 @@ assert.equal(core.normalizeId('wonderswan-color'), 'ws');
 assert.equal(core.normalizeId('atari2600'), 'atari-2600');
 assert.equal(core.normalizeId('virtualboy'), 'virtual-boy');
 assert.equal(core.normalizeId('colecovision'), 'coleco');
+assert.equal(core.normalizeId('scumm'), 'scummvm');
 for (const platform of platforms) {
   for (const alias of platform.aliases) {
     assert.equal(core.normalizeId(alias), platform.id, `platforms.json alias ${alias} -> ${platform.id}`);
@@ -329,7 +330,7 @@ for (const id of core.platformIds()) {
     if (fs.existsSync(file)) svgFiles.push(file);
   }
 }
-assert.equal(svgFiles.length, 60);
+assert.equal(svgFiles.length, 63);
 const beforeBuild = new Map(svgFiles.map((file) => [file, fs.readFileSync(file, 'utf8')]));
 execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-player-art.mjs')], {
   cwd: ROOT,
@@ -338,5 +339,5 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-player-art.mjs
 for (const file of svgFiles) {
   assert.equal(fs.readFileSync(file, 'utf8'), beforeBuild.get(file), `deterministic rebuild: ${path.relative(ROOT, file)}`);
 }
-console.log('ok - 60 generated platform wing SVGs present (20 platforms x 3 variants) and deterministic');
+console.log('ok - 63 generated platform wing SVGs present (21 platforms x 3 variants) and deterministic');
 console.log('pass - player art core tests passed');

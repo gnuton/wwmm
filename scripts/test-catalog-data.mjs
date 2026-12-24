@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { foldInitial, parseTosecTsv } from "./lib/rom-sources.mjs";
+import { foldInitial, parseTosecTsv, parseArchiveZipTsv } from "./lib/rom-sources.mjs";
 
 const require = createRequire(import.meta.url);
 const PlatformRegistry = require("../platform-registry.cjs");
@@ -53,6 +53,9 @@ function platformSourceHasEntries(source) {
   if (type === "tosec") {
     return parseTosecTsv(text).some((row) => row && String(row.zipPath || "").trim() !== "");
   }
+  if (type === "archive-zip") {
+    return parseArchiveZipTsv(text).some((row) => row && String(row.zipPath || "").trim() !== "");
+  }
   if (type === "huggingface") {
     return text.replace(/^\uFEFF/, "").split(/\r?\n/).some((line) => line.trim() !== "");
   }
@@ -85,6 +88,8 @@ const VERIFIED_EJS_CORES = new Set([
   "handy",
   "beetle_vb",
   "gearcoleco",
+  // Not on EmulatorJS's CDN; the self-hosted ScummVM data tree serves it.
+  "scummvm",
 ]);
 
 const registry = PlatformRegistry.create(readJson("platforms.json"));

@@ -16,7 +16,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { parseTosecTsv } from "./lib/rom-sources.mjs";
+import { parseTosecTsv, parseArchiveZipTsv } from "./lib/rom-sources.mjs";
 import {
   createThumbIndex,
   findBestMatch,
@@ -75,6 +75,14 @@ async function readSourceEntries(source) {
       title: row.title,
       year: row.year,
       publisher: row.publisher,
+    }));
+  }
+  if (source.type === "archive-zip") {
+    return parseArchiveZipTsv(text).map((row) => ({
+      romFileName: row.zipPath.split("/").pop(),
+      title: row.title || titleFromListFilename(row.zipPath.split("/").pop()),
+      year: "",
+      publisher: "",
     }));
   }
   throw new Error(`Unsupported source type for thumbnails: ${source.type}`);

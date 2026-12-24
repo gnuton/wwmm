@@ -50,7 +50,7 @@ function hsl(hue, sat, light) {
 
 // Light logo plates are used for dark/brand-colored marks; dark plates keep
 // light wordmarks readable against the dark side-art background.
-const LIGHT_PLATES = new Set(["mame", "snes", "c64", "gba", "pce", "virtual-boy", "coleco"]);
+const LIGHT_PLATES = new Set(["mame", "snes", "c64", "gba", "pce", "virtual-boy", "coleco", "scummvm"]);
 
 const PATTERN_TYPES = Object.freeze({
   mame: "diamonds",
@@ -73,6 +73,7 @@ const PATTERN_TYPES = Object.freeze({
   "atari-lynx": "slashes",
   "virtual-boy": "cross",
   coleco: "keys",
+  scummvm: "scan",
 });
 
 const LAYOUTS = Object.freeze({
@@ -1074,6 +1075,17 @@ const MOTIFS = {
     <rect x="116" y="172" width="24" height="8" rx="4" fill="${b}"/>
     <path d="M24 30 h8 v8 h-8z" fill="${a}" opacity="0.65"/>
     <path d="M170 166 h8 v8 h-8z" fill="${b}" opacity="0.6"/>`,
+  "pointer-adventure": ({ a, b, light, hue, hsl }) => `
+    <rect x="24" y="42" width="152" height="92" rx="10" fill="#13161f" stroke="${a}" stroke-width="3"/>
+    <rect x="34" y="52" width="132" height="58" rx="5" fill="${hsl(hue, 45, 13)}" stroke="${light}" stroke-opacity="0.35" stroke-width="1.5"/>
+    <path d="M46 128 h108" stroke="${b}" stroke-width="3" opacity="0.7" stroke-dasharray="5 6"/>
+    <rect x="50" y="64" width="44" height="8" rx="4" fill="${a}"/>
+    <rect x="50" y="80" width="78" height="6" rx="3" fill="${light}" opacity="0.55"/>
+    <rect x="50" y="92" width="62" height="6" rx="3" fill="${light}" opacity="0.4"/>
+    <path d="M124 92 l16 46 9 -18 20 -3 z" fill="${light}" stroke="${a}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="150" cy="58" r="10" fill="${b}" stroke="${light}" stroke-opacity="0.4" stroke-width="2"/>
+    <path d="M32 36 h8 v8 h-8z" fill="${a}" opacity="0.6"/>
+    <path d="M160 154 h8 v8 h-8z" fill="${b}" opacity="0.6"/>`,
 };
 
 // ---------------------------------------------------------------------------

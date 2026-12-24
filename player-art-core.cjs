@@ -257,6 +257,16 @@
         "colecovision", "coleco-vision", "coleco-vision-adam", "coleco vision",
       ],
     },
+    {
+      id: "scummvm",
+      name: "ScummVM",
+      shortLabel: "ScummVM",
+      logo: "scummvm.svg",
+      hue: 20,
+      hue2: 165,
+      motif: "pointer-adventure",
+      aliases: ["scumm", "scumm-vm", "scummvm"],
+    },
   ];
 
   const PLATFORMS = Object.freeze(PLATFORM_DATA.map((entry) => Object.freeze({

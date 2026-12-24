@@ -354,6 +354,96 @@ async function run() {
     console.log('ok - DOS launch enables threads and keeps non-arcade behavior');
   }
 
+  // ScummVM skips the arcade setup sheet, runs threaded, and loads the
+  // self-hosted EmulatorJS data tree with mouse lock enabled.
+  {
+    const env = createEnv({
+      hasTouch: false,
+      resolveGame: () => ({ core: 'scummvm', platform: { id: 'scummvm' }, gameKey: 'scummvm:monkey-island' }),
+    });
+    const { win, document, opened } = env;
+    win.crossOriginIsolated = true;
+    win.SharedArrayBuffer = function SharedArrayBuffer() {};
+    win.WWWMAME_SCUMMVM_DATA_URL = 'https://core.example.test/data';
+
+    const archiveUrl = 'https://archive.org/download/item/item.zip/Working/Monkey%20Island.zip';
+    await win.Player.launch({ id: 'monkey-island', title: 'The Secret of Monkey Island' }, archiveUrl);
+
+    assert.equal(opened.length, 0, 'ScummVM launch skips the arcade player setup sheet');
+    assert.equal(win.EJS_core, 'scummvm');
+    assert.equal(win.EJS_threads, true, 'ScummVM enables EJS_threads');
+    assert.equal(win.EJS_gameUrl, archiveUrl);
+    assert.equal(win.EJS_pathtodata, 'https://core.example.test/data/', 'custom data URL gets a trailing slash');
+    assert.equal(win.EJS_defaultOptions.lockMouse, 'enabled', 'ScummVM enables mouse lock');
+    assert.equal(win.EJS_defaultControls, undefined, 'ScummVM must not replace EmulatorJS default controls with empty maps');
+    assert.equal(win.Player.getState().activeGame.platform, 'scummvm');
+
+    const cardHtml = document.querySelector('#game-controls-card').innerHTML;
+    assert.match(cardHtml, /ScummVM/);
+    assert.match(cardHtml, /Loading ScummVM game/);
+    assert.doesNotMatch(cardHtml, /Coin first, then Start/, 'ScummVM card has no arcade coin/start row');
+
+    const loader = document.body.children.find((child) => child.dataset && child.dataset.ejsLoader === '1');
+    assert.ok(loader, 'EmulatorJS loader script appended');
+    assert.equal(loader.src, 'https://core.example.test/data/loader.js');
+
+    const coinHint = document.querySelector('#coin-hint');
+    win.EJS_onGameStart();
+    assert.equal(win.Player.getState().started, true);
+    assert.equal(coinHint.hidden, true);
+
+    win.Player.openGameControlsModal();
+    const modalHtml = document.querySelector('#game-controls-card').innerHTML;
+    assert.match(modalHtml, /Point-and-click adventure game running in ScummVM/);
+    assert.match(modalHtml, /id="gc-close-btn"/);
+    console.log('ok - ScummVM bypasses arcade setup, uses threaded self-hosted data, and shows a ScummVM card');
+  }
+
+  // ScummVM without cross-origin isolation reloads once instead of starting;
+  // a second attempt after the reload flag shows the COI error.
+  {
+    const env = createEnv({
+      hasTouch: false,
+      resolveGame: () => ({ core: 'scummvm', platform: { id: 'scummvm' }, gameKey: 'scummvm:lure' }),
+    });
+    const { win, document, timers } = env;
+    let reloads = 0;
+    const session = new Map();
+    win.isSecureContext = true;
+    win.sessionStorage = {
+      getItem: (key) => (session.has(key) ? session.get(key) : null),
+      setItem: (key, value) => session.set(key, String(value)),
+      removeItem: (key) => session.delete(key),
+    };
+    win.navigator.serviceWorker = { register: async () => {}, ready: Promise.resolve() };
+    win.location.reload = () => { reloads += 1; };
+
+    const game = { id: 'lure', title: 'Lure of the Temptress' };
+    const url = 'https://archive.org/download/item/item.zip/Working/Lure.zip';
+    await win.Player.launch(game, url);
+    assert.equal(reloads, 0, 'reload is deferred through the service-worker setup timer');
+    assert.equal(win.EJS_core, undefined, 'emulator must not start before isolation reload');
+    assert.equal(document.body.children.some((child) => child.dataset && child.dataset.ejsLoader === '1'), false);
+    assert.equal(session.get('wwwmame.coiReloadAttempted'), undefined, 'reload flag is set only when committing to reload');
+    const reloadTimer = timers.find((timer) => timer.ms === 50);
+    assert.ok(reloadTimer, 'COI reload timer scheduled');
+    await reloadTimer.fn();
+    assert.equal(reloads, 1, 'page reloaded once after service-worker ready');
+    assert.equal(session.get('wwwmame.coiReloadAttempted'), '1');
+
+    await win.Player.launch(game, url);
+    assert.equal(reloads, 1, 'must not loop reloads when already attempted');
+    assert.match(document.querySelector('#error-message').textContent, /ScummVM requires cross-origin isolation/);
+    assert.equal(session.get('wwwmame.coiReloadAttempted'), undefined, 'flag resets so a later user attempt can retry');
+
+    await win.Player.launch(game, url);
+    const retryTimer = timers.filter((timer) => timer.ms === 50).slice(-1)[0];
+    assert.equal(timers.filter((timer) => timer.ms === 50).length, 2, 'a later Play attempt retries the reload path');
+    await retryTimer.fn();
+    assert.equal(reloads, 2);
+    console.log('ok - ScummVM COI reload is one-shot, retryable, and reports an error instead of looping');
+  }
+
   // Arcade (MAME "contra") keeps existing behavior
   {
     const env = createEnv({

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-12-24T03:01:32.437Z",
+  "generatedAt": "2026-12-24T20:37:01.830Z",
   "legalNotice": "This catalog contains metadata for legally allowed entries only. No ROMs are bundled. Respect each entry's license and source terms.",
   "defaultPlatform": "mame",
   "platforms": [
@@ -2093,6 +2093,114 @@
         {
           "bucket": "Z",
           "count": 3
+        }
+      ]
+    },
+    {
+      "id": "scummvm",
+      "order": 210,
+      "count": 431,
+      "file": "catalogs/scummvm.json",
+      "letters": [
+        {
+          "bucket": "#",
+          "count": 1
+        },
+        {
+          "bucket": "A",
+          "count": 2
+        },
+        {
+          "bucket": "B",
+          "count": 29
+        },
+        {
+          "bucket": "C",
+          "count": 23
+        },
+        {
+          "bucket": "D",
+          "count": 11
+        },
+        {
+          "bucket": "E",
+          "count": 11
+        },
+        {
+          "bucket": "F",
+          "count": 29
+        },
+        {
+          "bucket": "G",
+          "count": 23
+        },
+        {
+          "bucket": "H",
+          "count": 18
+        },
+        {
+          "bucket": "I",
+          "count": 15
+        },
+        {
+          "bucket": "J",
+          "count": 3
+        },
+        {
+          "bucket": "K",
+          "count": 21
+        },
+        {
+          "bucket": "L",
+          "count": 58
+        },
+        {
+          "bucket": "M",
+          "count": 32
+        },
+        {
+          "bucket": "N",
+          "count": 2
+        },
+        {
+          "bucket": "O",
+          "count": 2
+        },
+        {
+          "bucket": "P",
+          "count": 45
+        },
+        {
+          "bucket": "Q",
+          "count": 4
+        },
+        {
+          "bucket": "R",
+          "count": 8
+        },
+        {
+          "bucket": "S",
+          "count": 44
+        },
+        {
+          "bucket": "T",
+          "count": 35
+        },
+        {
+          "bucket": "U",
+          "count": 1
+        },
+        {
+          "bucket": "V",
+          "count": 1
+        },
+        {
+          "bucket": "W",
+          "count": 6
+        },
+        {
+          "bucket": "Z",
+          "count": 7
         }
       ]
     }
