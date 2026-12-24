@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#07080c">
+  <title>wwwmame — Let's play</title>
+  <meta name="description" content="wwwmame — a typographic multi-platform launcher for MAME arcade and NES, SNES, Sega Mega Drive/Genesis and Commodore 64 catalogs. Browse the catalog and play with your own legally obtained ROM files.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307080c'/%3E%3Cpath d='M8 17h9l6.5 21 6.5-21h9l6.5 21 6.5-21h9L49 47h-9l-5.5-18L29 47h-9z' fill='%23ffb347'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/anybody-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/instrument-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/jetbrains-mono-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <noscript><p class="noscript-note">wwwmame needs JavaScript to browse the catalog and launch games.</p></noscript>
+
+  <main id="launcher" class="launcher" data-level="platform" data-scene="hero">
+    <div id="scene" class="scene" aria-hidden="true">
+      <div class="scene-media">
+        <img id="scene-img-a" class="scene-img is-active" src="assets/arcade-hero.webp" srcset="assets/arcade-hero-960.webp 960w, assets/arcade-hero.webp 1800w" sizes="100vw" alt="" referrerpolicy="no-referrer" fetchpriority="high" decoding="async">
+        <img id="scene-img-b" class="scene-img" alt="" referrerpolicy="no-referrer">
+      </div>
+      <div class="scene-wash"></div>
+      <div class="scene-scrim"></div>
+      <div class="scene-texture"></div>
+    </div>
+
+    <header class="stage-chrome">
+      <div class="wordmark" aria-label="wwwmame">wwwmame<span class="wordmark-mark" aria-hidden="true">.</span></div>
+      <div class="chrome-actions">
+        <label class="search-field" for="search-input">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+          <input id="search-input" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search games">
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </label>
+        <button class="chrome-btn" id="settings-btn" type="button" aria-haspopup="dialog" aria-controls="settings-view" aria-label="Settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <section id="stage" class="stage" tabindex="0" aria-label="Arcade launcher">
+      <div class="stage-copy">
+        <div id="sentence-wheel" class="sentence-wheel">
+          <div id="wheel-prev-list" class="wheel-side wheel-prev-list" role="presentation"></div>
+          <h1 id="sentence" class="sentence" aria-live="off"></h1>
+          <div id="wheel-next-list" class="wheel-side wheel-next-list" role="presentation"></div>
+        </div>
+      </div>
+      <div class="stage-aside">
+        <div id="stage-visual" class="stage-visual" aria-hidden="true">
+          <div id="stage-glyph" class="stage-glyph" hidden></div>
+          <figure id="game-monitor" class="game-monitor" hidden>
+            <div class="monitor-screen">
+              <img id="game-shot" class="monitor-shot" alt="" loading="eager" referrerpolicy="no-referrer">
+              <img id="game-shot-next" class="monitor-shot" alt="" aria-hidden="true" hidden loading="eager" referrerpolicy="no-referrer">
+              <div class="monitor-glass" aria-hidden="true"></div>
+            </div>
+            <figcaption class="monitor-caption"><span id="monitor-caption">In-game</span><span id="monitor-count" class="monitor-count"></span></figcaption>
+          </figure>
+        </div>
+        <div class="stage-details">
+          <p id="stage-meta" class="stage-meta"></p>
+          <div id="stage-actions" class="stage-actions" hidden>
+            <button class="play-cta" id="play-btn" type="button"><span>Play</span><span class="play-cta-key" aria-hidden="true">↵</span></button>
+            <button class="favorite-cta" id="favorite-btn" type="button" aria-pressed="false" title="Save this ROM locally on this device"><span class="favorite-cta-icon" id="favorite-btn-icon" aria-hidden="true">☆</span><span id="favorite-btn-label">Favorite</span></button>
+            <label class="file-link" for="play-rom-input" id="pick-rom-label" title="Pick a local ROM file manually"><span>Pick ROM file…</span><input id="play-rom-input" type="file" accept=".zip,.7z" hidden></label>
+            <span class="action-note" id="preview-note">No ROMs bundled. Use files you own.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="stage-footer">
+      <div id="stage-hint" class="stage-hint"></div>
+      <div class="stage-footer-meta">
+        <span id="result-count" class="result-count"></span>
+        <span id="catalog-status" class="catalog-status" role="status" aria-live="polite"></span>
+      </div>
+    </footer>
+    <div id="wheel-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <!-- Settings (full-page overlay) -->
+  <section id="settings-view" class="settings-view" hidden aria-label="Settings">
+    <div class="settings-scene" aria-hidden="true"></div>
+    <div class="settings-shell">
+      <header class="settings-head">
+        <button type="button" class="text-link settings-back" id="settings-back-btn"><span aria-hidden="true">←</span> Back</button>
+        <div class="settings-title-row">
+          <div class="settings-title-block">
+            <p class="settings-eyebrow">Tune the arcade</p>
+            <h2 class="settings-title">Settings</h2>
+          </div>
+          <p class="settings-sub">Controls, cabinet feel and motion. Everything here is stored on this device and takes effect right away.</p>
+        </div>
+      </header>
+
+      <div class="settings-layout">
+        <nav class="settings-nav" id="settings-nav" aria-label="Settings sections">
+          <button type="button" class="settings-nav-btn" data-settings-target="settings-controls" aria-current="true">Controls</button>
+          <button type="button" class="settings-nav-btn" data-settings-target="settings-appearance">Appearance</button>
+          <button type="button" class="settings-nav-btn" data-settings-target="settings-testpad">Controller test</button>
+          <button type="button" class="settings-nav-btn" data-settings-target="settings-about">About &amp; app</button>
+        </nav>
+
+        <div class="settings-sections">
+          <section id="settings-controls" class="settings-section" aria-labelledby="settings-controls-title">
+            <header class="section-head">
+              <span class="section-kicker">01 — Players &amp; inputs</span>
+              <h3 id="settings-controls-title" class="section-title">Controls</h3>
+              <p class="section-intro">Player count, input methods and keyboard layouts live in Players &amp; inputs and apply to future launches. The reference below previews your saved keyboard layout; in-game remaps are saved per game and override the saved defaults. Keyboard labels assume US QWERTY.</p>
+            </header>
+
+            <div class="settings-panel setup-summary-panel" id="players-inputs-panel">
+              <div class="setup-summary-copy">
+                <span class="setting-title">Players &amp; inputs</span>
+                <p class="setting-help setup-summary-title" id="input-setup-summary" role="status" aria-live="polite">Loading saved player setup…</p>
+                <p class="setting-help setup-summary-detail" id="input-setup-detail"></p>
+              </div>
+              <button type="button" class="chrome-btn setup-summary-edit" id="input-setup-edit-btn">Edit setup</button>
+            </div>
+
+            <div class="controls-tabpanel controls-reference-panel" id="controls-tabpanel" aria-label="Keyboard layout reference">
+              <div class="controls-body">
+                <div class="controls-visual-col">
+                  <div class="controls-visual" id="controls-visual">
+                    <div id="keyboard-visual" class="keyboard-visual is-visible" aria-label="Saved keyboard layout visualization"></div>
+                  </div>
+                </div>
+
+                <div class="controls-reference-col">
+                  <div class="controls-reference" id="controls-reference"></div>
+                  <details class="controls-quick">
+                    <summary>Emulator quick keys &amp; remaps</summary>
+                    <p>F7 quick save · F8 quick load · F9 state slot. In-game remaps are stored per game and use Players &amp; inputs as defaults; use Reset in-game remaps under Controller test to restore them.</p>
+                  </details>
+                  <p class="controls-note" id="controls-note"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel device-panel" id="device-panel">
+              <div class="device-head">
+                <div class="device-head-copy">
+                  <span class="setting-title">This device</span>
+                  <p class="setting-help" id="device-summary">Detecting input devices…</p>
+                </div>
+                <span class="device-badge" id="device-badge">—</span>
+              </div>
+              <ul class="device-hints" id="device-hints"></ul>
+              <div class="setting-row device-setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title">Mouse / trackball &amp; touch</span>
+                  <p class="setting-help">Mouse / trackball is selected per player in Players &amp; inputs and offered for pointer-control games when a mouse or trackpad is present. Click the game screen to capture the mouse and press Esc to release. On touch-capable devices, touchscreen controls are available to Player 1 and matched per game.</p>
+                </div>
+              </div>
+              <p class="device-touch-info" id="touch-controls-info" hidden>Touchscreen is available to Player 1 in Players &amp; inputs: on-screen D-pad, a 6-button fighter layout, or an analog trackball layout, always with Coin and Start.</p>
+            </div>
+          </section>
+
+          <section id="settings-appearance" class="settings-section" aria-labelledby="settings-appearance-title">
+            <header class="section-head">
+              <span class="section-kicker">02 — Cabinet feel</span>
+              <h3 id="settings-appearance-title" class="section-title">Appearance</h3>
+              <p class="section-intro">How the room moves and what sits over the picture. These are visual only and never change gameplay.</p>
+            </header>
+
+            <div class="settings-panel setting-rows">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title" id="setting-motion-label">Reduce motion</span>
+                  <p class="setting-help">Pause ambient movement and replace animated transitions with instant cuts.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setting-motion" aria-labelledby="setting-motion-label">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title" id="setting-scene-motion-label">Background motion</span>
+                  <p class="setting-help">Slow cinematic drift on full-bleed artwork.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setting-scene-motion" aria-labelledby="setting-scene-motion-label" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-title" id="setting-scanlines-label">CRT texture</span>
+                  <p class="setting-help">Subtle scanlines and grain over artwork and the gameplay monitor.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setting-scanlines" aria-labelledby="setting-scanlines-label" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section id="settings-testpad" class="settings-section" aria-labelledby="settings-testpad-title">
+            <header class="section-head">
+              <span class="section-kicker">03 — Hardware check</span>
+              <h3 id="settings-testpad-title" class="section-title">Controller test</h3>
+              <p class="section-intro">Press buttons and move the sticks on a connected gamepad. Standard controllers map to the layout below; non-standard pads are flagged so you can switch them to X-input or remap in EmulatorJS. Nothing leaves your device.</p>
+            </header>
+
+            <div class="settings-panel testpad-panel">
+              <div class="testpad-head">
+                <p id="testpad-status" class="testpad-status">Press any button on your gamepad.</p>
+                <div id="testpad-pad-info" class="testpad-pad-info"></div>
+              </div>
+              <div id="testpad-warning" class="testpad-warning" role="status" hidden></div>
+
+              <div class="testpad-grid">
+                <div class="testpad-block">
+                  <div class="testpad-label">Face &amp; shoulder buttons</div>
+                  <div class="testpad-buttons">
+                    <div class="testpad-btn" data-idx="2"><span class="lbl">X</span><span class="sub">btn2</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="3"><span class="lbl">Y</span><span class="sub">btn3</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="5"><span class="lbl">R1</span><span class="sub">btn5</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="0"><span class="lbl">A</span><span class="sub">btn0</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="1"><span class="lbl">B</span><span class="sub">btn1</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="4"><span class="lbl">L1</span><span class="sub">btn4</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="6"><span class="lbl">L2</span><span class="sub">btn6</span><span class="testpad-meter"><span></span></span></div>
+                    <div class="testpad-btn" data-idx="7"><span class="lbl">R2</span><span class="sub">btn7</span><span class="testpad-meter"><span></span></span></div>
+                  </div>
+                </div>
+
+                <div class="testpad-block">
+                  <div class="testpad-label">Sticks &amp; D-pad</div>
+                  <div class="testpad-sticks">
+                    <div class="testpad-stick-wrap">
+                      <div id="testpad-stick" class="testpad-stick" aria-label="Left stick">
+                        <div id="testpad-stick-dot" class="testpad-stick-dot"></div>
+                      </div>
+                      <div class="testpad-readout">
+                        <div class="testpad-axis"><span class="testpad-axis-label">LX</span><span id="testpad-ax0" class="testpad-axis-val">0.00</span></div>
+                        <div class="testpad-axis"><span class="testpad-axis-label">LY</span><span id="testpad-ax1" class="testpad-axis-val">0.00</span></div>
+                        <div class="testpad-axis"><span class="testpad-axis-label">D-Pad</span><span id="testpad-dpad" class="testpad-axis-val">—</span></div>
+                      </div>
+                    </div>
+                    <div class="testpad-stick-wrap">
+                      <div id="testpad-stick-r" class="testpad-stick" aria-label="Right stick">
+                        <div id="testpad-stick-dot-r" class="testpad-stick-dot"></div>
+                      </div>
+                      <div class="testpad-readout">
+                        <div class="testpad-axis"><span class="testpad-axis-label">RX</span><span id="testpad-ax2" class="testpad-axis-val">0.00</span></div>
+                        <div class="testpad-axis"><span class="testpad-axis-label">RY</span><span id="testpad-ax3" class="testpad-axis-val">0.00</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="testpad-coins">
+                <div class="testpad-label">System, arcade &amp; D-pad buttons</div>
+                <div class="testpad-buttons testpad-buttons-system">
+                  <div class="testpad-btn testpad-btn-wide" data-idx="8"><span class="lbl">View / Select</span><span class="sub">Coin · btn8</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn testpad-btn-wide" data-idx="9"><span class="lbl">Menu / Start</span><span class="sub">Start · btn9</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="10"><span class="lbl">L3</span><span class="sub">btn10</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="11"><span class="lbl">R3</span><span class="sub">btn11</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="12"><span class="lbl">D-Up</span><span class="sub">btn12</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="13"><span class="lbl">D-Down</span><span class="sub">btn13</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="14"><span class="lbl">D-Left</span><span class="sub">btn14</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="15"><span class="lbl">D-Right</span><span class="sub">btn15</span><span class="testpad-meter"><span></span></span></div>
+                  <div class="testpad-btn" data-idx="16"><span class="lbl">Guide</span><span class="sub">btn16 · unused</span><span class="testpad-meter"><span></span></span></div>
+                </div>
+              </div>
+
+              <div class="testpad-actions">
+                <button type="button" class="chrome-btn" id="testpad-rumble-btn">Test rumble</button>
+                <button type="button" class="chrome-btn" id="testpad-reset-btn">Reset in-game remaps</button>
+                <span id="testpad-action-status" class="testpad-action-status" role="status" aria-live="polite"></span>
+              </div>
+              <ul id="testpad-hints" class="device-hints"></ul>
+            </div>
+          </section>
+
+          <section id="settings-about" class="settings-section" aria-labelledby="settings-about-title">
+            <header class="section-head">
+              <span class="section-kicker">04 — Colophon</span>
+              <h3 id="settings-about-title" class="section-title">About &amp; app</h3>
+              <p class="section-intro">wwwmame is a static, browser-first arcade launcher: a typographic lobby over a multi-platform catalog of arcade and classic console entries, with emulation running locally in your browser.</p>
+            </header>
+
+            <div class="settings-panel about-panel">
+              <div class="about-install">
+                <div class="setting-copy">
+                  <span class="setting-title">Install as an app</span>
+                  <p class="setting-help">Add wwwmame to your home screen or desktop for a full-screen launcher.</p>
+                </div>
+                <button class="chrome-btn" id="install-btn" type="button" hidden>Install app</button>
+              </div>
+
+              <p id="settings-catalog-meta" class="settings-catalog-meta"></p>
+
+              <div class="about-grid">
+                <div class="about-block">
+                  <h4 class="about-heading">Catalog</h4>
+                  <p>A multi-platform catalog of arcade and classic console entries — MAME, NES, SNES, Sega Mega Drive / Genesis and Commodore 64. Arcade artwork metadata comes from <a href="https://adb.arcadeitalia.net" target="_blank" rel="noopener noreferrer">Arcade Database (adb.arcadeitalia.net)</a>; titles, makers and years are shown for discovery and reference.</p>
+                </div>
+                <div class="about-block">
+                  <h4 class="about-heading">No ROMs bundled</h4>
+                  <p>No ROMs are bundled. Play and Favorites use the configured web source or local files you own; only use ROMs you may legally use. Local files and favorites stay in your browser and are never uploaded.</p>
+                </div>
+                <div class="about-block">
+                  <h4 class="about-heading">Controls &amp; emulator</h4>
+                  <p>Players &amp; inputs sets each player's controller, keyboard, mouse/trackball or touchscreen method plus keyboard layouts for future launches. In-game remaps are saved per game and override the saved defaults. F7 quick saves, F8 quick loads and F9 cycles state slots. Emulation runs in-browser and cores load on demand; some games need parent or BIOS sets to boot.</p>
+                </div>
+                <div class="about-block">
+                  <h4 class="about-heading">Credits</h4>
+                  <p>Hero photo: <a href="https://www.pexels.com/photo/36484265/" target="_blank" rel="noopener noreferrer">Moo Lens on Pexels</a>. Typefaces: Anybody, Instrument Sans &amp; JetBrains Mono — SIL Open Font License.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Player view -->
+  <section id="player-view" class="player-view" hidden aria-label="Game player">
+    <div id="game" class="game-host" aria-label="Emulator"></div>
+    <div id="player-hud" class="player-hud" hidden>
+      <button class="hud-btn player-hud-toggle" id="player-hud-toggle" type="button" aria-expanded="false" aria-controls="player-hud-panel" aria-label="Game menu">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="player-hud-panel" id="player-hud-panel">
+        <div class="player-hud-left">
+          <button class="hud-btn" id="back-btn" type="button">← Library</button>
+          <div class="now-playing"><span class="now-playing-label">Now playing</span><strong id="now-playing-title">—</strong></div>
+        </div>
+        <div class="player-hud-right">
+          <button class="hud-btn" id="player-game-controls-btn" type="button">Game Controls</button>
+          <button class="hud-btn" id="player-testpad-btn" type="button">Test Pad</button>
+          <button class="hud-btn" id="player-controls-btn" type="button">Controls</button>
+          <button class="hud-btn" id="fullscreen-btn" type="button">Fullscreen</button>
+        </div>
+      </div>
+    </div>
+    <div id="player-hud-scrim" class="player-hud-scrim" hidden aria-hidden="true"></div>
+    <div id="coin-hint" class="coin-hint" hidden><span id="coin-hint-text"><kbd>5</kbd> Coin <span class="muted">·</span> <kbd>1</kbd> Start</span></div>
+
+    <div id="game-controls-overlay" class="gc-overlay" hidden aria-label="Game controls">
+      <div id="game-controls-card" class="gc-card-wrap" role="dialog" aria-modal="true" aria-label="How to play"></div>
+    </div>
+
+    <div id="game-controls-dock" class="gc-dock" hidden>
+      <div class="gc-dock-inner">
+        <span id="gc-dock-status" class="gc-dock-status">Controls hidden</span>
+        <div class="gc-dock-actions">
+          <button type="button" class="hud-btn" id="gc-dock-show-btn">Show controls</button>
+          <button type="button" class="hud-btn" id="gc-dock-back-btn">Back to library</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="loading" class="overlay" role="status" aria-live="polite" hidden>
+      <div class="overlay-card loading-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <div id="loading-title" class="overlay-title">Loading game</div>
+        <div id="loading-detail" class="overlay-detail">Fetching emulator…</div>
+      </div>
+    </div>
+    <div id="error" class="overlay" hidden>
+      <div class="overlay-card error-card" role="alert">
+        <h2>Could not start the game</h2>
+        <p id="error-message">The emulator or ROM could not be loaded.</p>
+        <p class="overlay-detail">Make sure the ROM zip matches the selected game (e.g. correct MAME set name). Some games need parent/bios files.</p>
+        <div class="overlay-actions">
+          <button class="hud-btn" id="error-back-btn" type="button">Back to library</button>
+          <button class="hud-btn" id="reload-btn" type="button">Reload page</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Global player setup sheet (launcher, settings edit, and pre-game launch) -->
+  <div id="input-setup-overlay" class="is-overlay" hidden>
+    <div class="is-backdrop" aria-hidden="true"></div>
+    <section id="input-setup-sheet" class="is-sheet" role="dialog" aria-modal="true" aria-labelledby="is-sheet-title" aria-describedby="is-sheet-sub" tabindex="-1">
+      <header class="is-head" id="is-head"></header>
+      <div class="is-body" id="is-body"></div>
+      <footer class="is-foot" id="is-foot"></footer>
+      <div id="is-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    </section>
+  </div>
+
+  <script src="platform-registry.cjs"></script>
+  <script src="catalog.js"></script>
+  <script src="menu-model.js"></script>
+  <script src="menu-store.js"></script>
+  <script src="menu-controller.js"></script>
+  <script src="stage-view.js"></script>
+  <script src="device.cjs"></script>
+  <script src="menu-input.js"></script>
+  <script src="controls.cjs"></script>
+  <script src="game-controls-core.cjs"></script>
+  <script src="touch-controls.cjs"></script>
+  <script src="game-controls.js"></script>
+  <script src="input-setup-core.cjs"></script>
+  <script src="input-setup.js"></script>
+  <script src="favorites.js"></script>
+  <script src="player.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
