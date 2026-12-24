@@ -52,6 +52,7 @@ jobs:
             --exclude 'catalog.trace.json' \
             --exclude 'gh-pages-site' \
             --exclude 'preview' \
+            --exclude 'scummvm-core' \
             "${SOURCE_DIR}/" ./
           touch .nojekyll
           git config user.name "github-actions[bot]"

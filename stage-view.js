@@ -73,6 +73,8 @@
     dos: 230,
     ngp: 190,
     ws: 145,
+    scummvm: 20,
+    scumm: 20,
   };
   const DEFAULT_PLATFORM_HUE = 210;
 
@@ -119,6 +121,9 @@
     vb: "Virtual Boy",
     coleco: "ColecoVision",
     colecovision: "ColecoVision",
+    scummvm: "ScummVM",
+    scumm: "ScummVM",
+    "scumm-vm": "ScummVM",
   };
   const PLATFORM_ABBREVIATIONS = new Set([
     "mame", "fbneo", "nes", "snes", "gb", "gbc", "gba", "sms", "gg", "pce",
@@ -206,6 +211,9 @@
     coleco: "coleco.svg",
     colecovision: "coleco.svg",
     "coleco-vision": "coleco.svg",
+    scummvm: "scummvm.svg",
+    scumm: "scummvm.svg",
+    "scumm-vm": "scummvm.svg",
   });
 
   function cleanText(value) {

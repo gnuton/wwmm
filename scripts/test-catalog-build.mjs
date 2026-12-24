@@ -1197,6 +1197,105 @@ try {
     assert.deepEqual(legalSkips.map((skip) => skip.id).sort(), ["no-license", "unlicensed"]);
     assert.ok(legalSkips.every((skip) => skip.status === "verified"));
   }
+  // 8. archive-zip source: RFC3986 member URLs, size gate, validation, thumbnails.
+  {
+    const ws = path.join(multiRoot, "archive-zip");
+    await mkdir(path.join(ws, "sources", "roms"), { recursive: true });
+    await mkdir(path.join(ws, "sources", "thumbnails"), { recursive: true });
+    await writeFile(path.join(ws, "platforms.json"), JSON.stringify({
+      schemaVersion: 1,
+      platforms: [
+        {
+          id: "scummvm",
+          label: "ScummVM",
+          shortLabel: "ScummVM",
+          order: 10,
+          aliases: ["scumm"],
+          romExtensions: [".zip", ".scm"],
+          defaultCore: "scummvm",
+          allowedCores: ["scummvm"],
+          localDirs: ["roms/scummvm"],
+        },
+      ],
+    }, null, 2));
+    await writeFile(path.join(ws, "sources.allowlist.json"), "[]");
+    await writeFile(path.join(ws, "sources", "roms", "ia.tsv"), [
+      "zipPath\ttitle\tsizeBytes",
+      "Collection v2.0/Working/Alpha & Beta (CD DOS).zip\tAlpha & Beta (CD DOS)\t123456",
+      "Collection v2.0/Working/Too Big (CD DOS).zip\tToo Big (CD DOS)\t2147483648",
+      "Collection v2.0/Working/Bad Size.zip\tBad Size\t",
+      "Collection v2.0/Other/Outside Folder.zip\tOutside Folder\t1234",
+      "Collection v2.0/Working/Zeta (Floppy).zip\tZeta (Floppy)\t654321",
+    ].join("\n") + "\n");
+    await writeFile(path.join(ws, "sources", "thumbnails", "scummvm.tsv"), [
+      "romFileName\tsnap\ttitle\tboxart",
+      "Alpha & Beta (CD DOS).zip\tAlpha.png\tAlpha (Title).png\t",
+    ].join("\n") + "\n");
+    await writeFile(path.join(ws, "sources", "platform-sources.json"), JSON.stringify({
+      schemaVersion: 1,
+      sources: [
+        {
+          platform: "scummvm",
+          type: "archive-zip",
+          folder: "Working",
+          listFile: "sources/roms/ia.tsv",
+          urlBase: "https://archive.org/download/Fixture_Item/Fixture.zip/",
+          sourceUrl: "https://archive.org/details/Fixture_Item",
+          license: "Fixture archive license",
+          tags: ["scummvm", "archive-org"],
+          thumbnails: {
+            repo: "libretro-thumbnails/Fixture_ScummVM",
+            snapsDir: "Named_Snaps",
+            titlesDir: "Named_Titles",
+            boxartsDir: "Named_Boxarts",
+            mapFile: "sources/thumbnails/scummvm.tsv",
+          },
+        },
+      ],
+    }, null, 2));
+
+    const result = runBuilderIn(ws, []);
+    assert.equal(result.status, 0, `archive-zip builder failed: ${result.stderr || result.stdout}`);
+    const chunk = JSON.parse(await readFile(path.join(ws, "catalog.json"), "utf8"));
+    const manifest = JSON.parse(await readFile(path.join(ws, "catalog.index.json"), "utf8"));
+    const trace = JSON.parse(await readFile(path.join(ws, "catalog.trace.json"), "utf8"));
+
+    assert.equal(manifest.defaultPlatform, "scummvm");
+    assert.deepEqual(manifest.platforms.map((p) => p.id), ["scummvm"]);
+    assert.deepEqual(manifest.platforms.map((p) => p.file), ["catalog.json"]);
+    assert.deepEqual(manifest.platforms.map((p) => p.count), [2]);
+    assert.deepEqual(chunk.entries.map((entry) => entry.title), ["Alpha & Beta (CD DOS)", "Zeta (Floppy)"]);
+    const alpha = chunk.entries[0];
+    assert.equal(alpha.id, "alpha-beta-cd-dos");
+    assert.equal(alpha.platform, "scummvm");
+    assert.equal(alpha.core, "scummvm");
+    assert.equal(alpha.romFileName, "Alpha & Beta (CD DOS).zip");
+    assert.equal(alpha.license, "Fixture archive license");
+    assert.equal(alpha.playable, "remote");
+    assert.deepEqual(alpha.tags, ["scummvm", "archive-org"]);
+    assert.equal(
+      alpha.romUrl,
+      "https://archive.org/download/Fixture_Item/Fixture.zip/"
+        + encodeRFC3986("Collection v2.0/Working/Alpha & Beta (CD DOS).zip"),
+    );
+    const thumbBase = "https://raw.githubusercontent.com/libretro-thumbnails/Fixture_ScummVM/master/";
+    assert.equal(alpha.image, `${thumbBase}Named_Snaps/Alpha.png`);
+    assert.equal(alpha.imageTitle, `${thumbBase}Named_Titles/Alpha%20%28Title%29.png`);
+    const zeta = chunk.entries[1];
+    assert.equal(zeta.id, "zeta-floppy");
+    assert.equal(zeta.image, null);
+
+    assert.equal(trace.totals.input, 5, "skipped and rejected archive-zip rows count toward input");
+    assert.equal(trace.totals.emitted, 2);
+    assert.equal(trace.totals.skipped, 3);
+    assert.equal(trace.totals.errors, 1, "missing sizeBytes is a validation error");
+    const oversized = trace.skipped.filter((skip) => skip.reason === "archive_zip_too_large");
+    assert.equal(oversized.length, 1);
+    assert.match(oversized[0].message, /2 GiB remote zip limit/);
+    const outside = trace.skipped.filter((skip) => skip.reason === "archive_zip_outside_folder");
+    assert.equal(outside.length, 1);
+    assert.match(outside[0].message, /outside configured folder "Working"/);
+  }
 } finally {
   await rm(multiRoot, { recursive: true, force: true });
 }

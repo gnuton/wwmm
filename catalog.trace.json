@@ -1,17 +1,46 @@
 {
   "schemaVersion": 2,
-  "startedAt": "2026-12-24T03:01:31.414Z",
-  "finishedAt": "2026-12-24T03:01:32.651Z",
+  "startedAt": "2026-12-24T20:23:06.117Z",
+  "finishedAt": "2026-12-24T20:23:06.950Z",
   "allowlistPath": "sources.allowlist.json",
   "outputPath": "catalog.json",
   "totals": {
-    "input": 37894,
-    "emitted": 37894,
-    "skipped": 0,
+    "input": 38329,
+    "emitted": 38325,
+    "skipped": 4,
     "errors": 0,
     "discovered": 0
   },
-  "skipped": [],
+  "skipped": [
+    {
+      "id": "platform-source:22:row:107",
+      "reason": "archive_zip_too_large",
+      "message": "platformSource[22]: archive-zip \"Gabriel Knight 2 The Beast Within (CD, DOS).zip\" is 2811282728 bytes, over the 2 GiB remote zip limit",
+      "platform": "scummvm",
+      "zipPath": "The_Complete_ScummVM Collection v2.0/Working/Gabriel Knight 2 The Beast Within (CD, DOS).zip"
+    },
+    {
+      "id": "platform-source:22:row:337",
+      "reason": "archive_zip_too_large",
+      "message": "platformSource[22]: archive-zip \"Riven (CD Windows).zip\" is 2186520237 bytes, over the 2 GiB remote zip limit",
+      "platform": "scummvm",
+      "zipPath": "The_Complete_ScummVM Collection v2.0/Working/Riven (CD Windows).zip"
+    },
+    {
+      "id": "platform-source:22:row:338",
+      "reason": "archive_zip_too_large",
+      "message": "platformSource[22]: archive-zip \"Riven (DVD Windows).zip\" is 2328942771 bytes, over the 2 GiB remote zip limit",
+      "platform": "scummvm",
+      "zipPath": "The_Complete_ScummVM Collection v2.0/Working/Riven (DVD Windows).zip"
+    },
+    {
+      "id": "platform-source:22:row:434",
+      "reason": "archive_zip_too_large",
+      "message": "platformSource[22]: archive-zip \"Zork - Grand Inquisitor (DVD Windows).zip\" is 2245144214 bytes, over the 2 GiB remote zip limit",
+      "platform": "scummvm",
+      "zipPath": "The_Complete_ScummVM Collection v2.0/Working/Zork - Grand Inquisitor (DVD Windows).zip"
+    }
+  ],
   "errors": [],
   "remoteChecks": [],
   "sources": [
@@ -89,6 +118,9 @@
     },
     "coleco": {
       "count": 200
+    },
+    "scummvm": {
+      "count": 431
     }
   },
   "outputs": {
@@ -114,7 +146,8 @@
       "atari-7800": "catalogs/atari-7800.json",
       "atari-lynx": "catalogs/atari-lynx.json",
       "virtual-boy": "catalogs/virtual-boy.json",
-      "coleco": "catalogs/coleco.json"
+      "coleco": "catalogs/coleco.json",
+      "scummvm": "catalogs/scummvm.json"
     }
   }
 }

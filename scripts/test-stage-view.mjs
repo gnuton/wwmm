@@ -116,6 +116,9 @@ assert.equal(platformLogoUrl("virtual-boy"), "assets/logos/virtual-boy.svg");
 assert.equal(platformLogoUrl({ platformId: "virtual-boy", label: "Virtual Boy" }), "assets/logos/virtual-boy.svg");
 assert.equal(platformLogoUrl("coleco"), "assets/logos/coleco.svg");
 assert.equal(platformLogoUrl({ platformId: "coleco", label: "ColecoVision" }), "assets/logos/coleco.svg");
+assert.equal(platformLogoUrl("scummvm"), "assets/logos/scummvm.svg");
+assert.equal(platformLogoUrl("scumm"), "assets/logos/scummvm.svg");
+assert.equal(platformLogoUrl({ platformId: "scummvm", label: "ScummVM" }), "assets/logos/scummvm.svg");
 assert.equal(platformLogoUrl({ platformId: "favorites", key: "__favorites__", label: "Favorites" }), null);
 assert.equal(platformLogoUrl({ key: "unknown", label: "Unknown System" }), null);
 assert.equal(platformLogoUrl(""), null);
@@ -124,7 +127,7 @@ for (const file of [
   "mame.svg", "nes.svg", "snes.svg", "sega-md.svg", "c64.svg",
   "dos.svg", "gb.svg", "gbc.svg", "gba.svg", "sms.svg", "gg.svg", "pce.svg",
   "ngp.svg", "ws.svg", "atari-2600.svg", "atari-5200.svg", "atari-7800.svg",
-  "atari-lynx.svg", "virtual-boy.svg", "coleco.svg",
+  "atari-lynx.svg", "virtual-boy.svg", "coleco.svg", "scummvm.svg",
 ]) {
   const source = readFileSync(new URL(`../assets/logos/${file}`, import.meta.url), "utf8");
   assert.ok(source.length > 500, `${file} logo is non-empty`);

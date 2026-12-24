@@ -9,6 +9,12 @@ import {
   formatTosecTsv,
   parseTosecTsv,
   parseHfTreeFiles,
+  extractArchiveZipViewRows,
+  pickArchiveZipGames,
+  formatArchiveZipTsv,
+  parseArchiveZipTsv,
+  archivePathMatchesFolder,
+  MAX_ARCHIVE_ZIP_BYTES,
 } from "./lib/rom-sources.mjs";
 
 // LETTER_BUCKETS
@@ -244,5 +250,40 @@ assert.deepEqual(parseHfTreeFiles(rootHfItems, ".", [".gb"]), [
   "Tetris (World).gb",
   "subdir/Nested.gb",
 ]);
+
+// Internet Archive zip-view listing extraction, picking, and TSV round-trip.
+const archiveHtml = `
+<table>
+  <tr><td><a href="//archive.org/download/item/Archive%20v2.0.zip/Archive%20v2.0%2FWorking%2FAlpha%20%26%20Beta%20%28CD%20DOS%29.zip">Archive v2.0/Working/Alpha &amp; Beta (CD DOS).zip</a><td><td>2018-05-07 14:56<td id="size">123456</tr>
+  <tr><td><a href="//archive.org/download/item/Archive%20v2.0.zip/Archive%20v2.0%2FWorking%2FZeta%20%28Floppy%29.zip">Archive v2.0/Working/Zeta (Floppy).zip</a><td><td>2018-05-07 14:56<td id="size">654321</tr>
+  <tr><td><a href="//archive.org/download/item/Archive%20v2.0.zip/Archive%20v2.0%2FAlternate%20Languages%2FAlpha%20%28French%29.zip">Archive v2.0/Alternate Languages/Alpha (French).zip</a><td><td>2018-05-07 14:56<td id="size">9999</tr>
+  <tr><td><a href="//archive.org/download/item/Archive%20v2.0.zip/Archive%20v2.0%2FWorking%2FNoSize.zip">Archive v2.0/Working/NoSize.zip</a><td><td>2018-05-07 14:56<td></tr>
+  <tr><td><a href="//archive.org/download/item/Archive%20v2.0.zip/Archive%20v2.0%2FWorking%2FReadme.txt">Archive v2.0/Working/Readme.txt</a><td><td>2018-05-07 14:56<td id="size">10</tr>
+</table>`;
+const archiveRows = extractArchiveZipViewRows(archiveHtml);
+assert.deepEqual(archiveRows, [
+  { zipPath: "Archive v2.0/Working/Alpha & Beta (CD DOS).zip", sizeBytes: 123456 },
+  { zipPath: "Archive v2.0/Working/Zeta (Floppy).zip", sizeBytes: 654321 },
+  { zipPath: "Archive v2.0/Alternate Languages/Alpha (French).zip", sizeBytes: 9999 },
+]);
+assert.deepEqual(pickArchiveZipGames(archiveRows, { folder: "Working" }), [
+  { zipPath: "Archive v2.0/Working/Alpha & Beta (CD DOS).zip", title: "Alpha & Beta (CD DOS)", sizeBytes: 123456 },
+  { zipPath: "Archive v2.0/Working/Zeta (Floppy).zip", title: "Zeta (Floppy)", sizeBytes: 654321 },
+]);
+assert.equal(pickArchiveZipGames(archiveRows, { folder: "Missing" }).length, 0);
+assert.equal(archivePathMatchesFolder("Archive v2.0/Working/Game.zip", "Working"), true);
+assert.equal(archivePathMatchesFolder("Working/Game.zip", "Working"), true);
+assert.equal(archivePathMatchesFolder("Archive v2.0/Working/Sub/Game.zip", "Working"), true);
+assert.equal(archivePathMatchesFolder("Archive v2.0/Other/Working/Game.zip", "Working"), false);
+assert.equal(archivePathMatchesFolder("Archive v2.0/Other/Game.zip", "Working"), false);
+assert.equal(archivePathMatchesFolder("Archive v2.0/Working/Game.zip", ""), true);
+assert.deepEqual(extractArchiveZipViewRows(""), []);
+const archiveTsv = formatArchiveZipTsv(pickArchiveZipGames(archiveRows, { folder: "Working" }));
+assert.ok(archiveTsv.startsWith("zipPath\ttitle\tsizeBytes\n"));
+assert.deepEqual(parseArchiveZipTsv(archiveTsv + "\n"), [
+  { zipPath: "Archive v2.0/Working/Alpha & Beta (CD DOS).zip", title: "Alpha & Beta (CD DOS)", sizeBytes: 123456 },
+  { zipPath: "Archive v2.0/Working/Zeta (Floppy).zip", title: "Zeta (Floppy)", sizeBytes: 654321 },
+]);
+assert.equal(MAX_ARCHIVE_ZIP_BYTES, 2 * 1024 * 1024 * 1024);
 
 console.log("rom-sources tests passed");

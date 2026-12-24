@@ -19,7 +19,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { foldInitial, slugify, parseTosecTsv } from "./lib/rom-sources.mjs";
+import {
+  foldInitial,
+  slugify,
+  parseTosecTsv,
+  parseArchiveZipTsv,
+  archivePathMatchesFolder,
+  MAX_ARCHIVE_ZIP_BYTES,
+} from "./lib/rom-sources.mjs";
 import { parseThumbnailTsv } from "./lib/thumbnails.mjs";
 
 const require = createRequire(import.meta.url);
@@ -229,6 +236,12 @@ async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
     rejected++;
   }
 
+  function skipRow(id, reason, message, extra = {}) {
+    trace.totals.skipped++;
+    trace.skipped.push({ id, reason, message, ...extra });
+    rejected++;
+  }
+
   function addCandidate(platformId, candidate) {
     candidates.push(candidate);
     if (!candidatesByPlatform.has(platformId)) candidatesByPlatform.set(platformId, []);
@@ -248,7 +261,7 @@ async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
       continue;
     }
     const type = isNonEmptyString(source.type) ? source.type.trim().toLowerCase() : "";
-    if (type !== "huggingface" && type !== "tosec") {
+    if (type !== "huggingface" && type !== "tosec" && type !== "archive-zip") {
       failSource(si, "invalid_source", `platformSource[${si}]: unsupported source type "${String(source.type)}"`);
       continue;
     }
@@ -356,6 +369,70 @@ async function expandPlatformSources(sources, registry, allowlistRaw, trace) {
         addCandidate(platform.id, {
           baseSlug,
           contentKey: filename,
+          ...sourceMeta,
+          title,
+          raw,
+        });
+      }
+    } else if (type === "archive-zip") {
+      const rows = parseArchiveZipTsv(listText);
+      for (let ri = 0; ri < rows.length; ri++) {
+        const row = rows[ri];
+        if (!row) continue;
+        const zipPath = String(row.zipPath || "");
+        const slash = Math.max(zipPath.lastIndexOf("/"), zipPath.lastIndexOf("\\"));
+        const romFileName = zipPath.slice(slash + 1);
+        if (!zipPath.trim() || !romFileName.trim()) {
+          rejectEntry(
+            `platform-source:${si}:row:${ri + 1}`,
+            `platformSource[${si}]: archive-zip row[${ri + 1}] has missing zipPath or empty file name`,
+            { platform: platform.id },
+          );
+          continue;
+        }
+        if (!Number.isFinite(row.sizeBytes) || row.sizeBytes <= 0) {
+          rejectEntry(
+            `platform-source:${si}:row:${ri + 1}`,
+            `platformSource[${si}]: archive-zip row[${ri + 1}] for "${romFileName}" is missing a valid sizeBytes`,
+            { platform: platform.id },
+          );
+          continue;
+        }
+        if (!archivePathMatchesFolder(zipPath, source.folder)) {
+          skipRow(
+            `platform-source:${si}:row:${ri + 1}`,
+            "archive_zip_outside_folder",
+            `platformSource[${si}]: archive-zip "${zipPath}" is outside configured folder "${source.folder}"`,
+            { platform: platform.id, zipPath },
+          );
+          continue;
+        }
+        if (row.sizeBytes >= MAX_ARCHIVE_ZIP_BYTES) {
+          skipRow(
+            `platform-source:${si}:row:${ri + 1}`,
+            "archive_zip_too_large",
+            `platformSource[${si}]: archive-zip "${romFileName}" is ${row.sizeBytes} bytes, over the 2 GiB remote zip limit`,
+            { platform: platform.id, zipPath },
+          );
+          continue;
+        }
+        const title = String(row.title || "").trim() || titleFromFilename(romFileName);
+        const baseSlug = slugify(title, slugify(romFileName, "item"));
+        const raw = applyThumbnails({
+          ...common,
+          tags: tags.slice(),
+          id: "",
+          title,
+          romFileName,
+          romUrl: urlBase + encodeRFC3986(zipPath),
+          year: null,
+          manufacturer: null,
+          genre: null,
+          players: null,
+        });
+        addCandidate(platform.id, {
+          baseSlug,
+          contentKey: zipPath,
           ...sourceMeta,
           title,
           raw,
