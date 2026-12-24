@@ -86,11 +86,46 @@ assert.equal(platformLogoUrl("Sega Mega Drive / Genesis"), "assets/logos/sega-md
 assert.equal(platformLogoUrl("c64"), "assets/logos/c64.svg");
 assert.equal(platformLogoUrl("commodore-64"), "assets/logos/c64.svg");
 assert.equal(platformLogoUrl({ label: "Commodore 64" }), "assets/logos/c64.svg");
+assert.equal(platformLogoUrl("dos"), "assets/logos/dos.svg");
+assert.equal(platformLogoUrl({ platformId: "dos", label: "DOS" }), "assets/logos/dos.svg");
+assert.equal(platformLogoUrl("gb"), "assets/logos/gb.svg");
+assert.equal(platformLogoUrl({ platformId: "gb", label: "Game Boy" }), "assets/logos/gb.svg");
+assert.equal(platformLogoUrl("gbc"), "assets/logos/gbc.svg");
+assert.equal(platformLogoUrl({ platformId: "gbc", label: "Game Boy Color" }), "assets/logos/gbc.svg");
+assert.equal(platformLogoUrl("gba"), "assets/logos/gba.svg");
+assert.equal(platformLogoUrl({ platformId: "gba", label: "Game Boy Advance" }), "assets/logos/gba.svg");
+assert.equal(platformLogoUrl("sms"), "assets/logos/sms.svg");
+assert.equal(platformLogoUrl({ platformId: "sms", label: "Sega Master System" }), "assets/logos/sms.svg");
+assert.equal(platformLogoUrl("gg"), "assets/logos/gg.svg");
+assert.equal(platformLogoUrl({ platformId: "gg", label: "Sega Game Gear" }), "assets/logos/gg.svg");
+assert.equal(platformLogoUrl("pce"), "assets/logos/pce.svg");
+assert.equal(platformLogoUrl({ platformId: "pce", label: "PC Engine / TurboGrafx-16" }), "assets/logos/pce.svg");
+assert.equal(platformLogoUrl("ngp"), "assets/logos/ngp.svg");
+assert.equal(platformLogoUrl({ platformId: "ngp", label: "Neo Geo Pocket" }), "assets/logos/ngp.svg");
+assert.equal(platformLogoUrl("ws"), "assets/logos/ws.svg");
+assert.equal(platformLogoUrl({ platformId: "ws", label: "WonderSwan" }), "assets/logos/ws.svg");
+assert.equal(platformLogoUrl("atari-2600"), "assets/logos/atari-2600.svg");
+assert.equal(platformLogoUrl({ platformId: "atari-2600", label: "Atari 2600" }), "assets/logos/atari-2600.svg");
+assert.equal(platformLogoUrl("atari-5200"), "assets/logos/atari-5200.svg");
+assert.equal(platformLogoUrl({ platformId: "atari-5200", label: "Atari 5200" }), "assets/logos/atari-5200.svg");
+assert.equal(platformLogoUrl("atari-7800"), "assets/logos/atari-7800.svg");
+assert.equal(platformLogoUrl({ platformId: "atari-7800", label: "Atari 7800" }), "assets/logos/atari-7800.svg");
+assert.equal(platformLogoUrl("atari-lynx"), "assets/logos/atari-lynx.svg");
+assert.equal(platformLogoUrl({ platformId: "atari-lynx", label: "Atari Lynx" }), "assets/logos/atari-lynx.svg");
+assert.equal(platformLogoUrl("virtual-boy"), "assets/logos/virtual-boy.svg");
+assert.equal(platformLogoUrl({ platformId: "virtual-boy", label: "Virtual Boy" }), "assets/logos/virtual-boy.svg");
+assert.equal(platformLogoUrl("coleco"), "assets/logos/coleco.svg");
+assert.equal(platformLogoUrl({ platformId: "coleco", label: "ColecoVision" }), "assets/logos/coleco.svg");
 assert.equal(platformLogoUrl({ platformId: "favorites", key: "__favorites__", label: "Favorites" }), null);
 assert.equal(platformLogoUrl({ key: "unknown", label: "Unknown System" }), null);
 assert.equal(platformLogoUrl(""), null);
 assert.equal(platformLogoUrl(null), null);
-for (const file of ["mame.svg", "nes.svg", "snes.svg", "sega-md.svg", "c64.svg"]) {
+for (const file of [
+  "mame.svg", "nes.svg", "snes.svg", "sega-md.svg", "c64.svg",
+  "dos.svg", "gb.svg", "gbc.svg", "gba.svg", "sms.svg", "gg.svg", "pce.svg",
+  "ngp.svg", "ws.svg", "atari-2600.svg", "atari-5200.svg", "atari-7800.svg",
+  "atari-lynx.svg", "virtual-boy.svg", "coleco.svg",
+]) {
   const source = readFileSync(new URL(`../assets/logos/${file}`, import.meta.url), "utf8");
   assert.ok(source.length > 500, `${file} logo is non-empty`);
   assert.match(source, /<svg\b/i, `${file} is an SVG image`);
