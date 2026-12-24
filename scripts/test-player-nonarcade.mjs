@@ -277,6 +277,7 @@ async function run() {
     opened[0].onStart(hostileConfig);
 
     assert.equal(win.EJS_core, 'nes', 'EJS_core keeps the platform core');
+    assert.ok(!win.EJS_threads, 'non-DOS cores do not enable threads');
     assert.equal(win.EJS_gameUrl, 'nes-contra-rom', 'ROM URL passed through');
     assert.equal(win.EJS_gameName, 'nes:contra', 'EJS_gameName uses launch gameKey');
     assert.equal(win.EJS_pathtodata, STABLE_CDN, 'non-arcade launch must not pick nightly CDN');
@@ -314,6 +315,43 @@ async function run() {
     assert.equal(timers.some((timer) => timer.ms === 25000), false,
       'no coin-hint hide timer is scheduled for non-arcade');
     console.log('ok - non-arcade launch skips MAME metadata, trackball options, nightly CDN, and coin hint');
+  }
+
+  // DOS (DOSBox Pure) enables wasm threads and uses the stable CDN.
+  {
+    const env = createEnv({
+      hasTouch: false,
+      resolveGame: () => ({ core: 'dosbox_pure', platform: { id: 'dos' }, gameKey: 'dos:doom' }),
+    });
+    const { win, document, opened } = env;
+    win.crossOriginIsolated = true;
+    win.SharedArrayBuffer = function SharedArrayBuffer() {};
+
+    await win.Player.launch({ id: 'doom', title: 'DOOM' }, 'dos-doom-zip');
+    assert.equal(opened.length, 1, 'setup sheet opened for DOS launch');
+    opened[0].onStart({
+      ok: true,
+      controls: [{}, {}, {}, {}, {}],
+      players: [{ method: 'keyboard', layout: 'keyboard-default' }],
+      mappingClass: 'fbneo-generic',
+      presetName: 'keyboard-default',
+      trackball: { enabled: false },
+      touch: { enabled: false },
+      defaultOptions: { 'menu-bar-button': 'hidden' },
+    });
+
+    assert.equal(win.EJS_core, 'dosbox_pure');
+    assert.equal(win.EJS_threads, true, 'DOSBox Pure enables EJS_threads');
+    assert.equal(win.EJS_gameUrl, 'dos-doom-zip');
+    assert.equal(win.EJS_pathtodata, STABLE_CDN);
+    assert.equal(win.EJS_wwwmameTrackball, false);
+
+    const coinHint = document.querySelector('#coin-hint');
+    win.EJS_onGameStart();
+    assert.equal(win.Player.getState().started, true);
+    assert.equal(win.Player.getState().activeGame.platform, 'dos');
+    assert.equal(coinHint.hidden, true);
+    console.log('ok - DOS launch enables threads and keeps non-arcade behavior');
   }
 
   // Arcade (MAME "contra") keeps existing behavior

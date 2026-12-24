@@ -75,6 +75,348 @@
         "boxartsDir": "Named_Boxarts",
         "mapFile": "sources/thumbnails/c64.tsv"
       }
+    },
+    {
+      "platform": "dos",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "dos",
+      "listFile": "sources/roms/hf-dos.txt",
+      "extensions": [".zip"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/dos/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/dos",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["dos"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/DOS",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/dos.tsv"
+      }
+    },
+    {
+      "platform": "dos",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "dos2",
+      "listFile": "sources/roms/hf-dos2.txt",
+      "extensions": [".zip"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/dos2/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/dos2",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["dos"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/DOS",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/dos2.tsv"
+      }
+    },
+    {
+      "platform": "gb",
+      "type": "huggingface",
+      "dataset": "luistiagos/gameboy",
+      "dir": "",
+      "listFile": "sources/roms/hf-gameboy.txt",
+      "extensions": [".gb"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/gameboy/resolve/main/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/gameboy/tree/main",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["gb"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Nintendo_-_Game_Boy",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/gb.tsv"
+      }
+    },
+    {
+      "platform": "gbc",
+      "type": "huggingface",
+      "dataset": "luistiagos/gbc",
+      "dir": "",
+      "listFile": "sources/roms/hf-gameboy-color.txt",
+      "extensions": [".gbc"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/gbc/resolve/main/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/gbc/tree/main",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["gbc"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Nintendo_-_Game_Boy_Color",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/gbc.tsv"
+      }
+    },
+    {
+      "platform": "gba",
+      "type": "huggingface",
+      "dataset": "luistiagos/gba",
+      "dir": "",
+      "listFile": "sources/roms/hf-gba.txt",
+      "extensions": [".gba"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/gba/resolve/main/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/gba/tree/main",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["gba"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Nintendo_-_Game_Boy_Advance",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/gba.tsv"
+      }
+    },
+    {
+      "platform": "sms",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "SegaMasterSystem",
+      "listFile": "sources/roms/hf-sms.txt",
+      "extensions": [".sms"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/SegaMasterSystem/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/SegaMasterSystem",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["sms"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Sega_-_Master_System_-_Mark_III",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/sms.tsv"
+      }
+    },
+    {
+      "platform": "gg",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "GameGear",
+      "listFile": "sources/roms/hf-gamegear.txt",
+      "extensions": [".gg"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/GameGear/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/GameGear",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["gg"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Sega_-_Game_Gear",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/gg.tsv"
+      }
+    },
+    {
+      "platform": "pce",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "pcengine",
+      "listFile": "sources/roms/hf-pce.txt",
+      "extensions": [".pce"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/pcengine/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/pcengine",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["pce"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/NEC_-_PC_Engine_-_TurboGrafx_16",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/pce.tsv"
+      }
+    },
+    {
+      "platform": "ngp",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "ngp",
+      "listFile": "sources/roms/hf-ngp.txt",
+      "extensions": [".ngp"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/ngp/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/ngp",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["ngp"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/SNK_-_Neo_Geo_Pocket",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/ngp.tsv"
+      }
+    },
+    {
+      "platform": "ngp",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "ngpc",
+      "listFile": "sources/roms/hf-ngpc.txt",
+      "extensions": [".ngc"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/ngpc/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/ngpc",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["ngp", "ngpc"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/SNK_-_Neo_Geo_Pocket_Color",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/ngpc.tsv"
+      }
+    },
+    {
+      "platform": "ws",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "wswan",
+      "listFile": "sources/roms/hf-wonderswan.txt",
+      "extensions": [".ws"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/wswan/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/wswan",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["ws"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Bandai_-_WonderSwan",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/ws.tsv"
+      }
+    },
+    {
+      "platform": "ws",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "wswnc",
+      "listFile": "sources/roms/hf-wonderswan-color.txt",
+      "extensions": [".wsc"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/wswnc/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/wswnc",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["ws", "wsc"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Bandai_-_WonderSwan_Color",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/wsc.tsv"
+      }
+    },
+    {
+      "platform": "atari-2600",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "Atari - 2600",
+      "listFile": "sources/roms/hf-atari2600.txt",
+      "extensions": [".a26", ".bin"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/Atari%20-%202600/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/Atari%20-%202600",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["atari-2600"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Atari_-_2600",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/atari-2600.tsv"
+      }
+    },
+    {
+      "platform": "atari-5200",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "Atari - 5200",
+      "listFile": "sources/roms/hf-atari5200.txt",
+      "extensions": [".a52"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/Atari%20-%205200/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/Atari%20-%205200",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["atari-5200"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Atari_-_5200",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/atari-5200.tsv"
+      }
+    },
+    {
+      "platform": "atari-7800",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "Atari 7800",
+      "listFile": "sources/roms/hf-atari7800.txt",
+      "extensions": [".a78"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/Atari%207800/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/Atari%207800",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["atari-7800"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Atari_-_7800",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/atari-7800.tsv"
+      }
+    },
+    {
+      "platform": "atari-lynx",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "Atari Lynx",
+      "listFile": "sources/roms/hf-atarilynx.txt",
+      "extensions": [".lnx", ".bin"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/Atari%20Lynx/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/Atari%20Lynx",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["atari-lynx"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Atari_-_Lynx",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/atari-lynx.tsv"
+      }
+    },
+    {
+      "platform": "virtual-boy",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "Virtual Boy",
+      "listFile": "sources/roms/hf-virtualboy.txt",
+      "extensions": [".vb"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/Virtual%20Boy/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/Virtual%20Boy",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["virtual-boy"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Nintendo_-_Virtual_Boy",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/virtual-boy.tsv"
+      }
+    },
+    {
+      "platform": "coleco",
+      "type": "huggingface",
+      "dataset": "luistiagos/roms",
+      "dir": "ColecoVision",
+      "listFile": "sources/roms/hf-coleco.txt",
+      "extensions": [".col"],
+      "urlBase": "https://huggingface.co/datasets/luistiagos/roms/resolve/main/ColecoVision/",
+      "sourceUrl": "https://huggingface.co/datasets/luistiagos/roms/tree/main/ColecoVision",
+      "license": "User-supplied ROM only (owner-provided). No ROM bundled in this repo.",
+      "tags": ["coleco"],
+      "thumbnails": {
+        "repo": "libretro-thumbnails/Coleco_-_ColecoVision",
+        "snapsDir": "Named_Snaps",
+        "titlesDir": "Named_Titles",
+        "boxartsDir": "Named_Boxarts",
+        "mapFile": "sources/thumbnails/coleco.tsv"
+      }
     }
   ]
 }

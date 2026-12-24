@@ -1,0 +1,77 @@
+3-D BattleSnake (World) (Aftermarket) (Unl).vb
+3-D Tetris (USA).vb
+3D Crosswords (World) (Emulator Version) (Aftermarket) (Unl).vb
+3D Crosswords (World) (Hardware Version) (Aftermarket) (Unl).vb
+BLOX (World) (v1.0) (Aftermarket) (Unl).vb
+BLOX (World) (v1.1) (Aftermarket) (Unl).vb
+BLOX 2 (World) (En,Fr,De,Es,It,Sv,Fi,Cs,Sl) (Aftermarket) (Unl).vb
+Bad Apple (World) (Demo) (Emulator Version) (Aftermarket) (Unl).vb
+Bad Apple (World) (Demo) (Hardware Version) (Aftermarket) (Unl).vb
+Ballface (World) (Demo) (Aftermarket) (Unl).vb
+Bound High (World) (Proto 1) [b].vb
+Bound High (World) (Proto 2).vb
+Capitan Sevilla 2 (World) (Es) (Aftermarket) (Unl).vb
+Capitan Sevilla 3D (World) (En,De,Es) (Demo) (Aftermarket) (Unl).vb
+Elevated Speed (World) (High Resolution Version) (Aftermarket) (Unl).vb
+Elevated Speed (World) (Low Resolution Version) (Aftermarket) (Unl).vb
+Fishbone (World) (Aftermarket) (Unl).vb
+Fishbone (World) (Demo 1) (Aftermarket) (Unl).vb
+Fishbone (World) (Demo 2) (Aftermarket) (Unl).vb
+Fishbone (World) (Demo 3) (Aftermarket) (Unl).vb
+Formula V (World) (Demo) (Emulator Version) (Aftermarket) (Unl).vb
+Formula V (World) (Demo) (Hardware Version) (Aftermarket) (Unl).vb
+Galactic Pinball (Japan, USA) (En).vb
+Golf (USA).vb
+Hamburgers En Route to Switzerland (World) (Aftermarket) (Unl).vb
+Hamburgers En Route to Switzerland (World) (Demo 1) (Aftermarket) (Unl).vb
+Hamburgers En Route to Switzerland (World) (Demo 2) (Aftermarket) (Unl).vb
+Hyper Fighting (World) (Aftermarket) (Unl).vb
+Hyper Fighting (World) (Beta) (Aftermarket) (Unl).vb
+Insecticide (World) (Aftermarket) (Unl).vb
+Insmouth no Yakata (Japan).vb
+Jack Bros. (USA).vb
+Jack Bros. no Meiro de Hiihoo! (Japan).vb
+Mario Clash (Japan, USA) (En).vb
+Mario Combat (World) (Aftermarket) (Unl).vb
+Mario Kart - Virtual Cup (World) (Aftermarket) (Unl).vb
+Mario VB (World) (Aftermarket) (Unl).vb
+Mario's Tennis (Japan, USA) (En).vb
+Nester's Funky Bowling (USA).vb
+Niko-chan Battle (Japan) (Proto).vb
+Null Pointer Mockup (World) (Demo) (Aftermarket) (Unl).vb
+Panic Bomber (USA).vb
+Red Alarm (Japan).vb
+Red Alarm (USA).vb
+Red Square (World) (Aftermarket) (Unl).vb
+SD Gundam - Dimension War (Japan).vb
+SPONG (World) (En,Fr,De,Es) (Demo) (Aftermarket) (Unl).vb
+Snatcher (World) (Demo) (Aftermarket) (Unl).vb
+Snowball Wars (World) (Demo 1) (Aftermarket) (Unl).vb
+Snowball Wars (World) (Demo 2) (Aftermarket) (Unl).vb
+Snowball Wars (World) (Demo 3) (Aftermarket) (Unl).vb
+Soviet Union 2010 (World) (v1.0) (Aftermarket) (Unl).vb
+Soviet Union 2010 (World) (v1.2) (Aftermarket) (Unl).vb
+Soviet Union 2011 (World) (Beta 1) (Aftermarket) (Unl).vb
+Soviet Union 2011 (World) (Beta 2) (Aftermarket) (Unl).vb
+Soviet Union 2011 (World) (v1.0) (Aftermarket) (Unl).vb
+Soviet Union 2011 (World) (v1.1) (Aftermarket) (Unl).vb
+Soviet Union 2011 (World) (v1.2) (Aftermarket) (Unl).vb
+Space Invaders - Virtual Collection (Japan).vb
+Space Pinball (Japan) (En) (Proto).vb
+Space Squash (Japan).vb
+StarFox (World) (Demo) (Aftermarket) (Unl).vb
+T&E Virtual Golf (Japan).vb
+Teleroboxer (Japan, USA) (En).vb
+Tobidase! Panibon (Japan).vb
+Tron VB (World) (Demo) (Aftermarket) (Unl).vb
+V-Tetris (Japan).vb
+VUEngine Platformer (World) (En,Fr,De,Es-ES) (Demo) (Aftermarket) (Unl).vb
+Vertical Force (Japan).vb
+Vertical Force (USA).vb
+Virtual Bowling (Japan).vb
+Virtual Boy Wario Land (Japan, USA) (En).vb
+Virtual Fishing (Japan).vb
+Virtual Lab (Japan).vb
+Virtual League Baseball (USA).vb
+Virtual Pro Yakyuu '95 (Japan).vb
+Waterworld (USA).vb

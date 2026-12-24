@@ -191,8 +191,9 @@ export function parseTosecTsv(text) {
 
 export function parseHfTreeFiles(items, dir, extensions) {
   if (!Array.isArray(items)) return [];
-  const cleanDir = String(dir === null || dir === undefined ? "" : dir).replace(/^\/+|\/+$/g, "");
-  const prefix = `${cleanDir}/`;
+  const rawDir = String(dir === null || dir === undefined ? "" : dir).trim();
+  const cleanDir = rawDir === "." ? "" : rawDir.replace(/^\/+|\/+$/g, "");
+  const prefix = cleanDir === "" ? "" : `${cleanDir}/`;
   const normalizedExtensions = (Array.isArray(extensions) ? extensions : [])
     .filter((ext) => typeof ext === "string")
     .map((ext) => {
@@ -208,9 +209,13 @@ export function parseHfTreeFiles(items, dir, extensions) {
     const rawPath = typeof item.path === "string" ? item.path : "";
     if (!rawPath) continue;
     // Remote paths must live under the requested directory; never fall back to
-    // treating an unexpected path as relative.
-    if (!rawPath.startsWith(prefix)) continue;
-    const relative = rawPath.slice(prefix.length);
+    // treating an unexpected path as relative. An empty dir targets the dataset root.
+    if (prefix) {
+      if (!rawPath.startsWith(prefix)) continue;
+    } else if (rawPath.startsWith("/")) {
+      continue;
+    }
+    const relative = prefix ? rawPath.slice(prefix.length) : rawPath;
     if (!relative || relative.includes("\\")) continue;
     if (relative.startsWith("/") || relative.endsWith("/")) continue;
     const segments = relative.split("/");

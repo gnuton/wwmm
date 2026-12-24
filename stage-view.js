@@ -54,9 +54,25 @@
     nes: 8,
     snes: 275,
     gb: 95,
+    gbc: 95,
     gba: 95,
     genesis: 215,
     megadrive: 215,
+    sms: 200,
+    gg: 210,
+    pce: 280,
+    atari: 55,
+    "atari-2600": 55,
+    "atari-5200": 55,
+    "atari-7800": 55,
+    "atari-lynx": 55,
+    virtualboy: 350,
+    "virtual-boy": 350,
+    coleco: 320,
+    colecovision: 320,
+    dos: 230,
+    ngp: 190,
+    ws: 145,
   };
   const DEFAULT_PLATFORM_HUE = 210;
 
@@ -82,10 +98,32 @@
     nds: "Nintendo DS",
     psx: "PlayStation",
     ps1: "PlayStation",
+    dos: "DOS",
+    "ms-dos": "DOS",
+    dosbox: "DOS",
+    ngp: "Neo Geo Pocket",
+    ngpc: "Neo Geo Pocket Color",
+    ws: "WonderSwan",
+    wsc: "WonderSwan Color",
+    "atari-2600": "Atari 2600",
+    atari2600: "Atari 2600",
+    "atari-5200": "Atari 5200",
+    atari5200: "Atari 5200",
+    "atari-7800": "Atari 7800",
+    atari7800: "Atari 7800",
+    "atari-lynx": "Atari Lynx",
+    atarilynx: "Atari Lynx",
+    lynx: "Atari Lynx",
+    "virtual-boy": "Virtual Boy",
+    virtualboy: "Virtual Boy",
+    vb: "Virtual Boy",
+    coleco: "ColecoVision",
+    colecovision: "ColecoVision",
   };
   const PLATFORM_ABBREVIATIONS = new Set([
     "mame", "fbneo", "nes", "snes", "gb", "gbc", "gba", "sms", "gg", "pce",
-    "tg16", "n64", "nds", "psp", "psx", "ps1", "ps2",
+    "tg16", "n64", "nds", "psp", "psx", "ps1", "ps2", "dos", "ngp", "ngpc",
+    "ws", "wsc", "vb",
   ]);
 
   // Platform ids/aliases mapped to local logo artwork under assets/logos/.
@@ -902,6 +940,9 @@
 
     let destroyed = false;
     let resizeListenerAttached = false;
+    let wheelResizeObserver = null;
+    let renderedWheelCapacity = 0;
+    let wheelCapacityRefreshPending = false;
 
     // ---- Scene crossfade state -------------------------------------------
     let activeSceneLayer = null;
@@ -1396,14 +1437,32 @@
       return indent;
     }
 
+    function refreshWheelCapacityForLayout() {
+      if (destroyed || !wheelEl || !renderedCtx) return;
+      const capacity = wheelLayoutCapacity();
+      if (capacity === renderedWheelCapacity) {
+        wheelCapacityRefreshPending = false;
+        return;
+      }
+      if (wheelMotion || (swipe && swipe.scrubActive)) {
+        wheelCapacityRefreshPending = true;
+        return;
+      }
+      wheelCapacityRefreshPending = false;
+      buildWheel(renderedCtx);
+      alignWheelIndent();
+    }
+
     function handleViewportResize() {
       if (destroyed) return;
       alignWheelIndent();
+      refreshWheelCapacityForLayout();
     }
 
     function handleFontsReady() {
       if (destroyed) return;
       alignWheelIndent();
+      refreshWheelCapacityForLayout();
     }
 
     function focusActiveValueButton(button) {
@@ -1657,6 +1716,8 @@
       buildWheelSide(wheelAfterEl, entries.next, ctx, 1);
       setData(wheelEl, "hasNeighbors", entries.prev.length || entries.next.length ? "true" : "false");
       setData(wheelEl, "capacity", capacity);
+      renderedWheelCapacity = capacity;
+      wheelCapacityRefreshPending = false;
     }
 
     // ---- Wheel geometry / scrub / transition helpers ---------------------
@@ -2088,6 +2149,7 @@
           } catch (error) { /* ignore */ }
         }
         resetWheelVisuals();
+        if (wheelCapacityRefreshPending) refreshWheelCapacityForLayout();
       }
       function partDone() {
         motion.pending -= 1;
@@ -4794,6 +4856,10 @@
         try { win.removeEventListener("resize", handleViewportResize, false); } catch (error) { /* ignore */ }
         resizeListenerAttached = false;
       }
+      if (wheelResizeObserver) {
+        try { wheelResizeObserver.disconnect(); } catch (error) { /* ignore */ }
+        wheelResizeObserver = null;
+      }
       for (const listener of stageListeners) {
         try {
           stage.removeEventListener(listener.type, listener.handler, listener.options);
@@ -4840,6 +4906,14 @@
         resizeListenerAttached = true;
       } catch (error) {
         resizeListenerAttached = false;
+      }
+    }
+    if (win && typeof win.ResizeObserver === "function" && stage) {
+      try {
+        wheelResizeObserver = new win.ResizeObserver(() => refreshWheelCapacityForLayout());
+        wheelResizeObserver.observe(stage);
+      } catch (error) {
+        wheelResizeObserver = null;
       }
     }
     try {

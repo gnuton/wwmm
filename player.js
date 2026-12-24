@@ -14,6 +14,18 @@
     return !!(game && (game.core === "arcade" || game.core === "fbneo" || game.platform === "mame"));
   }
 
+  function isDosGame(game) {
+    return !!(game && game.core === "dosbox_pure");
+  }
+
+  function hasCrossOriginIsolation() {
+    try {
+      return window.crossOriginIsolated === true && typeof SharedArrayBuffer === "function";
+    } catch (_) {
+      return false;
+    }
+  }
+
   function getStorage() {
     try { return window.localStorage; } catch (_) { return null; }
   }
@@ -643,6 +655,32 @@
       return;
     }
     const { game, romSource } = pendingLaunch;
+    if (isDosGame(game) && !hasCrossOriginIsolation()) {
+      // DOSBox Pure needs wasm threads + SharedArrayBuffer. The service worker
+      // adds COOP/COEP to same-origin responses, so reload once to make the
+      // next navigation cross-origin isolated on static hosts.
+      const reloadKey = "wwwmame.coiReloadAttempted";
+      let alreadyReloaded = false;
+      try { alreadyReloaded = window.sessionStorage.getItem(reloadKey) === "1"; } catch (_) {}
+      const canUseServiceWorker = typeof navigator !== "undefined"
+        && navigator.serviceWorker
+        && typeof navigator.serviceWorker.register === "function";
+      if (!alreadyReloaded && canUseServiceWorker && window.isSecureContext !== false) {
+        try { window.sessionStorage.setItem(reloadKey, "1"); } catch (_) {}
+        showLoading("Preparing DOS emulation", "Reloading once to enable cross-origin isolation for DOSBox…");
+        window.setTimeout(async () => {
+          try {
+            await navigator.serviceWorker.register("./sw.js");
+            await navigator.serviceWorker.ready;
+          } catch (_) { /* reload will show the isolation error if registration failed */ }
+          window.location.reload();
+        }, 50);
+        return;
+      }
+      hideControlsUi();
+      showError("DOS emulation requires cross-origin isolation (SharedArrayBuffer). Reload the page, or serve it with COOP/COEP headers in a secure context.");
+      return;
+    }
     started = true; // real launch starts now (loader will be appended)
 
     let gameUrl = "";
@@ -694,6 +732,10 @@
 
     window.EJS_player = "#game";
     window.EJS_core = game.core;
+    if (isDosGame(game)) window.EJS_threads = true;
+    else {
+      try { delete window.EJS_threads; } catch (_) { window.EJS_threads = false; }
+    }
     window.EJS_gameUrl = gameUrl;
     window.EJS_gameName = game.gameKey || game.id || game.title || "game";
     window.EJS_pathtodata = ejsCdn;

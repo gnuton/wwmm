@@ -919,7 +919,10 @@ test('static integration: markup, script order, no-scroll CSS, legacy path remov
   assert.match(appSource, /requestAnimationFrame\(renderPad\)/);
   assert.doesNotMatch(indexSource, /gc-dock-start-btn/);
   assert.doesNotMatch(indexSource, /gc-start-btn/);
-  assert.match(swSource, /arcade-launcher-v21/);
+  assert.match(swSource, /arcade-launcher-v23/);
+  assert.match(swSource, /previous: arcade-launcher-v22/);
+  assert.match(swSource, /Cross-Origin-Opener-Policy/);
+  assert.match(swSource, /Cross-Origin-Embedder-Policy/);
 });
 
 console.log('input-setup-ui tests passed');

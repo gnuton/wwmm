@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "startedAt": "2026-12-23T13:00:22.228Z",
-  "finishedAt": "2026-12-23T13:00:22.834Z",
+  "startedAt": "2026-12-24T02:59:20.114Z",
+  "finishedAt": "2026-12-24T02:59:21.106Z",
   "allowlistPath": "sources.allowlist.json",
   "outputPath": "catalog.json",
   "totals": {
-    "input": 15994,
-    "emitted": 15994,
+    "input": 37894,
+    "emitted": 37894,
     "skipped": 0,
     "errors": 0,
     "discovered": 0
@@ -44,6 +44,51 @@
     },
     "c64": {
       "count": 6901
+    },
+    "dos": {
+      "count": 12105
+    },
+    "gb": {
+      "count": 1776
+    },
+    "gbc": {
+      "count": 2464
+    },
+    "gba": {
+      "count": 2454
+    },
+    "sms": {
+      "count": 447
+    },
+    "gg": {
+      "count": 466
+    },
+    "pce": {
+      "count": 210
+    },
+    "ngp": {
+      "count": 114
+    },
+    "ws": {
+      "count": 359
+    },
+    "atari-2600": {
+      "count": 842
+    },
+    "atari-5200": {
+      "count": 119
+    },
+    "atari-7800": {
+      "count": 146
+    },
+    "atari-lynx": {
+      "count": 121
+    },
+    "virtual-boy": {
+      "count": 77
+    },
+    "coleco": {
+      "count": 200
     }
   },
   "outputs": {
@@ -54,7 +99,22 @@
       "nes": "catalogs/nes.json",
       "snes": "catalogs/snes.json",
       "sega-md": "catalogs/sega-md.json",
-      "c64": "catalogs/c64.json"
+      "c64": "catalogs/c64.json",
+      "dos": "catalogs/dos.json",
+      "gb": "catalogs/gb.json",
+      "gbc": "catalogs/gbc.json",
+      "gba": "catalogs/gba.json",
+      "sms": "catalogs/sms.json",
+      "gg": "catalogs/gg.json",
+      "pce": "catalogs/pce.json",
+      "ngp": "catalogs/ngp.json",
+      "ws": "catalogs/ws.json",
+      "atari-2600": "catalogs/atari-2600.json",
+      "atari-5200": "catalogs/atari-5200.json",
+      "atari-7800": "catalogs/atari-7800.json",
+      "atari-lynx": "catalogs/atari-lynx.json",
+      "virtual-boy": "catalogs/virtual-boy.json",
+      "coleco": "catalogs/coleco.json"
     }
   }
 }

@@ -223,4 +223,26 @@ assert.deepEqual(parseHfTreeFiles([{ type: "file", path: "bare.nes" }], "nes", [
 assert.deepEqual(parseHfTreeFiles([{ type: "file", path: "snes/other.nes" }], "nes", [".nes"]), []);
 assert.deepEqual(parseHfTreeFiles([], "nes", [".nes"]), []);
 
+// Empty dir targets the dataset root (e.g. luistiagos/gameboy stores .gb files at root).
+const rootHfItems = [
+  { type: "file", path: ".gitattributes" },
+  { type: "file", path: "Tetris (World).gb" },
+  { type: "file", path: "Pokemon Red (USA).gb" },
+  { type: "directory", path: "subdir" },
+  { type: "file", path: "subdir/Nested.gb" },
+  { type: "file", path: ".hidden.gb" },
+  { type: "file", path: "notes.txt" },
+  { type: "file", path: "/absolute.gb" },
+];
+assert.deepEqual(parseHfTreeFiles(rootHfItems, "", [".gb"]), [
+  "Pokemon Red (USA).gb",
+  "Tetris (World).gb",
+  "subdir/Nested.gb",
+]);
+assert.deepEqual(parseHfTreeFiles(rootHfItems, ".", [".gb"]), [
+  "Pokemon Red (USA).gb",
+  "Tetris (World).gb",
+  "subdir/Nested.gb",
+]);
+
 console.log("rom-sources tests passed");
