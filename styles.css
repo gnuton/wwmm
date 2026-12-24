@@ -1513,7 +1513,88 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 .hud-btn-accent:hover { background: oklch(0.84 0.16 var(--accent-h, 38) / .2); }
 
 .player-view { position: fixed; inset: 0; z-index: 50; background: #000; }
+#player-view {
+  --player-art-wing: 0px;
+  --player-art-wing-left: 0px;
+  --player-art-wing-right: 0px;
+}
+#player-view.has-player-art {
+  --player-art-wing: clamp(120px, 14vw, 300px);
+  --player-art-wing-left: calc(var(--player-art-wing) + env(safe-area-inset-left, 0px));
+  --player-art-wing-right: calc(var(--player-art-wing) + env(safe-area-inset-right, 0px));
+}
 .game-host, .game-host .ejs_parent { width: 100%; height: 100%; }
+.game-host { position: relative; }
+
+/* Platform-specific decorative side art, mounted inside #game so it survives
+   EmulatorJS init and fullscreen (EmulatorJS requests fullscreen on #game). */
+.player-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(80% 90% at 0% 50%, hsl(var(--player-art-h, 38) 58% 24% / .82), transparent 72%),
+    radial-gradient(80% 90% at 100% 50%, hsl(var(--player-art-h2, 8) 58% 22% / .78), transparent 72%),
+    linear-gradient(180deg, #0b0c13 0%, #05060a 100%);
+}
+html[data-side-art="on"] #player-view.has-player-art .player-art { display: block; }
+.player-art-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: block;
+  height: 100%;
+  width: var(--player-art-wing);
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.player-art-left { left: 0; width: var(--player-art-wing-left); }
+.player-art-right { right: 0; width: var(--player-art-wing-right); }
+.player-art-side img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+.player-art-side.is-broken { display: none; }
+
+/* Keep EmulatorJS's letterbox areas clear so the art layer shows through,
+   while insetting the canvas by the wing widths. Selector specificity beats
+   EmulatorJS's dynamically injected emulator.min.css. */
+html[data-side-art="on"] #player-view.has-player-art .ejs_game,
+html[data-side-art="on"] #player-view.has-player-art .ejs_canvas_parent {
+  background-color: transparent !important;
+}
+html[data-side-art="on"] #player-view.has-player-art .ejs_canvas {
+  position: absolute;
+  top: 0;
+  left: var(--player-art-wing-left);
+  width: calc(100% - var(--player-art-wing-left) - var(--player-art-wing-right));
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Responsive wing widths mirror PlayerArtCore's media queries. The SVGs keep
+   essential art inside central safe bands for these widths, and safe-area
+   insets keep artwork clear of notches. Portrait comes last so it wins at
+   exact 5/4 and narrower sizes. */
+@media (min-aspect-ratio: 5/4) and (max-height: 640px),
+       (min-aspect-ratio: 5/4) and (max-width: 899px) {
+  #player-view.has-player-art { --player-art-wing: clamp(56px, 13vw, 130px); }
+}
+@media (max-aspect-ratio: 5/4) {
+  #player-view.has-player-art { --player-art-wing: clamp(24px, 6.5vw, 44px); }
+}
 .player-hud {
   position: absolute; top: 0; left: 0; right: 0; z-index: 60;
   display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;

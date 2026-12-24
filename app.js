@@ -1548,6 +1548,7 @@
       reduceMotion,
       sceneMotion: true,
       scanlines: true,
+      sideArt: true,
     };
   }
 
@@ -1559,6 +1560,7 @@
       reduceMotion: typeof raw.reduceMotion === "boolean" ? raw.reduceMotion : base.reduceMotion,
       sceneMotion: typeof raw.sceneMotion === "boolean" ? raw.sceneMotion : base.sceneMotion,
       scanlines: typeof raw.scanlines === "boolean" ? raw.scanlines : base.scanlines,
+      sideArt: typeof raw.sideArt === "boolean" ? raw.sideArt : base.sideArt,
     };
   }
 
@@ -1588,6 +1590,7 @@
         reduceMotion: !!prefs.reduceMotion,
         sceneMotion: !!prefs.sceneMotion,
         scanlines: !!prefs.scanlines,
+        sideArt: !!prefs.sideArt,
       }));
       return true;
     } catch (_) {
@@ -1602,10 +1605,12 @@
       root.dataset.motion = prefs.reduceMotion ? "reduce" : "full";
       root.dataset.sceneMotion = prefs.sceneMotion ? "on" : "off";
       root.dataset.scanlines = prefs.scanlines ? "on" : "off";
+      root.dataset.sideArt = prefs.sideArt ? "on" : "off";
     } else if (typeof root.setAttribute === "function") {
       root.setAttribute("data-motion", prefs.reduceMotion ? "reduce" : "full");
       root.setAttribute("data-scene-motion", prefs.sceneMotion ? "on" : "off");
       root.setAttribute("data-scanlines", prefs.scanlines ? "on" : "off");
+      root.setAttribute("data-side-art", prefs.sideArt ? "on" : "off");
     }
   }
 
@@ -1624,6 +1629,7 @@
     const motionCheckbox = $("#setting-motion");
     const sceneMotionCheckbox = $("#setting-scene-motion");
     const scanlinesCheckbox = $("#setting-scanlines");
+    const sideArtCheckbox = $("#setting-side-art");
 
     const loadedAppearance = readStoredAppearance();
     const appearance = loadedAppearance.prefs;
@@ -1634,6 +1640,7 @@
       if (motionCheckbox) motionCheckbox.checked = !!appearance.reduceMotion;
       if (sceneMotionCheckbox) sceneMotionCheckbox.checked = !!appearance.sceneMotion;
       if (scanlinesCheckbox) scanlinesCheckbox.checked = !!appearance.scanlines;
+      if (sideArtCheckbox) sideArtCheckbox.checked = !!appearance.sideArt;
     }
 
     function updateAppearance() {
@@ -1664,6 +1671,12 @@
     if (scanlinesCheckbox) {
       scanlinesCheckbox.addEventListener("change", () => {
         appearance.scanlines = !!scanlinesCheckbox.checked;
+        updateAppearance();
+      });
+    }
+    if (sideArtCheckbox) {
+      sideArtCheckbox.addEventListener("change", () => {
+        appearance.sideArt = !!sideArtCheckbox.checked;
         updateAppearance();
       });
     }

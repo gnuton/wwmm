@@ -1047,6 +1047,288 @@ async function scenarioWheelPlatformAndTitleMorph() {
   }
 }
 
+async function preparePlayerArtMock(page) {
+  await page.eval(`(() => {
+    const launcher = document.querySelector("#launcher");
+    if (launcher) launcher.hidden = true;
+    const view = document.querySelector("#player-view");
+    view.hidden = false;
+    if (!document.querySelector("#qa-ejs-mock-style")) {
+      const style = document.createElement("style");
+      style.id = "qa-ejs-mock-style";
+      style.textContent = ".ejs_game, .ejs_canvas_parent { position: relative; width: 100%; height: 100%; background-color: #000; } .ejs_canvas { display: block; width: 100%; height: 100%; background-color: #111; } .ejs_context_menu { position: absolute; width: 160px; height: 120px; z-index: 5; }";
+      document.head.appendChild(style);
+    }
+    const host = document.querySelector("#game");
+    host.innerHTML = '<div class="ejs_game ejs_canvas_parent"><canvas class="ejs_canvas" width="640" height="480"></canvas></div>';
+    window.PlayerArt.unmount();
+    return true;
+  })()`);
+}
+
+function playerArtStateExpression() {
+  return `(() => {
+    const view = document.querySelector("#player-view");
+    const host = document.querySelector("#game");
+    const layer = document.querySelector("#player-art");
+    const canvas = document.querySelector("#game .ejs_canvas");
+    const parent = document.querySelector("#game .ejs_canvas_parent");
+    const sides = Array.from(document.querySelectorAll("#player-art .player-art-side")).map((side) => {
+      const img = side.querySelector("img");
+      const rect = side.getBoundingClientRect();
+      return {
+        cls: side.className,
+        display: getComputedStyle(side).display,
+        rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height },
+        naturalWidth: img ? img.naturalWidth : 0,
+        complete: img ? img.complete : false,
+        currentSrc: img ? img.currentSrc : "",
+      };
+    });
+    const layerRect = layer ? layer.getBoundingClientRect() : null;
+    const canvasRect = canvas ? canvas.getBoundingClientRect() : null;
+    const layerStyle = layer ? getComputedStyle(layer) : null;
+    return {
+      layerParentId: layer && layer.parentElement ? layer.parentElement.id : "",
+      isFirstChild: !!(layer && host.firstElementChild === layer),
+      layerDisplay: layerStyle ? layerStyle.display : "",
+      layerPointerEvents: layerStyle ? layerStyle.pointerEvents : "",
+      layerAriaHidden: layer ? layer.getAttribute("aria-hidden") : null,
+      layerZIndex: layerStyle ? layerStyle.zIndex : "",
+      layerRect: layerRect ? { left: layerRect.left, top: layerRect.top, width: layerRect.width, height: layerRect.height } : null,
+      viewHasClass: view.classList.contains("has-player-art"),
+      viewSideArt: document.documentElement.dataset.sideArt,
+      hostPlatform: host.getAttribute("data-player-art-platform"),
+      layerCount: document.querySelectorAll(".player-art").length,
+      parentBackground: parent ? getComputedStyle(parent).backgroundColor : "",
+      canvasRect: canvasRect ? { left: canvasRect.left, top: canvasRect.top, width: canvasRect.width, height: canvasRect.height } : null,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      sides,
+    };
+  })()`;
+}
+
+async function scenarioPlayerArt() {
+  const viewports = [
+    { label: "desktop", options: { width: 1280, height: 800 }, variant: "desktop" },
+    { label: "compact landscape", options: { width: 1024, height: 600 }, variant: "landscape" },
+    { label: "portrait", options: { width: 390, height: 844, dpr: 2, mobile: true, ua: PHONE_UA }, variant: "portrait" },
+    { label: "5:4 portrait", options: { width: 1280, height: 1024 }, variant: "portrait" },
+  ];
+
+  for (const config of viewports) {
+    const page = await openPage(config.options);
+    try {
+      await preparePlayerArtMock(page);
+      const mounted = await page.eval(`(() => {
+        const host = document.querySelector("#game");
+        const art = window.PlayerArt.mount(host, { platform: "nes" });
+        return {
+          id: art && art.id,
+          current: window.PlayerArt.getCurrent(),
+          firstChildId: host.firstElementChild ? host.firstElementChild.id : "",
+        };
+      })()`);
+      assert(mounted.id === "nes" && mounted.current === "nes", `${config.label}: PlayerArt.mount/getCurrent failed: ${JSON.stringify(mounted)}`);
+      assert(mounted.firstChildId === "player-art", `${config.label}: art layer is not the first child of #game: ${JSON.stringify(mounted)}`);
+      await waitFor(page, `(() => {
+        const imgs = Array.from(document.querySelectorAll("#player-art .player-art-side img"));
+        return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      })()`, 10000);
+
+      const state = await page.eval(playerArtStateExpression());
+      assert(state.layerParentId === "game" && state.isFirstChild, `${config.label}: art layer must live inside #game as first child: ${JSON.stringify(state)}`);
+      assert(state.layerDisplay === "block", `${config.label}: art layer not visible: ${state.layerDisplay}`);
+      assert(state.layerPointerEvents === "none", `${config.label}: art layer must be pointer-events none`);
+      assert(state.layerAriaHidden === "true", `${config.label}: art layer must be aria-hidden`);
+      assert(state.layerZIndex === "0", `${config.label}: art layer z-index wrong: ${state.layerZIndex}`);
+      assert(state.viewHasClass === true, `${config.label}: #player-view missing has-player-art`);
+      assert(state.viewSideArt === "on", `${config.label}: side art should default on: ${state.viewSideArt}`);
+      assert(state.hostPlatform === "nes", `${config.label}: data-player-art-platform wrong: ${state.hostPlatform}`);
+      assert(state.layerCount === 1, `${config.label}: expected exactly one art layer, got ${state.layerCount}`);
+      assert(state.sides.length === 2, `${config.label}: expected two side pictures`);
+      assert(state.sides[0].cls.includes("player-art-left") && state.sides[1].cls.includes("player-art-right"),
+        `${config.label}: side picture classes wrong: ${JSON.stringify(state.sides.map((s) => s.cls))}`);
+      const expectedSuffix = `/assets/player-art/nes/${config.variant}.svg`;
+      for (const side of state.sides) {
+        assert(side.complete && side.naturalWidth > 0, `${config.label}: wing image did not load: ${JSON.stringify(side)}`);
+        assert(side.currentSrc.endsWith(expectedSuffix), `${config.label}: expected ${expectedSuffix}, got ${side.currentSrc}`);
+        assert(side.display !== "none", `${config.label}: wing is hidden`);
+      }
+      assert(state.layerRect && Math.abs(state.layerRect.width - state.innerWidth) <= 1 && Math.abs(state.layerRect.height - state.innerHeight) <= 1,
+        `${config.label}: art layer does not cover host: ${JSON.stringify(state.layerRect)}`);
+      const left = state.sides[0].rect;
+      const right = state.sides[1].rect;
+      const wing = left.width;
+      assert(wing > 0 && Math.abs(wing - right.width) <= 1, `${config.label}: wing widths invalid: ${JSON.stringify({ left, right })}`);
+      assert(Math.abs(left.left) <= 1 && Math.abs(right.right - state.innerWidth) <= 1,
+        `${config.label}: wings not pinned to viewport sides: ${JSON.stringify({ left, right })}`);
+      const canvas = state.canvasRect;
+      assert(canvas, `${config.label}: mock canvas missing`);
+      assert(Math.abs(canvas.left - wing) <= 1.5, `${config.label}: canvas left ${canvas.left} != wing ${wing}`);
+      assert(Math.abs(canvas.width - (state.innerWidth - 2 * wing)) <= 1.5,
+        `${config.label}: canvas width ${canvas.width} != inset width ${state.innerWidth - 2 * wing}`);
+      assert(canvas.width < state.innerWidth, `${config.label}: canvas was not inset: ${JSON.stringify(canvas)}`);
+      assert(Math.abs(canvas.height - state.innerHeight) <= 1.5, `${config.label}: canvas height changed: ${JSON.stringify(canvas)}`);
+      assert(state.parentBackground === "rgba(0, 0, 0, 0)", `${config.label}: EJS container should be transparent while art is on: ${state.parentBackground}`);
+      assertNoExceptions(page, `${config.label} player art`);
+    } finally {
+      await page.close();
+    }
+  }
+
+  // Platform swap, live appearance toggle, and EJS innerHTML reset recovery.
+  const page = await openPage({ width: 1280, height: 800 });
+  try {
+    await preparePlayerArtMock(page);
+    await page.eval(`window.PlayerArt.mount(document.querySelector("#game"), { platform: "nes" })`);
+    await waitFor(page, `(() => {
+      const imgs = Array.from(document.querySelectorAll("#player-art .player-art-side img"));
+      return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0 && img.currentSrc.includes("/assets/player-art/nes/"));
+    })()`, 10000);
+
+    const swapped = await page.eval(`(() => {
+      const host = document.querySelector("#game");
+      window.PlayerArt.unmount();
+      const art = window.PlayerArt.mount(host, { platform: "snes" });
+      return {
+        id: art && art.id,
+        current: window.PlayerArt.getCurrent(),
+        hostPlatform: host.getAttribute("data-player-art-platform"),
+        layerCount: document.querySelectorAll(".player-art").length,
+        firstChildId: host.firstElementChild ? host.firstElementChild.id : "",
+      };
+    })()`);
+    assert(swapped.id === "snes" && swapped.current === "snes", "platform swap did not update current art: " + JSON.stringify(swapped));
+    assert(swapped.hostPlatform === "snes" && swapped.layerCount === 1 && swapped.firstChildId === "player-art",
+      "platform swap left stale layer/attribute: " + JSON.stringify(swapped));
+    await waitFor(page, `(() => {
+      const imgs = Array.from(document.querySelectorAll("#player-art .player-art-side img"));
+      return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0 && img.currentSrc.includes("/assets/player-art/snes/"));
+    })()`, 10000);
+    const snesSrcs = await page.eval(`Array.from(document.querySelectorAll("#player-art .player-art-side img")).map((img) => img.currentSrc)`);
+    for (const src of snesSrcs) {
+      assert(src.endsWith("/assets/player-art/snes/desktop.svg"), "snes art variant wrong: " + src);
+    }
+
+    // Toggle Side art off through the Appearance checkbox listener.
+    await page.eval(`(() => {
+      const checkbox = document.querySelector("#setting-side-art");
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await waitFor(page, `document.documentElement.dataset.sideArt === "off"`);
+    const offState = await page.eval(playerArtStateExpression());
+    assert(offState.layerDisplay === "none", "side art layer should be hidden when setting is off: " + offState.layerDisplay);
+    assert(offState.canvasRect && Math.abs(offState.canvasRect.left) <= 1 && Math.abs(offState.canvasRect.width - offState.innerWidth) <= 1,
+      "canvas should restore full width/left 0 when art is off: " + JSON.stringify(offState.canvasRect));
+    assert(offState.parentBackground === "rgb(0, 0, 0)", "EJS container should keep black background when art is off: " + offState.parentBackground);
+    const storedOff = await page.eval(`(() => {
+      try { return JSON.parse(localStorage.getItem("wwwmame.appearance.v1")); } catch (_) { return null; }
+    })()`);
+    assert(storedOff && storedOff.sideArt === false, "sideArt=false was not persisted: " + JSON.stringify(storedOff));
+
+    // Toggle back on and verify CSS updates immediately over the running mock game.
+    await page.eval(`(() => {
+      const checkbox = document.querySelector("#setting-side-art");
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await waitFor(page, `(() => {
+      const layer = document.querySelector("#player-art");
+      const canvas = document.querySelector("#game .ejs_canvas").getBoundingClientRect();
+      return document.documentElement.dataset.sideArt === "on"
+        && !!layer && getComputedStyle(layer).display !== "none"
+        && canvas.left > 0 && canvas.width < window.innerWidth;
+    })()`);
+
+    // EmulatorJS positions its context menu relative to the canvas, but appends
+    // it to #game; our bubble handler must re-anchor it to the pointer.
+    const contextMenu = await page.eval(`(() => {
+      const host = document.querySelector("#game");
+      const parent = host.querySelector(".ejs_canvas_parent");
+      const canvas = host.querySelector(".ejs_canvas");
+      const menu = document.createElement("div");
+      menu.className = "ejs_context_menu";
+      menu.style.display = "block";
+      menu.style.left = "0px";
+      menu.style.top = "0px";
+      host.appendChild(menu);
+      parent.addEventListener("contextmenu", (event) => {
+        menu.style.display = "block";
+        menu.style.left = (event.clientX - canvas.getBoundingClientRect().left) + "px";
+        menu.style.top = event.clientY + "px";
+      });
+      const canvasRect = canvas.getBoundingClientRect();
+      const fire = (x, y) => {
+        canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        return menu.getBoundingClientRect().toJSON();
+      };
+      const midX = Math.round(canvasRect.left + canvasRect.width / 2);
+      const midY = Math.round(canvasRect.top + canvasRect.height / 2);
+      const middle = fire(midX, midY);
+      const cornerX = window.innerWidth - 10;
+      const cornerY = window.innerHeight - 10;
+      const corner = fire(cornerX, cornerY);
+      return { midX, midY, cornerX, cornerY, middle, corner };
+    })()`);
+    assert(Math.abs(contextMenu.middle.left - contextMenu.midX) <= 1 && Math.abs(contextMenu.middle.top - contextMenu.midY) <= 1,
+      "context menu was not re-anchored to the pointer over the inset canvas: " + JSON.stringify(contextMenu));
+    assert(Math.abs(contextMenu.corner.left - (contextMenu.cornerX - 160)) <= 1 && Math.abs(contextMenu.corner.top - (contextMenu.cornerY - 120)) <= 1,
+      "context menu did not flip within viewport bounds: " + JSON.stringify(contextMenu));
+
+    // Simulate EmulatorJS clearing #game.innerHTML during loader init.
+    await page.eval(`(() => {
+      const host = document.querySelector("#game");
+      host.innerHTML = '<div class="ejs_game ejs_canvas_parent"><canvas class="ejs_canvas" width="640" height="480"></canvas></div>';
+    })()`);
+    await waitFor(page, `(() => {
+      const host = document.querySelector("#game");
+      const layer = document.querySelector("#player-art");
+      const imgs = Array.from(document.querySelectorAll("#player-art .player-art-side img"));
+      return !!(layer && layer.parentElement === host && host.firstElementChild === layer)
+        && window.PlayerArt.getCurrent() === "snes"
+        && document.querySelector("#player-view").classList.contains("has-player-art")
+        && imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    })()`, 10000);
+    const remounted = await page.eval(playerArtStateExpression());
+    assert(remounted.layerParentId === "game" && remounted.isFirstChild, "observer did not reinsert art layer as first child");
+    assert(remounted.layerDisplay === "block" && remounted.layerPointerEvents === "none" && remounted.layerAriaHidden === "true",
+      "re-mounted art layer lost visibility/decorative attributes: " + JSON.stringify(remounted));
+    assert(remounted.hostPlatform === "snes", "platform attr lost after observer reinsert");
+    assert(remounted.canvasRect && remounted.canvasRect.left > 0 && remounted.canvasRect.width < remounted.innerWidth,
+      "canvas inset was not restored after observer reinsert: " + JSON.stringify(remounted.canvasRect));
+    assert(remounted.sides.every((side) => side.currentSrc.endsWith("/assets/player-art/snes/desktop.svg")),
+      "reinserted art loaded wrong assets: " + JSON.stringify(remounted.sides.map((side) => side.currentSrc)));
+
+    // A broken wing should fall back cleanly to the full-width canvas.
+    const broken = await page.eval(`(() => {
+      const img = document.querySelector("#player-art .player-art-side img");
+      img.dispatchEvent(new Event("error"));
+      const host = document.querySelector("#game");
+      const canvas = host.querySelector(".ejs_canvas").getBoundingClientRect();
+      return {
+        layer: !!document.querySelector("#player-art"),
+        current: window.PlayerArt.getCurrent(),
+        hasClass: document.querySelector("#player-view").classList.contains("has-player-art"),
+        canvasLeft: canvas.left,
+        canvasWidth: canvas.width,
+        innerWidth: window.innerWidth,
+      };
+    })()`);
+    assert(!broken.layer && broken.current === null && !broken.hasClass,
+      "broken wing did not unmount art layer: " + JSON.stringify(broken));
+    assert(Math.abs(broken.canvasLeft) <= 1 && Math.abs(broken.canvasWidth - broken.innerWidth) <= 1,
+      "broken wing did not restore the full-width canvas: " + JSON.stringify(broken));
+
+    assertNoExceptions(page, "player art mock integration");
+    console.log("ok - player side art renders desktop/landscape/portrait, swaps platforms, toggles, positions menus and survives host reset");
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const requireChrome = process.argv.includes("--require-chrome") || process.env.WWMM_QA_REQUIRE_CHROME === "1";
   if (!findChrome()) {
@@ -1069,6 +1351,7 @@ async function main() {
       scenarioSteamDeck,
       scenarioManifestLazyLoading,
       scenarioWheelPlatformAndTitleMorph,
+      scenarioPlayerArt,
     ];
     for (const scenario of scenarios) await scenario();
     console.log("browser QA tests passed");
