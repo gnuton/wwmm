@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 1080" width="200" height="1080" role="img" aria-label="Atari Lynx side art (desktop)">
+<title>Atari Lynx - desktop side art</title>
+<defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(55, 42%, 16%)"/>
+      <stop offset="0.35" stop-color="hsl(55, 34%, 10%)"/>
+      <stop offset="0.72" stop-color="hsl(350, 30%, 7%)"/>
+      <stop offset="1" stop-color="hsl(350, 28%, 4%)"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="hsl(55, 86%, 62%)" stop-opacity="0.44"/>
+      <stop offset="0.55" stop-color="hsl(350, 86%, 60%)" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="hsl(350, 86%, 60%)" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(55, 86%, 62%)"/>
+      <stop offset="1" stop-color="hsl(350, 86%, 60%)"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="hsl(55, 30%, 18%)"/><stop offset="1" stop-color="hsl(350, 28%, 8%)"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(55, 86%, 62%)" stop-opacity="0.15"/>
+      <stop offset="0.22" stop-color="hsl(55, 86%, 62%)" stop-opacity="0.9"/>
+      <stop offset="0.5" stop-color="hsl(350, 86%, 60%)" stop-opacity="0.35"/>
+      <stop offset="0.78" stop-color="hsl(55, 86%, 62%)" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="hsl(350, 86%, 60%)" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="edgeGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="hsl(55, 86%, 62%)" stop-opacity="0"/>
+      <stop offset="1" stop-color="hsl(55, 86%, 62%)" stop-opacity="0.34"/>
+    </linearGradient>
+    <pattern id="pat" width="30" height="30" patternUnits="userSpaceOnUse"><g transform="scale(0.75)"><path d="M-4 44 L44 -4 M6 44 L44 6" stroke="hsl(55, 86%, 62%)" stroke-width="2" opacity=".38"/><path d="M-4 24 L24 -4" stroke="hsl(350, 86%, 60%)" stroke-width="2" opacity=".28"/></g></pattern>
+  </defs>
+<g>
+    <rect width="200" height="1080" fill="url(#bg)"/>
+    <ellipse cx="100" cy="548" rx="150" ry="280" fill="url(#glow)"/>
+    <ellipse cx="100" cy="140" rx="120" ry="150" fill="url(#glow)" opacity="0.5"/>
+    <path d="M200 0 L116 0 L56 1080 L200 1080 Z" fill="url(#accent)" opacity="0.045"/>
+    <path d="M0 280.8 L200 194.4 L200 270 L0 356.4 Z" fill="url(#accent)" opacity="0.055"/>
+    <rect width="200" height="1080" fill="url(#pat)" opacity="0.88"/>
+    <line x1="0" y1="334.8" x2="200" y2="291.6" stroke="hsl(55, 86%, 62%)" stroke-width="1" opacity="0.18"/>
+  </g>
+<g>
+    <rect x="10" y="12" width="180" height="1056" rx="22" fill="none" stroke="hsl(55, 86%, 62%)" stroke-opacity="0.18" stroke-width="1.5"/>
+    <rect x="178" y="0" width="22" height="1080" fill="url(#edgeGlow)"/>
+    <rect x="196" y="0" width="4" height="1080" fill="url(#edge)"/>
+    <line x1="1.5" y1="16" x2="1.5" y2="1064" stroke="hsl(350, 86%, 60%)" stroke-opacity="0.22" stroke-width="1.5"/>
+    <path d="M20 36 V20 H36" fill="none" stroke="hsl(350, 86%, 60%)" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 1044 V1060 H36" fill="none" stroke="hsl(350, 86%, 60%)" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+<g opacity="0.92">
+    <line x1="38" y1="148" x2="84" y2="148" stroke="hsl(55, 86%, 62%)" stroke-width="1.5" stroke-linecap="round" opacity="0.55"/>
+    <line x1="116" y1="148" x2="162" y2="148" stroke="hsl(55, 86%, 62%)" stroke-width="1.5" stroke-linecap="round" opacity="0.55"/>
+    <rect x="94" y="142" width="12" height="12" rx="2" transform="rotate(45 100 148)" fill="url(#accent)"/>
+    <circle cx="32" cy="148" r="2" fill="hsl(350, 86%, 60%)" opacity="0.75"/>
+    <circle cx="168" cy="148" r="2" fill="hsl(350, 86%, 60%)" opacity="0.75"/>
+  </g>
+<g>
+    <line x1="100" y1="350" x2="100" y2="444" stroke="hsl(55, 86%, 62%)" stroke-width="1.4" stroke-dasharray="2 7" opacity="0.38"/>
+    <circle cx="100" cy="397" r="3" fill="hsl(55, 86%, 62%)" opacity="0.65"/>
+    <line x1="100" y1="652" x2="100" y2="740" stroke="hsl(55, 86%, 62%)" stroke-width="1.4" stroke-dasharray="2 7" opacity="0.38"/>
+    <circle cx="100" cy="696" r="3" fill="hsl(55, 86%, 62%)" opacity="0.65"/>
+  </g>
+<g>
+    <rect x="33" y="167" width="134" height="118" rx="19" fill="hsl(55, 86%, 62%)" opacity="0.08"/>
+    <rect x="36" y="170" width="128" height="112" rx="16" fill="url(#plate)" stroke="hsl(55, 86%, 62%)" stroke-opacity="0.58" stroke-width="2"/>
+    <rect x="37.5" y="171.5" width="125" height="109" rx="14.5" fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="1"/>
+    <rect x="84" y="168" width="32" height="3" rx="1.5" fill="url(#accent)"/>
+  <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzODQwIDQzMC43MSIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgbWVldCIgdmVyc2lvbj0iMS4xIiB4bWw6c3BhY2U9InByZXNlcnZlIj48c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsOiNGRkNDMDA7fQoJLnN0MXtmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNGRkNDMDA7fQoJLnN0MntmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNGRjAwMDA7fQo8L3N0eWxlPjxyZWN0IGNsYXNzPSJzdDAiIHg9IjEuMDkiIHk9Ii4wNCIgd2lkdGg9IjI0NS4yMiIgaGVpZ2h0PSIzMDMuNzIiLz48cmVjdCBjbGFzcz0ic3QwIiB5PSIzMzguNDgiIHdpZHRoPSI2MjAuNjYiIGhlaWdodD0iOTIuMjMiLz48cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTUwLjY0LDAuMDRoMzQ0bDIxOS42MSwxNjUuNDhsLTE2OC43MiwxMDguNEw1NTAuNjQsMC4wNHoiLz48cGF0aCBjbGFzcz0ic3QxIiBkPSJNMTc1Mi4xNCwwLjA0bDY3MC4zMSw0MzAuNjdoMTM4LjY3VjAuMDRoLTEyMi42MXYzMDAuNDZMMTk4Ni4xNSwwLjA0SDE3NTIuMTR6Ii8+PHBhdGggY2xhc3M9InN0MSIgZD0ibTE3NDkuMSA0Ni4xMiAyNjUuNzYgMTcwLjc1djIxMy44NWgtMjY2LjlsMS4xNC0zODQuNnoiLz48cGF0aCBjbGFzcz0ic3QxIiBkPSJNMTQ0Ni43NiwwLjA0TDk3Mi4xNCwzMDQuOTl2MTI1LjczaDI0Ny40NVYyOTRsNDI0LjQtMjkzLjk1SDE0NDYuNzZ6Ii8+PHBhdGggY2xhc3M9InN0MSIgZD0ibTE3NjAuNCA1LjM3IDI2NS43NiAxNzAuNzUiLz48cGF0aCBjbGFzcz0ic3QxIiBkPSJtMzQzMiA0MzAuNzEtNTE4LjAzLTIyNi4zNSAxMTUuMzQtNDIuMjMgMTkwLjggODMuMzMgODguODQtMzIuNTIgNDk4LjM4IDIxNy43NmgtMzc1LjMzeiIvPjxwYXRoIGNsYXNzPSJzdDIiIGQ9Im0zMjA0IDM2Ni41OS0xNTMuODQtNjcuMjItMzYwLjk1IDEzMS4zNGgzMzkuNmwxNzUuMTktNjQuMTJ6Ii8+PHBhdGggY2xhc3M9InN0MiIgZD0ibTMwOTcuMiAwIDUxOC4wMyAyMjYuMzUtMTE1LjM0IDQyLjIzLTE5MC44LTgzLjMzLTg4Ljg0IDMyLjUyLTQ5OC4zOS0yMTcuNzdoMzcxLjczIDMuNjF6Ii8+PHBhdGggY2xhc3M9InN0MSIgZD0iTTMzMjUuMjEsNjQuMTJsMTUzLjg0LDY3LjIyTDM4NDAsMGwtMzM5LjYsMEwzMzI1LjIxLDY0LjEyeiIvPjwvc3ZnPg==" x="46" y="184" width="108" height="84" preserveAspectRatio="xMidYMid meet"/></g>
+<g>
+    <text x="100" y="327.6" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2.24" fill="#f4efe3" fill-opacity="0.95">ATARI LYNX</text>
+    <line x1="40" y1="343" x2="66" y2="343" stroke="hsl(55, 86%, 62%)" stroke-width="1.2" stroke-linecap="round" opacity="0.35"/>
+    <line x1="134" y1="343" x2="160" y2="343" stroke="hsl(55, 86%, 62%)" stroke-width="1.2" stroke-linecap="round" opacity="0.35"/>
+    <rect x="68" y="341" width="64" height="3" rx="1.5" fill="url(#accent)"/>
+  </g>
+<g>
+    <circle cx="100" cy="548" r="88" fill="none" stroke="hsl(55, 86%, 62%)" stroke-width="1.6" stroke-dasharray="2 9" opacity="0.5"/>
+    <circle cx="100" cy="548" r="94" fill="none" stroke="hsl(350, 86%, 60%)" stroke-width="2.4" stroke-dasharray="28 150" stroke-linecap="round" opacity="0.6" transform="rotate(-40 100 548)"/>
+    <line x1="192" y1="548" x2="199" y2="548" stroke="hsl(55, 86%, 62%)" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/><line x1="100" y1="640" x2="100" y2="647" stroke="hsl(55, 86%, 62%)" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/><line x1="8" y1="548" x2="1" y2="548" stroke="hsl(55, 86%, 62%)" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/><line x1="100" y1="456" x2="100" y2="449" stroke="hsl(55, 86%, 62%)" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    <g transform="translate(34 482) scale(0.66)" stroke-linecap="round" stroke-linejoin="round">
+      
+    <rect x="10" y="60" width="180" height="88" rx="34" fill="#22252d" stroke="hsl(55, 86%, 62%)" stroke-width="3"/>
+    <path d="M28 76 C40 68 70 68 82 68" fill="none" stroke="#f4efe3" stroke-opacity="0.18" stroke-width="3"/>
+    <rect x="62" y="70" width="76" height="62" rx="5" fill="#0d1117" stroke="hsl(55, 86%, 62%)" stroke-width="2"/>
+    <rect x="68" y="76" width="64" height="50" rx="3" fill="hsl(55, 55%, 48%)"/>
+    <rect x="74" y="82" width="18" height="8" fill="#1f2937" opacity="0.8"/>
+    <rect x="96" y="94" width="24" height="8" fill="#1f2937" opacity="0.7"/>
+    <rect x="74" y="108" width="34" height="6" fill="#1f2937" opacity="0.6"/>
+    <path d="M70 78 H90 L78 124 H66 Z" fill="#fff" opacity="0.14"/>
+    <rect x="28" y="86" width="14" height="38" rx="3" fill="#d1d5db"/>
+    <rect x="16" y="98" width="38" height="14" rx="3" fill="#d1d5db"/>
+    <circle cx="168" cy="90" r="9" fill="hsl(350, 86%, 60%)" stroke="#f4efe3" stroke-opacity="0.35" stroke-width="1.5"/>
+    <circle cx="168" cy="114" r="9" fill="hsl(350, 86%, 60%)" stroke="#f4efe3" stroke-opacity="0.35" stroke-width="1.5"/>
+    <rect x="142" y="132" width="14" height="5" rx="2.5" fill="#94a3b8" transform="rotate(-20 149 134)"/>
+    <rect x="158" y="126" width="14" height="5" rx="2.5" fill="#94a3b8" transform="rotate(-20 165 128)"/>
+    <g stroke="hsl(55, 86%, 62%)" stroke-width="2" opacity="0.6">
+      <line x1="28" y1="134" x2="42" y2="122"/>
+      <line x1="36" y1="138" x2="50" y2="126"/>
+    </g>
+    <path d="M30 38 L54 32" stroke="hsl(55, 86%, 62%)" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+    <path d="M146 34 L170 40" stroke="hsl(350, 86%, 60%)" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+    <rect x="160" y="160" width="8" height="8" fill="hsl(55, 86%, 62%)" opacity="0.55"/>
+    </g>
+  </g>
+<g>
+    <rect x="34" y="748" width="132" height="10" rx="5" fill="#0b0f16" fill-opacity="0.55" stroke="hsl(55, 86%, 62%)" stroke-opacity="0.35" stroke-width="1"/>
+  <rect x="36" y="750" width="30.88" height="6" rx="3" fill="#facc15"/><rect x="68.38" y="750" width="30.88" height="6" rx="3" fill="#ef4444"/><rect x="100.75" y="750" width="30.88" height="6" rx="3" fill="#f4efe3"/><rect x="133.13" y="750" width="30.88" height="6" rx="3" fill="#fb923c"/></g>
+<g><rect x="41.64" y="866.2" width="1.93" height="19.8" rx="0.64" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="46.08" y="872.2" width="3.5" height="13.8" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="52.1" y="868" width="1.88" height="18" rx="0.63" fill="#f4efe3" opacity="0.44"/><rect x="57.27" y="862" width="1.98" height="24" rx="0.66" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="61.83" y="874.6" width="3.29" height="11.4" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="67" y="866.5" width="3.39" height="19.5" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="72.61" y="866.8" width="2.61" height="19.2" rx="0.87" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="77.46" y="872.8" width="3.34" height="13.2" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="83.12" y="865.6" width="2.45" height="20.4" rx="0.82" fill="#f4efe3" opacity="0.44"/><rect x="88.21" y="863.2" width="2.71" height="22.8" rx="0.9" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="93.14" y="871.6" width="3.29" height="14.4" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="98.36" y="870.4" width="3.29" height="15.6" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="104.25" y="873.4" width="1.93" height="12.6" rx="0.64" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="109.47" y="864.4" width="1.93" height="21.6" rx="0.64" fill="#f4efe3" opacity="0.44"/><rect x="113.96" y="865" width="3.39" height="21" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="119.93" y="864.7" width="1.88" height="21.3" rx="0.63" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="124.99" y="868.3" width="2.19" height="17.7" rx="0.73" fill="#f4efe3" opacity="0.44"/><rect x="129.74" y="871" width="3.13" height="15" rx="1" fill="#f4efe3" opacity="0.44"/><rect x="134.88" y="873.4" width="3.29" height="12.6" rx="1" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="140.77" y="871.9" width="1.93" height="14.1" rx="0.64" fill="#f4efe3" opacity="0.44"/><rect x="146.07" y="872.5" width="1.77" height="13.5" rx="0.59" fill="#f4efe3" opacity="0.44"/><rect x="151.18" y="866.2" width="1.98" height="19.8" rx="0.66" fill="hsl(350, 86%, 60%)" opacity="0.62"/><rect x="156.22" y="869.2" width="2.35" height="16.8" rx="0.78" fill="#f4efe3" opacity="0.44"/></g>
+<g>
+    <rect x="94" y="912" width="12" height="12" rx="1.5" transform="rotate(45 100 918)" fill="none" stroke="hsl(55, 86%, 62%)" stroke-width="1.5" opacity="0.55"/>
+    <circle cx="100" cy="918" r="1.92" fill="hsl(350, 86%, 60%)" opacity="0.8"/>
+  </g>
+</svg>

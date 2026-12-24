@@ -144,7 +144,14 @@
     el.errorMessage.textContent = msg || "Unknown error.";
     el.error.hidden = false;
   }
-  function clearGameHost() { el.game.innerHTML = ""; }
+  function clearGameHost() {
+    try {
+      if (window.PlayerArt && typeof window.PlayerArt.unmount === "function") {
+        window.PlayerArt.unmount();
+      }
+    } catch (_) { /* side art is optional */ }
+    el.game.innerHTML = "";
+  }
 
   function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function requestFullscreen() {
@@ -697,6 +704,12 @@
       hideControlsUi();
       return;
     }
+
+    try {
+      if (window.PlayerArt && typeof window.PlayerArt.mount === "function") {
+        window.PlayerArt.mount(el.game, game);
+      }
+    } catch (_) { /* side art is decorative */ }
 
     const mappingClass = config.mappingClass || "fbneo-generic";
     const presetName = config.presetName || "gamepad";
