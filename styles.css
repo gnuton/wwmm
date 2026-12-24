@@ -614,6 +614,26 @@ html[data-scanlines="off"] .scene-texture::after { display: none; }
   min-height: .68em;
   max-width: 100%;
 }
+.sentence-token.is-platform.has-platform-fallback {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: .81em;
+  max-height: .81em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sentence-token.is-platform.has-platform-fallback .platform-fallback-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1;
+}
 .sentence-token.is-platform.has-platform-logo.is-active,
 .sentence-token.is-platform.has-platform-logo.is-active:hover {
   background: none;
@@ -854,12 +874,12 @@ html[data-scanlines="off"] .game-monitor.is-missing .monitor-screen::after { col
 }
 .result-count { color: oklch(0.92 0.018 85 / .78); white-space: nowrap; }
 .catalog-status {
-  color: var(--accent); max-width: 52ch;
+  color: var(--accent); max-width: 52ch; min-height: 1.6em;
   text-align: right; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   transition: color .5s ease;
 }
-.catalog-status:empty { display: none; }
+.catalog-status:empty { visibility: hidden; }
 
 /* ==========================================================================
    Settings view (full-page overlay, above the player view)
